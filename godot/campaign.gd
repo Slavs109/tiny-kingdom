@@ -1,0 +1,300 @@
+extends RefCounted
+## One clock, one random stream per domain, one snapshot for all systems.
+const MODES = ["Kingdom","Sandbox","Adventure","Observer"]
+const BIOMES = ["Grasslands","Forest","Mountains","Desert","Snowlands","Swamp","Islands","Volcano","Magic woods","Blight"]
+const SITES = ["Village","Cave","Ruins","Dungeon","Lost temple","Old keep","Dragon lair","Buried vault","Fey court","Sunken city"]
+const UNITS = {
+	# gold, food, health, damage, reach, speed, sprite
+	"Infantry":[15,10,48,9,62,82,40],"Archers":[23,12,28,8,300,70,13],
+	"Pikemen":[21,12,50,12,94,68,41],"Cavalry":[32,18,64,16,66,142,40],
+	"Knights":[38,20,85,17,70,70,12],"Ballista":[45,25,48,25,400,38,37],
+	"Battle mages":[42,15,35,17,255,72,14],"Royal guard":[55,20,96,20,75,85,43],
+	"Gryphons":[85,30,125,32,120,120,47]}
+const SKILLS = {"Steel":["Riposte","Royal charge"],"Arcana":["Starfall","Wildfire"],"Stewardship":["Forager","Prosperity"]}
+const GEAR = {"Oak blade":[0,0],"Iron blade":[6,0],"Sunbreaker":[19,0],"Wool cloak":[0,0],"Mail":[0,4],"Dragon coat":[0,9]}
+var town = preload("res://town.gd").new()
+var heroes = preload("res://heroes.gd").new()
+var realms = preload("res://realms.gd").new()
+var court = preload("res://court.gd").new()
+var director = preload("res://director.gd").new()
+var quests = preload("res://quests.gd").new()
+var combat = preload("res://combat.gd").new()
+var battle = preload("res://battle.gd").new()
+var world := {"seed":0,"mode":"Kingdom","regions":[],"place":0,"army":{},"rank":1,"army_xp":0,"morale":75,
+	"formation":"Line","commander":"","merchant":false,"last_story":-1,"won":0,"rumor":"","legends":[],"tutor":true,
+	"year":1,"quest":0,"debt":0,"quests":[],"reward":0}
+var player := {"pos":Vector2(631,535),"dog":Vector2(716,551),"bond":25,"loyalty":45,"level":1,"xp":0,"points":1,
+	"skills":[],"hp":120,"mount":false,"gear":["Oak blade","Wool cloak"],"items":["Oak blade","Wool cloak"],"gathered":0,
+	"color":0,"dante":"Following","last_pet":-1,"last_gather":-1,"last_place":-1}
+var slot := -1
+var protected := false
+
+func start(number: int, mode: String, title: String, face: int, rich: bool=false):
+	world.seed=number
+	world.mode=mode
+	town.rng.seed=number
+	director.rng.seed=number^827
+	court.state.name=title.strip_edges().left(18) if title.strip_edges()!="" else "Bram"
+	court.state.portrait=face
+	for p in town.people:
+		p.age=town.rng.randi_range(18,43)
+		p.trait=town.TRAITS[town.rng.randi_range(0,5)]
+		p.friend=(town.people.find(p)+town.rng.randi_range(1,5))%6
+	town.buildings={"House":1,"Farm":1,"Market":1}
+	town.unlimited=mode=="Sandbox" and rich
+	realms.establish(town)
+	var terrain:=BIOMES.duplicate()
+	var sites:=SITES.duplicate()
+	for i in range(20):
+		if i==10:
+			terrain=BIOMES.duplicate()
+			sites=SITES.duplicate()
+		var biome=terrain.pop_at(0 if i==0 else town.rng.randi_range(0,terrain.size()-1))
+		var site=sites.pop_at(0 if i==0 else town.rng.randi_range(0,sites.size()-1))
+		var place_name: String=["Fox","Glen","Moss","Sun","Oak","Ash","Blue","Wren","Iron","Dusk"][town.rng.randi_range(0,9)]
+		world.regions.append({"biome":biome,"site":site,"seen":i==0,"cleared":i==0,"depth":0,
+			"title":"Clover Hollow" if i==0 else place_name+["wick","mere","fell","gate","down","bay"][town.rng.randi_range(0,5)],
+			"x":town.rng.randi_range(-14,14),"y":town.rng.randi_range(-10,10),"enemy":town.rng.randi_range(0,7)})
+	if mode=="Adventure":
+		heroes.recruit("Ranger",town)
+		player.items.append("Iron blade")
+		player.gear[0]="Iron blade"
+		player.points=2
+	refill()
+	quests.advance(town,court)
+	town.record("House "+court.state.house+" founded Clover Hollow.")
+	world.rumor="The last watchman saw a crown made of fire beyond the eastern pass."
+
+func refill():
+	if town.unlimited:
+		for k in ["gold","wood","stone","food"]:
+			town.set(k,99999)
+		for k in town.stock:
+			town.stock[k]=9999
+
+func gain(amount: int):
+	player.xp+=amount
+	while player.xp>=player.level*50:
+		player.xp-=player.level*50
+		player.level+=1
+		player.points+=1
+		player.hp=120
+		town.record(court.state.name+" reached level "+str(player.level)+".")
+
+func learn(skill: String) -> bool:
+	for branch in SKILLS.values():
+		if skill in branch and not skill in player.skills and player.points>0:
+			if skill==branch[1] and not branch[0] in player.skills:
+				return false
+			player.points-=1
+			player.skills.append(skill)
+			return true
+	return false
+
+func equip(item: String) -> bool:
+	if not GEAR.has(item):
+		return false
+	if not item in player.items:
+		if item in ["Sunbreaker","Dragon coat"] or town.gold<25 or town.stock.iron<3:
+			return false
+		town.gold-=25
+		town.stock.iron-=3
+		player.items.append(item)
+	player.gear[int(item in ["Wool cloak","Mail","Dragon coat"])]=item
+	return true
+
+func tend(play: bool) -> bool:
+	var hour: int=town.day*24+town.hour
+	if (play and player.last_pet==hour) or (not play and town.food<2):
+		return false
+	if play:
+		player.last_pet=hour
+	else:
+		town.food-=2
+	player.bond=mini(100,player.bond+5)
+	player.loyalty=mini(100,player.loyalty+(3 if play else 6))
+	player.dante="Playing" if play else "Eating"
+	if player.bond==50:
+		town.record("Dante learned to sniff out hidden gems.")
+	return true
+
+func gather(resource: String) -> int:
+	if not resource in ["wood","stone","food"]:
+		return 0
+	var count:=6+(4 if "Forager" in player.skills else 0)
+	town.set(resource,town.get(resource)+count)
+	player.gathered+=1
+	if player.bond>=50 and player.gathered%4==0:
+		town.stock.gems+=1
+	gain(4)
+	return count
+
+func recruit(kind: String) -> bool:
+	if not UNITS.has(kind) or realms.army+5>town.army_limit():
+		return false
+	var price: Array=UNITS[kind]
+	if town.gold<price[0] or town.food<price[1]:
+		return false
+	town.gold-=price[0]
+	town.food-=price[1]
+	realms.army+=5
+	world.army[kind]=world.army.get(kind,0)+5
+	return true
+
+func train() -> bool:
+	if town.gold<25 or realms.army<=0 or world.rank>=10:
+		return false
+	town.gold-=25
+	world.rank+=1
+	world.morale=mini(100,world.morale+5+town.level("Barracks"))
+	return true
+
+func diplomacy(i: int, action: String) -> bool:
+	var r: Dictionary=realms.realms[i]
+	if action=="Marriage":
+		if r.relation<35 or court.state.spouse!="" or r.pact=="War" or town.gold<30:
+			return false
+		town.gold-=30
+		court.state.spouse="Heir of "+r.name
+		r.marriage=true
+		r.pact="Alliance"
+		r.relation=100
+		town.record("A marriage united House "+court.state.house+" and "+r.name+".")
+		return true
+	if action=="Campaign":
+		if r.pact!="War" or realms.army<5 or r.land<=1 or town.food<15 or battle.active:
+			return false
+		town.food-=15
+		battle.begin(self,"Siege",i)
+		return true
+	return realms.act(i,action,town)
+
+func nearby(i: int) -> bool:
+	return absi(i%5-world.place%5)+absi(i/5-world.place/5)==1
+
+func travel(i: int) -> bool:
+	if i<0 or i>=20 or battle.active:
+		return false
+	var price:=2 if town.level("Bridge") or world.mode=="Adventure" else 4
+	if i!=0 and (not nearby(i) or town.food<price):
+		return false
+	if i!=0:
+		town.food-=price
+	world.place=i
+	var place: Dictionary=world.regions[i]
+	player.pos=Vector2(480,532)
+	player.dog=Vector2(404,548)
+	if not place.seen:
+		place.seen=true
+		gain(15)
+		town.stock.herbs+=2
+		town.record("Discovered "+place.title+" in the "+place.biome+".")
+		if town.rng.randf()<0.3:
+			world.merchant=true
+		elif town.rng.randf()<0.35:
+			battle.begin(self,"Ambush")
+	return true
+
+func trade(item: String, buy: bool) -> bool:
+	if item=="food":
+		return town.buy_food() if buy else town.sell_food()
+	if not town.stock.has(item):
+		return false
+	var price:=12 if item in ["gems","stardust","metal"] else 6
+	if buy:
+		if town.gold<price or (item=="stardust" and not world.merchant):
+			return false
+		town.gold-=price
+		town.stock[item]+=1
+	else:
+		if town.stock[item]<1:
+			return false
+		town.stock[item]-=1
+		town.gold+=price/2+int(world.merchant)
+	return true
+
+func advance():
+	town.advance()
+	if town.hour==0:
+		world.year=1+town.day/12
+		world.merchant=town.day%4==1
+		world.morale=clampi(world.morale+(3 if town.food>=realms.army/3 else -15),0,100)
+		town.food=maxi(0,town.food-realms.army/3)
+		if "Prosperity" in player.skills:
+			town.gold+=12
+		if world.mode=="Observer":
+			observe()
+		story()
+	if town.hour==6:
+		player.hp=mini(120,player.hp+30)
+		player.loyalty=maxi(0,player.loyalty-1)
+	if town.hour==18:
+		var p: Dictionary=town.people[town.rng.randi_range(0,town.people.size()-1)]
+		p.happiness=mini(100,p.happiness+4)
+		town.remember(p,"played fetch with Dante.")
+	player.dante="Sleeping" if town.hour>=22 or town.hour<6 else "Following"
+	realms.advance(town)
+	court.advance(town)
+	director.advance(town,court)
+	quests.advance(town,court)
+	refill()
+
+func story():
+	var p: Dictionary=town.people[town.rng.randi_range(0,town.people.size()-1)]
+	if town.food<12 or p.loyalty<20:
+		court.state.crimes+=1
+		town.gold=maxi(0,town.gold-5)
+		p.wealth+=5
+		p.reputation-=4
+		town.remember(p,"stole from the crown to buy bread.")
+		if court.state.crimes>3:
+			court.state.factions.Workers=10
+			town.remember(p,"led a revolt that closed the market.")
+			town.buildings["Market"]=maxi(0,town.level("Market")-1)
+	elif p.age>=18 and p.skill>=12 and p.reputation>=0 and p.job!="Knight" and town.rng.randf()<0.23:
+		var role: String=p.job
+		if heroes.roster.size()<12 and heroes.recruit("Knight",town):
+			heroes.roster.back().name=p.name+" of Clover"
+			heroes.roster.back().bio="Served as a "+role+" before joining the royal guard."
+			p.job="Knight"
+			p.reputation+=15
+			world.legends.append(p.name+" rose from "+role+" to knight.")
+			town.remember(p,"swore the oath of the guard.")
+	elif town.day%9==0:
+		var r: Dictionary=realms.realms[town.rng.randi_range(0,2)]
+		r.army=maxi(0,r.army-5)
+		world.rumor="A dragon struck "+r.name+". Five guards fell."
+		town.record(world.rumor)
+	elif p.trait=="Curious" and p.skill>=4:
+		p.job="Wizard"
+		town.stock.mana+=5
+		town.remember(p,"found a spell hidden under the millstone.")
+	if world.legends.size()>100:
+		world.legends.pop_front()
+
+func observe():
+	if director.pending:
+		director.resolve("Relief" if town.gold>=15 else "Ignore",town,court)
+	if court.state.spouse=="":
+		court.act("Marry",town)
+	elif court.state.heirs.size()<2:
+		court.act("Welcome heir",town)
+	for k in ["Sawmill","Quarry","Mine","House","Bakery","Forge","Town hall","Barracks","School","Library","Port"]:
+		if town.level(k)==0:
+			town.construct(k)
+			break
+	if town.food<30:
+		town.construct("Farm")
+	if town.gold>100:
+		recruit("Infantry")
+	if town.day%5==0:
+		realms.act(1,"Trade",town)
+
+func offline(seconds: int) -> int:
+	# A minute away yields one hour. No simulated battles or forced choices.
+	if battle.active or combat.active:
+		return 0
+	var hours:=clampi(seconds,0,28800)/60
+	for i in hours:
+		advance()
+	return hours

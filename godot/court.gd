@@ -1,10 +1,20 @@
 extends RefCounted
-var state := {"generation":1,"age":25,"spouse":"","heirs":[],"tax":1,"law":"Balanced","faith":"Old Gods","legitimacy":70,"last_day":-1,"factions":{"Nobles":50,"Merchants":50,"Clergy":50,"Workers":50},"crimes":0}
+var state := {"name":"Bram","portrait":0,"house":"Alder","trait":"Bold","line":[],"claims":[],"generation":1,"age":25,"spouse":"","heirs":[],"tax":1,"law":"Balanced","faith":"Old Gods","legitimacy":70,"last_day":-1,"factions":{"Nobles":50,"Merchants":50,"Clergy":50,"Workers":50},"crimes":0}
 func advance(town):
 	if state.last_day==town.day:
 		return
 	state.last_day=town.day
-	town.gold+=state.tax*3
+	town.gold+=state.tax*(3+town.people.size()/4)
+	state.legitimacy=clampi(state.legitimacy+town.level("Castle")-state.crimes/3,0,100)
+	if town.food<10 or state.tax==3:
+		for person in town.people:
+			person.happiness=maxi(0,person.happiness-6)
+	if state.claims and state.legitimacy<35:
+		var rival=state.claims.pop_front()
+		town.record(rival.name+" raised a rebel banner for the crown.")
+		town.gold/=2
+		state.factions.Nobles=10
+		state.legitimacy=40
 	var factions: Dictionary=state.factions
 	factions.Workers=clampi(factions.Workers+1-state.tax,0,100)
 	factions.Merchants=clampi(factions.Merchants+1-state.tax,0,100)
@@ -16,19 +26,25 @@ func advance(town):
 			heir.age+=1
 		if state.age>=70:
 			succeed(town)
-	save_game()
 func succeed(town):
+	state.line.append({"name":state.name,"spouse":state.spouse,"day":town.day,"children":state.heirs.duplicate(true),"house":state.house})
 	state.generation+=1
-	var next_age:=25
-	for i in range(state.heirs.size()):
-		if state.heirs[i].age>=18:
-			next_age=state.heirs[i].age
-			state.heirs.remove_at(i)
-			break
-	state.age=next_age
+	var heir: Dictionary
+	if state.heirs:
+		heir=state.heirs.pop_front()
+		state.claims=state.heirs.duplicate(true)
+	else:
+		heir={"name":"Regent %d"%state.generation,"age":25,"trait":"Cautious","portrait":town.rng.randi_range(0,1)}
+		town.record("No direct heir. The council elected a regent.")
+	state.heirs=[]
+	state.age=heir.age
+	state.name=heir.name
+	state.trait=heir.get("trait","Bold")
+	state.portrait=heir.get("portrait",0)
 	state.spouse=""
-	state.legitimacy=60
-	town.record("A new ruler ascended the throne, generation "+str(state.generation)+".")
+	state.legitimacy=60 if state.age>=18 else 35
+	town.record("%s inherited House %s in generation %d."%[state.name,state.house,state.generation])
+
 func act(action: String,town) -> bool:
 	match action:
 		"Marry":
@@ -40,7 +56,13 @@ func act(action: String,town) -> bool:
 			if state.spouse=="" or town.gold<20 or state.heirs.size()>=4:
 				return false
 			town.gold-=20
-			state.heirs.append({"name":"Royal heir "+str(state.heirs.size()+1),"age":0})
+			var number: int=state.heirs.size()
+			state.heirs.append({"name":["Aster","Briar","Colm","Dawn"][number]+" "+str(state.generation+1),"age":0,
+				"trait":state.trait if town.rng.randf()<0.6 else "Gentle","portrait":state.portrait if town.rng.randf()<0.6 else 1-state.portrait})
+		"Abdicate":
+			if state.heirs.is_empty() or state.heirs[0].age<18:
+				return false
+			succeed(town)
 		"Raise taxes":
 			state.tax=mini(3,state.tax+1)
 		"Lower taxes":
@@ -66,17 +88,4 @@ func act(action: String,town) -> bool:
 		_:
 			return false
 	town.record("Royal court: "+action+".")
-	save_game()
-	town.save_game()
 	return true
-func save_game():
-	var f:=FileAccess.open("user://court_v1.save",FileAccess.WRITE)
-	if f!=null:
-		f.store_var(state)
-func load_game():
-	if FileAccess.file_exists("user://court_v1.save"):
-		var f:=FileAccess.open("user://court_v1.save",FileAccess.READ)
-		if f!=null:
-			var data=f.get_var(false)
-			if data is Dictionary:
-				state.merge(data,true)

@@ -3,3 +3,6 @@ Native Java resource-management game with original Canvas art. Existing applicat
 
 ## Godot branch • audit and art import
 Base 2a0d546. Read the Godot, Java and CI sources, compared the living-world and visual-overhaul work and reviewed shared standards 554ad7b. Godot 4.4.1 original smoke test returned zero failures locally. The prior Java release workflow does not export this game. Original illustrated sprite sheets and valley, plus licensed fonts, audio and project art from ad90a5d, are staged for Godot. Android signing, device evidence and release are outstanding.
+
+## Shared campaign and simulation
+Seeded maps, citizen life cycles, daily economy, armies, real-time encounters, inheritance and campaign snapshots now run independently of rendering. Pinned 4.4.1 local smoke test and 36 campaign checks passed, including 14,400 hourly ticks through generation two (386,380 microseconds on this Cloud CPU), corrupted-primary fallback and a synthetic Java preferences import. The previous scene still uses the old split file API and must be switched to Campaign before launching this milestone. No Android performance claim.

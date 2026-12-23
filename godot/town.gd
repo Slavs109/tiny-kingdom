@@ -10,10 +10,28 @@ var gold: int = 100
 var wood: int = 80
 var stone: int = 60
 var buildings: Dictionary = {}
-var stock: Dictionary = {"grain":20,"flour":10,"ore":10,"metal":0,"tools":0}
+var stock: Dictionary = {"grain":20,"flour":10,"ore":10,"metal":0,"tools":0,"iron":4,"coal":4,"water":25,"leather":3,"herbs":3,"gems":0,"mana":20,"stardust":0}
 var businesses: Dictionary = {}
 var projects: Array[Dictionary] = []
-const PLANS = {"Farm":[20,10,15,4],"Sawmill":[15,15,20,5],"Quarry":[25,5,20,5],"Market":[30,20,35,8],"Mill":[20,15,25,6],"Bakery":[20,10,25,6],"Forge":[15,30,35,8]}
+const PLANS = {"Farm":[20,10,15,4],"Sawmill":[15,15,20,5],"Quarry":[25,5,20,5],"Market":[30,20,35,8],"Mill":[20,15,25,6],"Bakery":[20,10,25,6],"Forge":[15,30,35,8],
+	"House":[14,6,10,3],"Castle":[50,50,65,12],"Town hall":[24,22,35,7],
+	"Barracks":[25,15,30,7],"Tavern":[20,8,20,4],"Church":[20,30,25,6],
+	"Hospital":[16,15,25,6],"School":[12,12,20,4],"Library":[20,18,30,5],
+	"Mine":[15,15,20,5],"Stables":[25,8,25,4],"Warehouse":[18,10,15,4],
+	"Mage tower":[20,35,45,9],"Wall":[5,25,15,3],"Gate":[15,18,12,4],
+	"Watchtower":[15,14,20,5],"Bridge":[25,15,20,5],"Port":[40,12,35,8]}
+const BENEFIT = {
+	"Farm":"Grain and fresh food","Sawmill":"Timber for construction","Quarry":"Stone and ore","Market":"Gold during market hours",
+	"Mill":"Grain into flour","Bakery":"Flour into bread","Forge":"Ore into metal","House":"Six beds and five army places",
+	"Castle":"Legitimacy and army capacity","Town hall":"Daily taxes","Barracks":"Training and capacity","Tavern":"Leather and morale",
+	"Church":"Public happiness","Hospital":"Herbs and recovery","School":"Faster learning","Library":"Research stardust",
+	"Mine":"Iron, coal and gems","Stables":"Ride a horse","Warehouse":"Water and tools","Mage tower":"Restores mana",
+	"Wall":"Reduces siege damage","Gate":"Protects food stores","Watchtower":"Archer support","Bridge":"Cheaper travel","Port":"Trading income"}
+var serial := 6
+var weather := "Clear"
+var season := "Spring"
+var departed: Array = []
+var unlimited := false
 var food: int = 100
 var chronicle: Array[String] = []
 var rng := RandomNumberGenerator.new()
@@ -21,12 +39,53 @@ func _init():
 	rng.seed = 421
 	for i in range(NAMES.size()):
 		people.append({"name":NAMES[i],"job":JOBS[i],"trait":TRAITS[i],"pet":PETS[i],"hunger":20,"energy":90,"trust":50,"wealth":10,"activity":"Resting","friend":(i+1)%6})
+	for p in people:
+		settle(p)
+
+func settle(p: Dictionary):
+	p.merge({"age":rng.randi_range(18,42),"health":100,"happiness":60,"loyalty":55,"skill":1,
+		"belief": ["River","Sun","Oak"][rng.randi_range(0,2)],"reputation":0,"memories":[],"bonds":{},
+		"ambition":["Master a trade","Join the guard","Build a family"][rng.randi_range(0,2)],"parents":[]})
+
+func arrive(parents: Array = []):
+	serial += 1
+	var title: String = ["Fenn","Iris","Gale","Pip","Una","Lark","Nico","Quill","Tove","Kit","Fern","Linn"][rng.randi_range(0,11)]
+	var p := {"name":title+" "+str(serial),"job":"Child" if parents else "Settler","trait":TRAITS[rng.randi_range(0,5)],
+		"pet":PETS[rng.randi_range(0,5)],"hunger":20,"energy":90,"trust":50,"wealth":5,
+		"activity":"Resting","friend":rng.randi_range(0,people.size()-1),"parents":parents}
+	settle(p)
+	if parents:
+		p.age = 0
+		for parent in people:
+			if parent.name in parents:
+				parent["child"]=p.name
+				if rng.randf()<0.6:
+					p.trait=parent.trait
+	people.append(p)
+	record(p.name+(" was born to "+" and ".join(parents)+"." if parents else " settled in the valley."))
+
+func level(kind: String) -> int:
+	return buildings.get(kind,0)
+
+func beds() -> int:
+	return mini(500,6+level("House")*6)
+
+func army_limit() -> int:
+	return 5+5*level("House")+10*level("Barracks")+5*level("Castle")
+
+func remember(p: Dictionary, line: String):
+	p.memories.append(line)
+	if p.memories.size()>6:
+		p.memories.pop_front()
+	record(p.name+" "+line)
+
 func advance():
 	advance_economy()
 	hour += 1
 	if hour >= 24:
 		hour = 0
 		day += 1
+		dawn()
 	for p in people:
 		p.hunger = mini(100,p.hunger+5)
 		if p.hunger >= 50 and food > 0:
@@ -38,7 +97,16 @@ func advance():
 			p.activity = "Sleeping"
 		elif hour < 17:
 			p.energy = maxi(0,p.energy-6)
-			p.wealth += 2
+			if p.age>=16:
+				p.wealth += 2
+				if p.job=="Farmer":
+					food+=1
+				if p.job=="Lumberjack":
+					wood+=1
+				if p.job=="Miner":
+					stone+=1
+			else:
+				p.activity="Studying" if level("School") else "Playing"
 			p.activity = "Working"
 			if p.job == "Baker":
 				food += 2
@@ -46,7 +114,7 @@ func advance():
 			p.activity = "Socializing"
 			p.energy = maxi(0,p.energy-2)
 	for p in people:
-		p["health"] = clampi(int(p.get("health",100)) + (-2 if p.hunger>=80 else 1),0,100)
+		p["health"] = clampi(int(p.get("health",100)) + (-2 if p.hunger>=80 else 1+level("Hospital")),0,100)
 		p["happiness"] = clampi(int(p.get("happiness",60)) + (-2 if p.hunger>=65 else (1 if p.activity=="Socializing" else 0)),0,100)
 		if p.health<35:
 			p.activity="Recovering"
@@ -68,48 +136,31 @@ func gift(i: int) -> bool:
 	people[i].wealth += 10
 	people[i].trust = mini(100,people[i].trust+10)
 	people[i]["happiness"] = mini(100,int(people[i].get("happiness",60))+10)
-	record(str(people[i].name)+" received a royal gift.")
-	save_game()
+	remember(people[i],"received a royal gift.")
 	return true
-func save_game():
-	var f := FileAccess.open("user://town_v1.save",FileAccess.WRITE)
-	if f != null:
-		f.store_var({"people":people,"day":day,"hour":hour,"gold":gold,"food":food,"chronicle":chronicle,"rng":rng.state,"wood":wood,"stone":stone,"buildings":buildings,"projects":projects,"stock":stock,"businesses":businesses})
-func load_game():
-	if not FileAccess.file_exists("user://town_v1.save"):
-		return
-	var f := FileAccess.open("user://town_v1.save",FileAccess.READ)
-	if f == null:
-		return
-	var data = f.get_var(false)
-	if not data is Dictionary or not data.has_all(["people","day","hour","gold","food","chronicle","rng"]):
-		return
-	if not data.people is Array or data.people.size()!=6:
-		return
-	people.assign(data.people)
-	day = int(data.day)
-	hour = int(data.hour)
-	gold = int(data.gold)
-	food = int(data.food)
-	chronicle.assign(data.chronicle)
-	rng.state = int(data.rng)
-	wood = int(data.get("wood",80))
-	stone = int(data.get("stone",60))
-	buildings = data.get("buildings",{})
-	projects.assign(data.get("projects",[]))
-	stock.merge(data.get("stock",{}),true)
-	businesses = data.get("businesses",{})
+func price(kind: String) -> Array:
+	var rank := level(kind)
+	var base: Array=PLANS[kind]
+	if rank==0:
+		return base.duplicate()
+	var factor := 1+rank*rank
+	return [base[0]*factor,base[1]*factor,base[2]*factor,base[3]+rank]
 
 func construct(kind: String) -> bool:
 	if not PLANS.has(kind) or projects.size()>=3:
 		return false
-	var cost: Array = PLANS[kind]
+	for project in projects:
+		if project.kind==kind:
+			return false
+	if level(kind)>=100:
+		return false
+	var cost := price(kind)
 	if wood<cost[0] or stone<cost[1] or gold<cost[2]:
 		return false
 	wood -= cost[0]
 	stone -= cost[1]
 	gold -= cost[2]
-	projects.append({"kind":kind,"remaining":cost[3]})
+	projects.append({"kind":kind,"remaining":cost[3],"hours":cost[3]})
 	record("Construction began on a "+kind+".")
 	return true
 func advance_economy():
@@ -120,7 +171,17 @@ func advance_economy():
 			buildings[kind] = int(buildings.get(kind,0))+1
 			record(kind+" construction completed.")
 			projects.remove_at(i)
-	food += int(buildings.get("Farm",0))*2
+	var harvest := level("Farm")*(1 if season=="Winter" or weather=="Thunder" else 2)
+	if hour%6==0:
+		stock.water=maxi(0,stock.water-level("Farm"))
+	food+=harvest if stock.water>0 else harvest/2
+	if hour%4==0:
+		stock.iron+=level("Mine")
+		stock.coal+=level("Mine")
+		if level("Forge") and stock.iron>=2 and stock.coal>=1:
+			stock.iron-=2
+			stock.coal-=1
+			stock.metal+=1
 	stock.grain += int(buildings.get("Farm",0))*2
 	stock.ore += int(buildings.get("Quarry",0))
 	wood += int(buildings.get("Sawmill",0))*2
@@ -155,7 +216,7 @@ func advance_relationships():
 		score=clampi(score+(3 if p.happiness>=50 and other.happiness>=50 else -2),0,100)
 		bonds[other.name]=score
 		p["bonds"]=bonds
-		if score>=80 and not p.has("partner") and not other.has("partner"):
+		if score>=80 and p.age>=18 and other.age>=18 and not related(p,other) and not p.has("partner") and not other.has("partner"):
 			p["partner"]=other.name
 			other["partner"]=p.name
 			record("%s and %s married." % [p.name,other.name])
@@ -165,14 +226,66 @@ func advance_relationships():
 		elif score>=45 and p.get("feud",false):
 			p["feud"]=false
 			record("%s reconciled with %s." % [p.name,other.name])
-		if p.has("partner") and day>0 and day%12==0 and not p.has("child"):
-			for partner in people:
-				if partner.name==p.partner and not partner.has("child"):
-					var child_name: String = "Child of "+str(p.name)+" and "+str(partner.name)
-					p["child"]=child_name
-					partner["child"]=child_name
-					record(child_name+" was born.")
-					break
+
+func related(p: Dictionary, other: Dictionary) -> bool:
+	if p.name in other.parents or other.name in p.parents:
+		return true
+	for parent in p.parents:
+		if parent in other.parents:
+			return true
+	return false
+
+func dawn():
+	season=["Spring","Summer","Autumn","Winter"][(day/3)%4]
+	weather=["Clear","Clear","Fog","Thunder","Snow" if season=="Winter" else "Rain"][rng.randi_range(0,4)]
+	var upkeep := 0
+	for n in buildings.values():
+		upkeep+=n
+	gold=maxi(0,gold-upkeep/4+level("Port")*4+level("Town hall")*3)
+	stock.water+=5+level("Warehouse")*4+(8 if weather in ["Rain","Thunder"] else 0)
+	stock.herbs+=level("Hospital")
+	stock.leather+=level("Tavern")
+	stock.mana=mini(100,stock.mana+5+level("Mage tower")*10)
+	stock.stardust+=level("Library")
+	stock.gems+=level("Mine")
+	stock.tools+=level("Warehouse")
+	if day%12==0:
+		for p in people:
+			p.age+=1
+	for i in range(people.size()-1,-1,-1):
+		var p := people[i]
+		if (p.health<=0 or p.age>=82 or p.loyalty<=0) and people.size()>1:
+			var line: String = p.name+(" emigrated." if p.loyalty<=0 and p.health>0 else " died aged %d."%p.age)
+			record(line)
+			departed.append(line)
+			if departed.size()>100:
+				departed.pop_front()
+			people.remove_at(i)
+			for q in people:
+				if q.get("partner","")==p.name:
+					q.erase("partner")
+				if q.friend==i:
+					q.friend=rng.randi_range(0,people.size()-1)
+				elif q.friend>i:
+					q.friend-=1
+			continue
+		if p.age>=16 and (p.job in ["Settler","Child"] or p.happiness<30 or (food<15 and p.job!="Baker")):
+			p.job="Farmer" if food<15 else ["Farmer","Miner","Lumberjack","Builder"][rng.randi_range(0,3)]
+			remember(p,"took work as a "+p.job+".")
+		if p.age>=16 or level("School")>0:
+			p.skill=mini(100,p.skill+1+level("School"))
+		p.happiness=clampi(p.happiness+level("Church")+level("Tavern"),0,100)
+		p.loyalty=clampi(p.loyalty+signi(p.happiness-45)+signi(p.trust-50),0,100)
+		if p.wealth>=6 and level("Market"):
+			p.wealth-=6
+			gold+=2
+			p.happiness=mini(100,p.happiness+2)
+		if p.has("partner") and day%12==0 and p.age<55 and not p.has("child") and people.size()<beds():
+			arrive([p.name,p.partner])
+		if day%16==0 and people.size()>1:
+			p.friend=(p.friend+1)%people.size()
+	if food>25 and people.size()<beds() and (people.size()<6 or day%3==0):
+		arrive()
 
 func advance_businesses():
 	var recipes: Dictionary = {"Mill":["grain","flour",4,3],"Bakery":["flour","food",3,6],"Forge":["ore","metal",4,2]}

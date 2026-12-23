@@ -99,14 +99,10 @@ func turn(action: String,heroes,town):
 		if h.hp==0:
 			active=false
 			log_line="Defeated. Rest at the village."
-	heroes.save_game()
-	town.save_game()
 func rest(i: int,heroes,town) -> bool:
 	if active or i<0 or i>=heroes.roster.size() or town.food<5:
 		return false
 	town.food-=5
 	heroes.roster[i].hp=100
 	heroes.roster[i].mana=50
-	heroes.save_game()
-	town.save_game()
 	return true

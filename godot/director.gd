@@ -28,7 +28,6 @@ func advance(town,court):
 					event="Travelers report a mysterious forest spirit."
 		pending=true
 		town.record(event)
-	save_game()
 func resolve(action: String,town,court) -> bool:
 	if not pending:
 		return false
@@ -45,22 +44,4 @@ func resolve(action: String,town,court) -> bool:
 	town.record(action+": "+event)
 	pending=false
 	event="No active crisis."
-	save_game()
-	court.save_game()
-	town.save_game()
 	return true
-func save_game():
-	var f:=FileAccess.open("user://director_v1.save",FileAccess.WRITE)
-	if f!=null:
-		f.store_var({"mode":mode,"event":event,"pending":pending,"last_day":last_day,"rng":rng.state})
-func load_game():
-	if FileAccess.file_exists("user://director_v1.save"):
-		var f:=FileAccess.open("user://director_v1.save",FileAccess.READ)
-		if f!=null:
-			var d=f.get_var(false)
-			if d is Dictionary and d.has_all(["mode","event","pending","last_day","rng"]):
-				mode=d.mode
-				event=d.event
-				pending=d.pending
-				last_day=d.last_day
-				rng.state=d.rng

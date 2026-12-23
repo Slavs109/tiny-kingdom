@@ -6,29 +6,59 @@ var realms: Array[Dictionary] = [
 var land := 1
 var army := 0
 var last_day := -1
+func establish(town):
+	for i in realms.size():
+		var r:=realms[i]
+		r.merge({"culture":["Hill clans","River folk","Ember court"][i],"goal":["Expand","Trade","Plunder"][i],
+			"food":60,"population":30,"history":[],"spy":0,"marriage":false,"levy":0})
+		r.name+=[" Reach"," Vale"," March"," Isles"][town.rng.randi_range(0,3)]
+		r.relation+=town.rng.randi_range(-4,4)
+
 func advance(town):
 	if town.day==last_day:
 		return
 	last_day=town.day
 	for realm in realms:
 		realm.wealth+=realm.land*3
-		if realm.wealth>=30:
+		realm.food=maxi(0,realm.food+realm.land*3-realm.population/3-realm.army/6)
+		realm.population=clampi(realm.population+(1 if realm.food>20 else -1),5,realm.land*10)
+		if realm.food<10 and realm.wealth>=10:
+			realm.food+=20
+			realm.wealth-=10
+		realm.spy=maxi(0,realm.spy-1)
+		if realm.pact=="Vassal":
+			var due:=mini(8,realm.wealth)
+			realm.wealth-=due
+			town.gold+=due
+			if realm.army>army+12 and realm.relation<0:
+				realm.pact="War"
+				town.record(realm.name+" rebelled against tribute.")
+		elif realm.pact=="Neutral" and realm.goal=="Trade" and realm.relation>=25:
+			realm.pact="Trade"
+			town.record(realm.name+" sent a caravan.")
+		elif realm.goal=="Plunder" and realm.army>army+12 and realm.relation<0 and town.day%7==6:
+			realm.relation-=10
+			if realm.pact!="War":
+				realm.pact="War"
+				town.record(realm.name+" disputed the border and declared war.")
+		if realm.army>realm.population:
+			realm.army-=1
+		elif realm.wealth>=30 and realm.food>=10:
+			realm.food-=5
 			realm.wealth-=30
 			realm.army+=2
 		if realm.pact=="Trade":
 			town.gold+=5
 		if realm.pact=="War" and realm.army>army+5:
-			var loss: int=mini(town.food,5)
+			var loss: int=mini(town.food,maxi(0,5-town.level("Gate")*2))
 			town.food-=loss
 			town.record(realm.name+" raided the border; lost "+str(loss)+" food.")
-	save_game()
 func recruit(town) -> bool:
-	if town.gold<15 or town.food<10:
+	if town.gold<15 or town.food<10 or army+5>town.army_limit():
 		return false
 	town.gold-=15
 	town.food-=10
 	army+=5
-	save_game()
 	return true
 func act(i: int,action: String,town) -> bool:
 	if i<0 or i>=realms.size():
@@ -57,6 +87,16 @@ func act(i: int,action: String,town) -> bool:
 			town.gold-=30
 			realm.pact="Neutral"
 			realm.relation=-20
+		"Spy":
+			if town.gold<12:
+				return false
+			town.gold-=12
+			realm.spy=5
+			realm.relation-=5
+		"Vassal":
+			if realm.pact!="War" or army<=realm.army or realm.land>3:
+				return false
+			realm.pact="Vassal"
 		"Campaign":
 			if realm.pact!="War" or army<5 or town.food<15 or realm.land<=1:
 				return false
@@ -73,22 +113,8 @@ func act(i: int,action: String,town) -> bool:
 				town.record("Campaign against "+realm.name+" failed.")
 		_:
 			return false
+	realm.history.append("Day %d · %s"%[town.day+1,action])
+	if realm.history.size()>16:
+		realm.history.pop_front()
 	town.record(action+" with "+realm.name+".")
-	save_game()
-	town.save_game()
 	return true
-func save_game():
-	var f := FileAccess.open("user://realms_v1.save",FileAccess.WRITE)
-	if f!=null:
-		f.store_var({"realms":realms,"land":land,"army":army,"last_day":last_day})
-func load_game():
-	if not FileAccess.file_exists("user://realms_v1.save"):
-		return
-	var f := FileAccess.open("user://realms_v1.save",FileAccess.READ)
-	if f!=null:
-		var data = f.get_var(false)
-		if data is Dictionary and data.has_all(["realms","land","army","last_day"]):
-			realms.assign(data.realms)
-			land=int(data.land)
-			army=int(data.army)
-			last_day=int(data.last_day)
