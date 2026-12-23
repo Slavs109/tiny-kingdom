@@ -1,5 +1,6 @@
 extends Node2D
 ## World-space art and hit targets share one camera transform.
+const INK=Color("39243c")
 var art=preload("res://art.gd").new()
 var c
 var elapsed:=0.0
@@ -24,6 +25,7 @@ var selected:=-1
 var limit:=1280.0
 var positions:={}
 var light:=0.0
+var margin:=Vector2.ZERO
 
 func ground(at:Vector2) -> Vector2:
 	return (at-center)/magnify+camera
@@ -214,7 +216,7 @@ func _draw():
 	if biome=="Magic woods":
 		tint=Color("e7baff")
 	var drift:=sin(elapsed*0.14)*6 if not c else -minf(110,(camera.x-640)*0.09)
-	draw_texture_rect(art.backdrop(biome),Rect2(-12+drift,-8,1410,740),false,tint)
+	scenery(art.backdrop(biome),drift,tint)
 	if biome=="Grasslands" and not low:
 		for i in 12:
 			var pos:=Vector2(819+drift+fmod(41*i+elapsed*8,254),289+(i*17)%27)
@@ -239,10 +241,21 @@ func _draw():
 		else:
 			draw_wild(matrix)
 		draw_ruler(matrix)
-		for i in 9:
+		var spare:=ceili(margin.x/172)
+		for i in range(-spare,9+spare):
 			var pos:=Vector2(i*172-25-(camera.x-640)*0.16,734+cos(i)*12)
 			sprite(art.part("snow" if season=="Winter" else "bush"),pos,Vector2(178,144),0.03*sin(elapsed+i))
 	weather_fx(weather)
+
+## The painted valley, folded out at the sides like the wings of a toy theatre.
+func scenery(tex:Texture2D, drift:float, tint:Color):
+	var tall:=1.0+margin.y*2/720
+	var size:=Vector2(1410,740)*tall
+	var at:=Vector2(-12+drift-(size.x-1410)/2,732+margin.y-size.y)
+	draw_texture_rect(tex,Rect2(at,size),false,tint)
+	if margin.x>0:
+		draw_texture_rect(tex,Rect2(at-Vector2(size.x-1,0),Vector2(-size.x,size.y)),false,tint)
+		draw_texture_rect(tex,Rect2(at+Vector2(size.x-1,0),Vector2(-size.x,size.y)),false,tint)
 
 func draw_town(m:Transform2D):
 	var buildings:=lots()
@@ -253,7 +266,7 @@ func draw_town(m:Transform2D):
 		var at:=Vector2(site_x(i),398+cos(i*4.0)*12)
 		positions[kind]=at
 		var pt:=m*at
-		if pt.x< -200 or pt.x>1480:
+		if pt.x< -200-margin.x or pt.x>1480+margin.x:
 			continue
 		var rank: int=c.town.level(kind)
 		var building=art.house(kind)
@@ -262,8 +275,8 @@ func draw_town(m:Transform2D):
 			if task.kind==kind:
 				building=art.house("Frame")
 				size*=1.0-0.48*task.remaining/task.hours
-				sprite(art.part("crane"),pt+Vector2(-60,-32),Vector2(86,177),sin(elapsed*2)*0.055)
-				word("%dh"%task.remaining,pt-Vector2(35,size+16),26)
+				crane(pt+Vector2(-86,-6)*magnify,magnify,i)
+				word("%dh"%task.remaining,pt+Vector2(-14,30),26)
 		shade(pt,size*0.45)
 		sprite(building,pt,Vector2.ONE*size)
 		if rank>1:
@@ -295,7 +308,7 @@ func draw_town(m:Transform2D):
 		if i>=c.town.people.size():
 			continue
 		var pt: Vector2=m*cards[i]
-		if pt.x< -100 or pt.x>1380:
+		if pt.x< -100-margin.x or pt.x>1380+margin.x:
 			continue
 		var person: Dictionary=c.town.people[i]
 		if person.activity=="Sleeping" and i>1:
@@ -310,6 +323,22 @@ func draw_town(m:Transform2D):
 	if not low:
 		for i in 5:
 			sprite(art.part("fly"),Vector2(fposmod(254*i+elapsed*14,1280),350+90*sin(elapsed+i)),Vector2(19+8*sin(elapsed*18+i),24))
+
+## A mast, an arm that swings over the work, and whatever it is lifting.
+func crane(foot:Vector2, k:float, n:int):
+	sprite(art.part("crane"),foot,Vector2(76,154)*k)
+	var top:=foot+Vector2(-9,-146)*k
+	var turn:=0.75+0.25*sin(elapsed*0.8+n)
+	var tip:=top+Vector2(112*turn,-14)*k
+	var tail:=top+Vector2(-34*turn,6)*k
+	var load_at:=tip+Vector2(3*sin(elapsed*1.6+n),(46+18*sin(elapsed*0.6+n)))*k
+	for pass_ in [[INK,1.0],[Color("e9a95a"),0.0]]:
+		var extra: float=pass_[1]*5*k
+		draw_line(tail,tip,pass_[0],7*k+extra,true)
+		if extra:
+			draw_line(tip,load_at,INK,2.5*k,true)
+		draw_rect(Rect2(load_at-Vector2(16*k+extra/2,extra/2),Vector2(32*k+extra,15*k+extra)),pass_[0])
+	draw_line(top+Vector2(0,-14)*k,tip,INK,2*k,true)
 
 func draw_ruler(m:Transform2D):
 	var p: Dictionary=c.player
@@ -374,18 +403,19 @@ func draw_fight():
 		word("-"+str(mark.amount),at,25)
 
 func weather_fx(weather:String):
-	draw_rect(Rect2(0,0,1280,720),Color(0.08,0.09,0.27,light))
+	var full:=Rect2(-margin,Vector2(1280,720)+margin*2)
+	draw_rect(full,Color(0.08,0.09,0.27,light))
 	if light>0.3:
 		sprite(art.part("moon"),Vector2(1030,193),Vector2.ONE*98)
 	if weather=="Fog":
-		draw_rect(Rect2(0,0,1280,720),Color(0.82,0.89,0.9,0.33))
+		draw_rect(full,Color(0.82,0.89,0.9,0.33))
 	if weather in ["Rain","Snow","Thunder"]:
 		var snow:=weather=="Snow"
 		for i in (47 if low else 128):
-			var pt:=Vector2(fposmod(i*145.3-elapsed*70,1280),fposmod(i*47.9+elapsed*(63 if snow else 500),720))
+			var pt:=Vector2(fposmod(i*145.3-elapsed*70,full.size.x)-margin.x,fposmod(i*47.9+elapsed*(63 if snow else 500),full.size.y)-margin.y)
 			if snow:
 				draw_circle(pt,3,Color.WHITE)
 			else:
 				draw_line(pt,pt+Vector2(-3,18),Color(0.76,0.87,1,0.62),2)
 		if weather=="Thunder" and fmod(elapsed,9.0)<0.14:
-			draw_rect(Rect2(0,0,1280,720),Color(1,1,1,0.33))
+			draw_rect(full,Color(1,1,1,0.33))

@@ -46,7 +46,7 @@ func valid(d) -> bool:
 	if not structure(d,snapshot(fresh)) or d.random.size()!=2 or not d.random[0] is int or not d.random[1] is int:
 		return false
 	var t: Dictionary=d.town
-	if t.people.is_empty() or t.people.size()>500 or t.day<0 or t.hour not in range(24):
+	if (t.people.is_empty() and typeof(d.world.get("bare"))!=TYPE_BOOL) or t.people.size()>500 or t.day<0 or t.hour not in range(24):
 		return false
 	for p in t.people:
 		if not p is Dictionary or not structure(p,fresh.town.people[0]) or p.friend<0 or p.friend>=t.people.size():
@@ -207,6 +207,7 @@ func restore(slot:int, catch_up:=true):
 					current.assign(d[group][key])
 				else:
 					c.get(group).set(key,d[group][key])
+		c.town.bare=d.world.get("bare",false)==true
 		c.town.rng.state=d.random[0]
 		c.director.rng.state=d.random[1]
 		c.slot=slot

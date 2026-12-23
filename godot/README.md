@@ -1,3 +1,8 @@
-# Tiny Kingdom Godot rebuild
-Open project.godot in Godot 4. This is a new prototype isolated from the legacy Android app. Current scope: tap movement, six interactive villagers, procedural village artwork and a corgi drawn beside the ruler. Artwork is provisional, not reference-matched. No Android export or runtime test has been verified.
-Roadmap: foundation and art; autonomous citizens and pets; economy and construction; heroes and magic; combat and exploration; regional diplomacy; dynasties and lore; emergent storytelling; Android quality gates and release. Preserve the legacy app until migration is designed and tested. Follow repository AGENTS.md and shared android-build-tools standards.
+# Tiny Kingdom, the Godot game
+
+A landscape kingdom, life and adventure game. Open `project.godot` in Godot 4.5.1. The older Java game in `app/` is untouched and still builds.
+
+- `bash tools/engine.sh` fetches the pinned engine. `G=/path/to/godot bash tools/check.sh` runs every test.
+- `campaign.gd` ties the systems together. `town`, `court`, `realms`, `heroes`, `battle`, `combat`, `director`, `quests` and `voices` hold the rules and draw nothing. `theatre.gd` draws the world, `book.gd` the menus, `archive.gd` the saves.
+- `tests/capture.gd` and `tests/tour.gd` take pictures of every screen.
+- What is finished and what is not: `docs/ROADMAP.md`.

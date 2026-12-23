@@ -35,6 +35,9 @@ var unlimited := false
 var food: int = 100
 var chronicle: Array[String] = []
 var rng := RandomNumberGenerator.new()
+## A kingdom founded on empty land, until its first village stands. Saved with the world.
+var bare := false
+const FIRST = ["House","Farm","Sawmill","Quarry","Market"]
 func _init():
 	rng.seed = 421
 	for i in range(NAMES.size()):
@@ -47,12 +50,41 @@ func settle(p: Dictionary):
 		"belief": ["River","Sun","Oak"][rng.randi_range(0,2)],"reputation":0,"memories":[],"bonds":{},
 		"ambition":["Master a trade","Join the guard","Build a family"][rng.randi_range(0,2)],"parents":[]})
 
+## Bare land: nobody, nothing built, nothing in store.
+func clear_land():
+	bare=true
+	people.clear()
+	buildings={}
+	businesses={}
+	gold=0
+	wood=0
+	stone=0
+	food=0
+	for k in stock:
+		stock[k]=25 if k=="water" else (20 if k=="mana" else 0)
+
+## Somebody sees the smoke. They come by themselves, one at a time, with a trade of their own.
+func welcome():
+	if not bare or level("House")==0 or hour%2!=0 or food<6 or people.size()>=NAMES.size():
+		return
+	var i:=people.size()
+	var p:={"name":NAMES[i],"job":JOBS[i],"trait":TRAITS[rng.randi_range(0,5)],"pet":PETS[i],"hunger":20,"energy":90,"trust":50,"wealth":10,"activity":"Resting","friend":0}
+	settle(p)
+	people.append(p)
+	print("TK_SETTLER ",people.size())
+	if i==1:
+		people[0].friend=1
+	record(p.name+(" saw your chimney smoke, and stayed." if i==0 else " walked into the valley and picked a bed."))
+	if people.size()==NAMES.size():
+		for k in people.size():
+			people[k].friend=(k+rng.randi_range(1,5))%people.size()
+
 func arrive(parents: Array = []):
 	serial += 1
 	var title: String = ["Fenn","Iris","Gale","Pip","Una","Lark","Nico","Quill","Tove","Kit","Fern","Linn"][rng.randi_range(0,11)]
 	var p := {"name":title+" "+str(serial),"job":"Child" if parents else "Settler","trait":TRAITS[rng.randi_range(0,5)],
 		"pet":PETS[rng.randi_range(0,5)],"hunger":20,"energy":90,"trust":50,"wealth":5,
-		"activity":"Resting","friend":rng.randi_range(0,people.size()-1),"parents":parents}
+		"activity":"Resting","friend":rng.randi_range(0,maxi(0,people.size()-1)),"parents":parents}
 	settle(p)
 	if parents:
 		p.age = 0
@@ -68,10 +100,10 @@ func level(kind: String) -> int:
 	return buildings.get(kind,0)
 
 func beds() -> int:
-	return mini(500,6+level("House")*6)
+	return 0 if bare and level("House")==0 else mini(500,6+level("House")*6)
 
 func army_limit() -> int:
-	return 5+5*level("House")+10*level("Barracks")+5*level("Castle")
+	return 0 if bare and level("House")==0 else 5+5*level("House")+10*level("Barracks")+5*level("Castle")
 
 func remember(p: Dictionary, line: String):
 	p.memories.append(line)
@@ -81,6 +113,7 @@ func remember(p: Dictionary, line: String):
 
 func advance():
 	advance_economy()
+	welcome()
 	hour += 1
 	if hour >= 24:
 		hour = 0
@@ -118,7 +151,7 @@ func advance():
 		p["happiness"] = clampi(int(p.get("happiness",60)) + (-2 if p.hunger>=65 else (1 if p.activity=="Socializing" else 0)),0,100)
 		if p.health<35:
 			p.activity="Recovering"
-	if hour == 18:
+	if hour == 18 and people.size()>1:
 		advance_relationships()
 		advance_businesses()
 		var i := rng.randi_range(0,people.size()-1)
@@ -142,7 +175,10 @@ func price(kind: String) -> Array:
 	var rank := level(kind)
 	var base: Array=PLANS[kind]
 	if rank==0:
-		return base.duplicate()
+		base=base.duplicate()
+		if bare and kind in FIRST:
+			base[2]=0          # nobody asks for gold before there is any
+		return base
 	var factor := 1+rank*rank
 	return [base[0]*factor,base[1]*factor,base[2]*factor,base[3]+rank]
 
@@ -285,7 +321,7 @@ func dawn():
 			arrive([p.name,p.partner])
 		if day%16==0 and people.size()>1:
 			p.friend=(p.friend+1)%people.size()
-	if food>25 and people.size()<beds() and (people.size()<6 or day%3==0):
+	if not bare and food>25 and people.size()<beds() and (people.size()<6 or day%3==0):
 		arrive()
 
 func advance_businesses():

@@ -16,7 +16,18 @@ cleanup() {
   adb shell cmd connectivity airplane-mode disable
 }
 trap cleanup EXIT
+# The emulator's own home screen stalls on this CPU-only machine and its dialog covers the game.
+# Dialogs are hidden here only; a freeze of the game itself still fails in the log check below.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
 shot() { adb exec-out screencap -p > "$out/$1.png"; }
+drawn() { # A flat black screen packs into a few kilobytes; the painted game does not.
+  shot "$1"
+  local size; size="$(stat -c %s "$out/$1.png")"
+  if [[ "$size" -lt 150000 ]]; then echo "$1 is blank or covered ($size bytes)"; exit 1; fi
+  echo "ok   $1 is drawn ($size bytes)"
+}
 count() { adb logcat -d > "$log"; grep -cE "$1" "$log" || true; }
 hint() { # Android shows a one-time full-screen notice that eats taps.
   local box
@@ -45,7 +56,7 @@ step() { # step NAME X Y PATTERN [SECONDS] : tap until the game reports PATTERN 
   before="$(count "$4")"
   for try in 1 2 3; do
     tap "$2" "$3"
-    for i in $(seq 1 "${5:-10}"); do
+    for i in $(seq 1 "${5:-20}"); do
       sleep 1
       if [[ "$(count "$4")" -gt "$before" ]]; then echo "ok   $1 (try $try)"; return 0; fi
     done
@@ -58,14 +69,16 @@ launch() {
   grep -q 'Status: ok' "$out/launch-$1.log"
   expect TK_TITLE 90; sleep 2; hint
 }
-reign() { step new-kingdom 640 372 'TK_PAGE Create'; shot "$1-create"; step begin 640 482 'TK_ENTER Kingdom' 20; }
+reign() { step new-kingdom 640 372 'TK_PAGE Create'; drawn "$1-create"; step begin 640 482 'TK_ENTER Kingdom' 40; }
 
-# 1. The phone's own size, a fresh kingdom.
+# 1. A wide phone, a fresh kingdom.
 adb shell am force-stop "$pkg"; adb shell pm clear "$pkg" | grep Success; adb logcat -c
-launch wide; measure; shot wide-title
+# A 20:9 phone at 1600x720: the same shape as the emulated Pixel, light enough to draw without a GPU.
+adb shell wm size 720x1600; adb shell wm density 280
+launch wide; measure; drawn wide-title
 reign wide
 expect 'TK_FRAMES Village' 120
-sleep 4; shot wide-village
+sleep 4; drawn wide-village
 cp "$log" "$out/wide.log"
 adb shell dumpsys meminfo "$pkg" > "$out/wide-memory.txt"
 
@@ -78,9 +91,16 @@ adb shell pm clear "$pkg" | grep Success; adb logcat -c
 launch compact; measure
 reign compact
 step dante 1086 50 'TK_PAGE Dante'
-step fetch 435 360 'TK_DANTE bond=30'; shot compact-dante
+step fetch 435 360 'TK_DANTE bond=30'; drawn compact-dante
 step back 1068 100 'TK_HUD'
-step chop 102 330 'TK_GATHER wood' 20; shot compact-gather
+for n in 1 2 3; do step chop 102 330 'TK_GATHER wood' 40; done
+step dig 960 370 'TK_GATHER stone' 40; drawn compact-gather
+step builders 103 659 'TK_PAGE Build'; drawn compact-builders
+step house 944 242 'TK_PAGE Site'
+step raise 640 363 'TK_BUILD House'; sleep 3; drawn compact-roof
+expect 'TK_FINISHED House level=1' 120
+step forage 1139 380 'TK_GATHER food' 40
+expect 'TK_SETTLER 2' 120; drawn compact-settlers
 adb shell input keyevent 3
 expect 'TK_SAVED slot=0'
 sleep 2; cp "$log" "$out/gameplay.log"
@@ -88,9 +108,9 @@ sleep 2; cp "$log" "$out/gameplay.log"
 # 3. Killed, reopened, still there.
 adb shell am force-stop "$pkg"; adb logcat -c
 launch reopen
-step continue 640 464 'TK_ENTER Kingdom slot=0' 20
+step continue 640 464 'TK_ENTER Kingdom slot=0' 40
 expect 'TK_FRAMES Village' 120
-shot compact-reopened
+drawn compact-reopened
 adb shell dumpsys meminfo "$pkg" > "$out/memory.txt"
 adb shell pidof "$pkg"
 count . >/dev/null; cp "$log" "$out/reopen.log"

@@ -42,6 +42,8 @@ func spawn_scene():
 	await process_frame
 
 func start():
+	root.size=Vector2i(1280,720)
+	await process_frame
 	await spawn_scene()
 	await tap(50,52)
 	expect(w.book.page=="Create","Create")
@@ -52,7 +54,42 @@ func start():
 		quit(1)
 		return
 	var c=w.c
-	expect(c.slot==0 and c.town.people.size()==6,"World ready")
+	expect(c.slot==0 and c.town.people.is_empty() and c.town.gold==0,"Empty valley ready")
+	await tap(8,92)
+	await press("Build   •   14w 6s".replace("   •   ","  •  "))
+	expect(w.book.page=="Site" and w.book.kind=="House","House comes first")
+	await press("Begin construction")
+	expect(c.town.projects.is_empty(),"Not without wood")
+	await press("Back")
+	await press("Back")
+	for spot in [[8,45],[8,45],[8,45],[75,55],[89,55],[89,55],[89,55]]:
+		var had: int=c.player.gathered
+		await tap(spot[0],spot[1])
+		for i in 90:
+			if c.player.gathered>had:
+				break
+			await create_timer(0.1).timeout
+		expect(c.player.gathered==had+1,"Gathered at %d"%spot[0])
+	await tap(8,92)
+	await press("Build  •  14w 6s")
+	await press("Begin construction")
+	expect(c.town.projects.size()==1,"The first roof")
+	for i in 14:
+		c.advance()
+	expect(c.town.people.size()>=2,"Settlers came by themselves")
+	c.town.wood+=60
+	c.town.stone+=60
+	c.town.food+=60
+	c.town.construct("Farm")
+	for i in 14:
+		c.advance()
+	expect(not c.town.bare and c.town.people.size()==6,"A village")
+	c.town.gold=100
+	c.town.wood=80
+	c.town.stone=60
+	c.town.food=100
+	c.player.gathered=0
+	w.destination=c.player.pos
 	await tap(67,78)
 	await create_timer(1.3).timeout
 	expect(c.player.pos.x>800,"Ruler moved")

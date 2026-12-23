@@ -29,6 +29,8 @@ var badge:Label
 var joystick:Label
 var previous:=""
 var menu_buttons:={}
+var chat:=0
+const Voices=preload("res://voices.gd")
 
 func init(root):
 	game=root
@@ -45,20 +47,17 @@ func init(root):
 	get_viewport().size_changed.connect(fit_safe_area)
 
 func fit_safe_area():
-	if OS.get_name()!="Android":
-		return
+	# The interface is 1280 by 720. It sits in the middle of the safe part of whatever screen this is.
+	var view:=get_viewport().get_visible_rect().size
+	var safe:=Rect2(Vector2.ZERO,view)
 	var screen:=Vector2(DisplayServer.window_get_size())
-	var bounds:=Rect2(DisplayServer.get_display_safe_area())
-	if bounds.size.x<1 or bounds.size.y<1:
-		return
-	var base:=Vector2(1280,720)
-	var scale_factor:=minf(screen.x/base.x,screen.y/base.y)
-	var frame:=Rect2((screen-base*scale_factor)*0.5,base*scale_factor)
-	var safe:=bounds.intersection(frame)
-	if not safe.has_area():
-		return
-	var factor:=minf(safe.size.x/frame.size.x,safe.size.y/frame.size.y)
-	transform=Transform2D(0,Vector2.ONE*factor,0,(safe.get_center()-frame.position)/scale_factor-base*0.5*factor)
+	if OS.get_name()=="Android" and screen.x>0 and screen.y>0:
+		var bounds:=Rect2(DisplayServer.get_display_safe_area())
+		var part:=Rect2(bounds.position*view/screen,bounds.size*view/screen).intersection(safe)
+		if part.has_area():
+			safe=part
+	var factor:=minf(safe.size.x/1280,safe.size.y/720)
+	transform=Transform2D(0,Vector2.ONE*factor,0,safe.get_center()-Vector2(640,360)*factor)
 
 func _process(dt):
 	note_time-=dt
@@ -219,6 +218,8 @@ func show_page(to:String, redraw:=false):
 	stats.clear()
 	note_time=0
 	previous=page
+	if to!=page:
+		chat=0
 	page=to
 	c=game.c
 	game.active_stick=false
@@ -233,7 +234,8 @@ func show_page(to:String, redraw:=false):
 		return
 	var veil:=ColorRect.new()
 	veil.color=Color("23173091")
-	veil.size=ui.size
+	veil.position=Vector2(-900,-900)
+	veil.size=Vector2(3080,2520)
 	ui.add_child(veil)
 	var paper:=NinePatchRect.new()
 	paper.texture=art.part("panel")
@@ -314,7 +316,7 @@ func start_new():
 		toast("Enter a whole seed up to 12 digits.")
 		return
 	var fresh=game.Campaign.new()
-	fresh.start(number.to_int(),fresh.MODES[mode],royal,profile,abundant)
+	fresh.start(number.to_int(),fresh.MODES[mode],royal,profile,abundant,mode==0)
 	fresh.world.tutor=game.tutorial
 	if not game.archive.save(fresh,slot):
 		toast(game.archive.message)
@@ -350,7 +352,7 @@ func create():
 		button(modes,game.Campaign.MODES[i],func():
 			mode=i
 			refresh(),RED if mode==i else TEAL)
-	prose(["Rule Clover Hollow. Gather timber, build workshops and protect your people.",
+	prose(["Start with nothing at all. Gather by hand, raise the first roof, and people will come.",
 		"Experiment with construction and laws. Choose whether supplies run out.",
 		"Explore with a ranger, an iron blade and an extra skill point.",
 		"Watch the council build, recruit and govern at four times normal speed."][mode])
@@ -394,7 +396,9 @@ func hud():
 		joystick.add_theme_stylebox_override("normal",leather(Color("32274392"),PAPER,73))
 	badge=label(ui,"",22,PAPER,true)
 	typography(badge,22,true,PAPER,5)
-	fixed(badge,80,85,1100,42)
+	badge.add_theme_stylebox_override("normal",leather(Color(0.22,0.14,0.24,0.78),Color(0,0,0,0),21,0))
+	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	badge.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	if c.world.place!=0:
 		bar("Explore",show_page.bind("Explore"),993,517,237,77,7,TEAL)
 	hud_update()
@@ -428,10 +432,32 @@ func hud_update():
 		stats[i].text=compact(c.town.get(["gold","food","wood","stone"][i]))
 	clock.text="%s   %d   •   %02d:00    %dx"%[c.town.season,c.town.day+1,c.town.hour,game.speed]
 	badge.text="%s   •   %s"%[c.world.regions[c.world.place].title,c.town.weather]
-	if c.world.tutor and c.player.gathered==0 and c.world.place==0 and c.world.mode!="Observer":
+	if c.town.bare:
+		badge.text=first_steps()
+	elif c.world.tutor and c.player.gathered==0 and c.world.place==0 and c.world.mode!="Observer":
 		badge.text="Tap a tree or rocks to gather   •   Tap the road to walk   •   Tap a neighbor to talk"
 	elif c.director.pending or c.world.get("dilemma",{}):
 		badge.text+="   •   A petition awaits in Court"
+	# Wrapped tight around the words, centered under the clock.
+	var wide: float=art.TITLE.get_string_size(badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+44
+	badge.position=Vector2(640-wide/2,90)
+	badge.size=Vector2(wide,42)
+
+## One plain sentence about what to do next, until the first village stands.
+func first_steps() -> String:
+	var t=c.town
+	var busy:={}
+	for task in t.projects:
+		busy[task.kind]=true
+	if t.level("House")==0:
+		if busy.has("House"):
+			return "The first roof is going up   •   Gather some food meanwhile"
+		return "Build the first house" if t.wood>=14 and t.stone>=6 else "Tap the tree and the rocks   •   A house needs 14 wood and 6 stone"
+	if t.people.size()<6 and t.food<6:
+		return "Pick some apples   •   People stay where there is supper"
+	if t.level("Farm")==0 and not busy.has("Farm"):
+		return "Now a farm   •   20 wood and 10 stone"
+	return "%d of 6 settlers have come down the road"%t.people.size()
 
 func populate():
 	match page:
@@ -559,7 +585,7 @@ func play_pages():
 	match page:
 		"Build":
 			prose("Three crews   •   %d busy      %d wood     %d stone     %d beds"%[t.projects.size(),t.wood,t.stone,t.beds()])
-			for plan in t.PLANS:
+			for plan in (t.FIRST+t.PLANS.keys().filter(func(k):return k not in t.FIRST) if t.bare else t.PLANS.keys()):
 				var r=line()
 				picture(r,art.house(plan),94)
 				var lvl: int=t.level(plan)
@@ -568,7 +594,7 @@ func play_pages():
 				var title: String=plan+("  •  Lv %d"%lvl if lvl else "")
 				var info=label(r,title+"\n"+desc,23,INK,false,true)
 				info.size_flags_stretch_ratio=1.65
-				var btn=button(r,("Upgrade" if lvl else "Build")+"  •  %d gold"%price[2],open_site.bind(plan),TEAL,5,270)
+				var btn=button(r,("Upgrade" if lvl else "Build")+("  •  %d gold"%price[2] if price[2] else "  •  %dw %ds"%[price[0],price[1]]),open_site.bind(plan),TEAL,5,270)
 				for job in t.projects:
 					if job.kind==plan:
 						btn.text="%dh left"%job.remaining
@@ -613,8 +639,11 @@ func play_pages():
 			var person: Dictionary=t.people[index]
 			var r=line()
 			picture(r,art.frame(art.JOBS.get(person.job,10)),147)
-			var quote: String=["Even the buns are plotting to rise.","The treasury owes me a round.","Iron remembers every blow.","The pigeons know too much.","No refunds, Your Majesty.","I found a cursed spoon."][index%6]
+			var quote: String=Voices.say(person,c,chat)
 			label(r,"%s   •   %s, %d\n“%s”\n%s   •   %s   •   Trust %d"%[person.name,person.job,person.age,quote,person.trait,person.activity,person.trust],25,INK,false,true)
+			button(rows,"Talk some more",func():
+				chat+=1
+				refresh(),DARK)
 			decision(rows,"Give a gift   •   10 gold",t.gift.bind(index),"A gesture remembered.",0)
 			prose("Health %d    Hunger %d    Energy %d    Joy %d    Loyalty %d\nWealth %d   •   Skill %d   •   Reputation %d   •   Faith of the %s"%[person.health,person.hunger,person.energy,person.happiness,person.loyalty,person.wealth,person.skill,person.reputation,person.belief])
 			prose("Ambition   •   "+person.ambition+"     Pet   •   "+person.pet)
@@ -624,6 +653,8 @@ func play_pages():
 			for memory in person.memories:
 				prose(person.name+" "+memory)
 		"People":
+			if t.people.is_empty():
+				prose("Nobody lives here yet. Build a house and keep a little food about. Somebody will see the smoke.")
 			for i in t.people.size():
 				var person: Dictionary=t.people[i]
 				button(rows,"%s   •   %s   •   %s"%[person.name,person.job,person.activity],func():
@@ -891,6 +922,9 @@ func fight(mission):
 	c.battle.begin(c,mission)
 	show_page("")
 
+func p_():
+	return c.player
+
 func government():
 	var t=c.town
 	var s: Dictionary=c.court.state
@@ -910,15 +944,18 @@ func government():
 			if c.director.pending:
 				prose(c.director.event)
 				var r=line()
-				for action in ["Relief","Ignore"]:
-					decision(r,"Relief   •   15 gold" if action=="Relief" else "Ignore",c.director.resolve.bind(action,t,c.court),"Decision recorded",9)
+				for i in 2:
+					var cost: String=c.director.price(i)
+					decision(r,c.director.card()[4+i][0]+("   •   "+cost if cost else ""),c.director.resolve.bind(["Relief","Ignore"][i],t,c.court,p_()),c.director.card()[4+i][2],9)
 			heading("Story director")
-			var options=line()
-			for key in ["Gardener","Chronicler","Mad God"]:
+			var options:HBoxContainer
+			for key in c.director.NARRATORS:
+				if c.director.NARRATORS.keys().find(key)%3==0:
+					options=line()
 				button(options,key,func():
 					c.director.mode=key
 					refresh(),RED if key==c.director.mode else TEAL)
-			prose("Choose calm, balanced or frequent crises. Leaving a crisis unresolved costs legitimacy every day.")
+			prose(c.director.NARRATORS.get(c.director.mode,c.director.NARRATORS.Chronicler)[1]+" Leaving a matter unresolved costs legitimacy every day.")
 		"Family":
 			for ancestor in s.line:
 				prose("%s + %s    •    Reign ended day %d"%[ancestor.name,ancestor.spouse,ancestor.day+1])

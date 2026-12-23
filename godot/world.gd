@@ -37,6 +37,14 @@ func _ready():
 	book.show_page("Start")
 	update_audio()
 	loaded=true
+	arrange()
+	get_viewport().size_changed.connect(arrange)
+
+## Wide phones see more of the valley at the sides instead of black bars.
+func arrange():
+	var view:=get_viewport().get_visible_rect().size
+	stage.margin=Vector2(maxf(0,view.x-1280),maxf(0,view.y-720))*0.5
+	stage.position=stage.margin
 
 func settings(write:bool):
 	var cfg:=ConfigFile.new()
@@ -215,7 +223,7 @@ func _input(event):
 			stick=Vector2.ZERO
 			destination=c.player.pos
 	elif active_stick and event is InputEventMouseMotion:
-		stick=((event.position-Vector2(126,497))/58).limit_length()
+		stick=((event.position-stage.position-Vector2(126,497))/58).limit_length()
 
 func _unhandled_input(event):
 	if not c or book.page!="":
@@ -224,7 +232,7 @@ func _unhandled_input(event):
 		stage.desired=clampf(stage.desired*event.factor,1,1.65)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			choose(event.position)
+			choose(event.position-stage.position)
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			stage.desired=clampf(stage.desired+(0.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.1),1,1.65)
 

@@ -29,7 +29,7 @@ var player := {"pos":Vector2(631,535),"dog":Vector2(716,551),"bond":25,"loyalty"
 var slot := -1
 var protected := false
 
-func start(number: int, mode: String, title: String, face: int, rich: bool=false):
+func start(number: int, mode: String, title: String, face: int, rich: bool=false, empty: bool=false):
 	world.seed=number
 	world.mode=mode
 	town.rng.seed=number
@@ -61,7 +61,11 @@ func start(number: int, mode: String, title: String, face: int, rich: bool=false
 		player.gear[0]="Iron blade"
 		player.points=2
 	refill()
-	quests.advance(town,court)
+	if empty:
+		town.clear_land()
+		world["bare"]=true
+	else:
+		quests.advance(town,court)
 	town.record("House "+court.state.house+" founded Clover Hollow.")
 	world.rumor="The last watchman saw a crown made of fire beyond the eastern pass."
 
@@ -213,8 +217,21 @@ func trade(item: String, buy: bool) -> bool:
 		town.gold+=price/2+int(world.merchant)
 	return true
 
+## The first village stands: a roof, a field and six people. Now the wider world takes notice.
+func settle_in():
+	if town.bare and town.level("House") and town.level("Farm") and town.people.size()>=6:
+		town.bare=false
+		world.erase("bare")
+		realms.last_day=town.day
+		court.state.last_day=town.day
+		director.last_day=town.day
+		town.gold+=40
+		gain(20)
+		town.record("Clover Hollow has a name on the map. The first taxes came to 40 gold.")
+
 func advance():
 	town.advance()
+	settle_in()
 	if town.hour==0:
 		world.year=1+town.day/12
 		world.merchant=town.day%4==1
@@ -224,19 +241,21 @@ func advance():
 			town.gold+=12
 		if world.mode=="Observer":
 			observe()
-		story()
+		if not town.bare:
+			story()
 	if town.hour==6:
 		player.hp=mini(120,player.hp+30)
 		player.loyalty=maxi(0,player.loyalty-1)
-	if town.hour==18:
+	if town.hour==18 and town.people:
 		var p: Dictionary=town.people[town.rng.randi_range(0,town.people.size()-1)]
 		p.happiness=mini(100,p.happiness+4)
 		town.remember(p,"played fetch with Dante.")
 	player.dante="Sleeping" if town.hour>=22 or town.hour<6 else "Following"
-	realms.advance(town)
-	court.advance(town)
-	director.advance(town,court)
-	quests.advance(town,court)
+	if not town.bare:
+		realms.advance(town)
+		court.advance(town)
+		director.advance(town,court,player)
+		quests.advance(town,court)
 	refill()
 
 func council():
@@ -371,7 +390,8 @@ func story():
 
 func observe():
 	if director.pending:
-		director.resolve("Relief" if town.gold>=15 else "Ignore",town,court)
+		if not director.resolve("Relief",town,court,player):
+			director.resolve("Ignore",town,court,player)
 	if court.state.spouse=="":
 		court.act("Marry",town)
 	elif court.state.heirs.size()<2:
