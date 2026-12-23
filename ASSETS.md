@@ -2,7 +2,7 @@
 
 | Asset | Source | Licence |
 | --- | --- | --- |
-| Buildings, landscape, paper puppets, stage, props, icons, interface frames, logo, launcher icon | Original. Drawn in code in `tools/art/*.py` with cairo and OpenCV. | Project-owned |
+| Buildings, landscape, paper puppets, mythical creatures, battle effects, stage, props, icons, interface frames, logo, launcher icon | Original. Drawn in code in `tools/art/*.py` with cairo and OpenCV. | Project-owned |
 | Music: `music_*`, `sting_*`, and `sfx_upgrade`, `sfx_achievement`, `sfx_recruit` | Original compositions in `tools/art/audio.py`, played with note samples from FluidR3 GM by Frank Wen, taken from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) by Benjamin Gleitzman | Samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/). Packaging: MIT. Credited in the game's Credits screen. |
 | Ambience and all other `sfx_*` | Synthesised in `tools/art/audio.py` | Project-owned |
 | `title.ttf`: Lilita One | Juan Montoreano, via [Fontsource](https://fontsource.org/fonts/lilita-one) | SIL OFL 1.1, text in `licenses/` |

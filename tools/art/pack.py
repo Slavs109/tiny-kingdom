@@ -1,7 +1,7 @@
 """Draws every cut-out, packs WebP pages and writes sprites.txt and layout.txt.   usage: pack.py <assets dir> [res dir]"""
 import os, sys, random, math
 from PIL import Image
-from paper import *; import layout; from layout import *; import scenery, cards, puppets, kitui, land, biomes
+from paper import *; import layout; from layout import *; import scenery, cards, puppets, kitui, land, biomes, myth
 OUT = sys.argv[1]; IMG = OUT+'/img'; os.makedirs(IMG, exist_ok=True); [os.remove(f'{IMG}/{f}') for f in os.listdir(IMG)]; lines = []
 def webp(im, name, q=90): Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.shape[2] == 4 else cv2.COLOR_BGR2RGB)).save(f'{IMG}/{name}.webp', quality=q, method=5, alpha_quality=95)
 def crop(im, px, py): ys, xs = np.where(im[..., 3] > 4); y0, y1, x0, x1 = ys.min(), ys.max()+1, xs.min(), xs.max()+1; return im[y0:y1, x0:x1], px-x0, py-y0
@@ -34,10 +34,19 @@ for k, d in puppets.K.items():
         if not n.endswith('.blink'): folk.append((n+'.b', *crop(backing(im, 6), px, py), 1/puppets.S))
 for k in puppets.BEASTS:
     for a, c in puppets.beast(k)[0].items(): im = pad(c.image(), 9); px, py = c.ox*puppets.S+9, c.oy*puppets.S+9; folk.append((f'{k}.{a}', *crop(im, px, py), 1/puppets.S)); folk.append((f'{k}.{a}.b', *crop(backing(im, 6), px, py), 1/puppets.S))
-cast = ('pip', 'lark', 'quill', 'wren', 'vesper', 'snip', 'smudge', 'moth', 'blot', 'baron', 'witch', 'brigand', 'slinger', 'rider', 'boar'); page('folk', [f for f in folk if f[0].split('.')[0] not in cast]); page('cast', [f for f in folk if f[0].split('.')[0] in cast])
+page('magic', [(n, *crop(*myth.fx(n)), 1/2.0) for n in myth.FX]); mp = []
+for k in myth.MYTH:
+    for a, c in myth.MYTH[k]().items():
+        if c.W < 30: continue
+        im = pad(c.image(), 9); px, py = c.ox*myth.Z+9, c.oy*myth.Z+9; mp.append((f'{k}.{a}', *crop(im, px, py), 1/myth.Z)); mp.append((f'{k}.{a}.b', *crop(backing(im, 6), px, py), 1/myth.Z))
+    mp.append(('egg_'+k, *crop(*myth.eggs(k)), 1/2.0))
+page('myth', mp)
+cast = ('rowan', 'steed', 'iris', 'pip', 'lark', 'quill', 'wren', 'vesper', 'snip', 'smudge', 'moth', 'blot', 'baron', 'witch', 'brigand', 'slinger', 'rider', 'boar'); page('folk', [f for f in folk if f[0].split('.')[0] not in cast]); page('cast', [f for f in folk if f[0].split('.')[0] in cast])
 ui = [('i_'+k, *crop(kitui.I(f), 61, 61), 1) for k, f in kitui.ICONS.items()]+[(k, im, im.shape[1]/2, im.shape[0]/2, .5) for k, im in ((k, kitui.F(*v)) for k, v in kitui.FRAMES.items())]
 for k in puppets.K:
     im = puppets.pose(k, 0, .4, -.3); m = puppets.K[k].get('mount'); y0 = 520-40-(68 if m else 0)-196; im = im[y0-12:y0+148, 218-80:218+80].copy(); q = np.zeros((160, 160), np.uint8); cv2.rectangle(q, (12, 12), (147, 147), 255, -1); cv2.rectangle(q, (0, 0), (159, 159), 255, 24); im[..., 3] = np.minimum(im[..., 3], cv2.GaussianBlur(q, (0, 0), 1)); ui.append(('face_'+k, im, 80, 80, .5))
+for k in myth.MYTH:
+    im = myth.still(k); ys, xs = np.where(im[..., 3] > 0); x1 = xs.max(); y0 = ys.min(); im = im[max(0, y0-6):y0+184, x1-184:x1+6]; im = cv2.resize(pad(im, 1)[:190, :190], (160, 160), interpolation=cv2.INTER_AREA).copy(); q = np.zeros((160, 160), np.uint8); cv2.rectangle(q, (12, 12), (147, 147), 255, -1); cv2.rectangle(q, (0, 0), (159, 159), 255, 24); im[..., 3] = np.minimum(im[..., 3], cv2.GaussianBlur(q, (0, 0), 1)); ui.append(('face_'+k, im, 80, 80, .5))
 lg, a, b = crop(kitui.logo(), 500, 320); ui.append(('logo', cv2.resize(lg, None, fx=.9, fy=.9, interpolation=cv2.INTER_AREA), lg.shape[1]*.45, lg.shape[0]*.45, 1)); ui.append(('sun', *crop(kitui.sun(), 165, 165), 1)); page('ui', ui, q=92)
 st = []
 for n in ('hills1', 'hills2', 'hills3'): im = kitui.strip(n); st.append((n, im, 0, im.shape[0], 1))

@@ -1,6 +1,6 @@
 # Tiny Kingdom
 
-A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, win the vale one turn-based battle at a time, and find out who tore the last page out of the book. Offline, no ads, no purchases, no permissions.
+A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, lead heroes, hatch dragons, cast spells, win the vale one turn-based battle at a time, and find out who tore the last page out of the book. Offline, no ads, no purchases, no permissions.
 
 ![The kingdom](docs/screenshots/kingdom.jpg)
 
@@ -10,6 +10,10 @@ The pictures here are the game's own code run by the desktop preview, to show la
 | --- | --- | --- | --- |
 | ![](docs/screenshots/menu.jpg) | ![](docs/screenshots/story.jpg) | ![](docs/screenshots/battle.jpg) | ![](docs/screenshots/night.jpg) |
 
+| Summon | Spell | Heroes | Creatures |
+| --- | --- | --- | --- |
+| ![](docs/screenshots/summon.jpg) | ![](docs/screenshots/spell.jpg) | ![](docs/screenshots/heroes.jpg) | ![](docs/screenshots/creatures.jpg) |
+
 ## How it is built
 
 Native Java and the Android canvas. There is no game engine and no runtime dependency.
@@ -18,6 +22,7 @@ Native Java and the Android canvas. There is no game engine and no runtime depen
 | --- | --- |
 | `Kingdom` | Goods, workers, taxes, happiness, research, army. |
 | `Battle` | Turn-based battle rules. |
+| `Heroes` | Everything that levels up: crown, heroes, gear, troops, spells, creatures, the tower, the daily gift. |
 | `Trade` | Market prices, caravans, the travelling merchant. |
 | `Progress` | Building designs, landmarks, quests, achievements, ornaments. |
 | `World` | The valley: camera, townsfolk, light, weather. |

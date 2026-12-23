@@ -16,6 +16,7 @@ K = dict(
  king=dict(top='red', leg='dbrown', hat='crown', hair='white', beard='white', cape='purple', trim=1, tool='scepter', wide=1.15),
  spear0=dict(top='brown', leg='beige', hat='pot', hatc='grey', hair='hair', tool='spear', shield='brown'), spear1=dict(top='blue', leg='dgrey', hat='kettle', hatc='steel', hair='hair', tool='spear', shield='blue', belt='gold'), spear2=dict(top='white', leg='steel', hat='great', hatc='gold', tool='spear', shield='red', belt='gold', cape='red'),
  archer=dict(top='green', leg='brown', hat='hood', hatc='green', hair='orange', tool='bow', quiver=1), knight=dict(top='steel', leg='steel', hat='great', hatc='red', tool='sword', shield='yellow', belt='red', mount='horse'),
+ rowan=dict(top='steel', leg='steel', hat='great', hatc='gold', tool='sword', shield='blue', belt='gold', cape='blue', mount='steed'), iris=dict(top='teal', leg='teal', skirt=1, hat='tiara', hair='purple', cape='pink', trim=1, tool='brush'),
  brigand=dict(top='foe', leg='dark', hat='mask', hatc='dark', skin='skin2', hair='dark', tool='club', shield='dgrey', foe=1), slinger=dict(top='night', leg='dgrey', hat='hood', hatc='night', skin='lime', hair='dark', tool='bow', quiver=1, foe=1), rider=dict(top='dbrown', leg='dark', hat='horns', hatc='grey', skin='skin2', beard='orange', tool='axe', shield='foe', mount='boar', foe=1),
  pip=dict(top='teal', leg='brown', hat='cap', hatc='red', hair='orange', tool='book', scarf='yellow'), lark=dict(top='yellow', leg='yellow', skirt=1, hat='tails', hair='hair', scarf='red', patch='pink'), quill=dict(top='brown', leg='brown', skirt=1, hat='tonsure', hair='white', beard='white', tool='book', glasses=1, belt='cream', rope=1),
  wren=dict(top='teal', leg='dbrown', hat='plume', hatc='teal', skin='skin2', hair='dark', tool='bow', quiver=1, cape='green', scarf='orange'), vesper=dict(top='purple', leg='purple', skirt=1, hat='tiara', hair='hair', cape='blue', trim=1, tool='letter'),
@@ -130,6 +131,7 @@ def tool(d):
     if t == 'rod': c.c.new_path(); c.c.move_to(-4, 20); c.c.curve_to(2, -20, 14, -52, 36, -70); c.stroke(INK, 6); c.c.new_path(); c.c.move_to(-4, 20); c.c.curve_to(2, -20, 14, -52, 36, -70); c.stroke(W, 2.8); c.line(36, -70, 38, -28, '#ffffff', 1.4); c.oval(38, -26, 4).fill(C['red'])
     if t == 'lantern': c.c.new_path(); c.c.arc(0, 4, 5, PI, 0); c.stroke(INK, 2.4); c.round(-9, 6, 18, 20, 3).fill('#ffe58a', crease=1); c.poly((-11, 7), (0, 1), (11, 7)).fill(C['dgrey']); c.round(-10, 24, 20, 4, 1.5).fill(C['dgrey']); c.line(0, 7, 0, 24, INK, 1.6)
     if t == 'shears': [(c.c.save(), c.c.rotate(q*.24), c.poly((-3.5, -4), (-5, -54), (0, -66), (5, -52), (3.5, -4)).fill(G), c.oval(q*5, 8, 8).stroke(INK, 7), c.oval(q*5, 8, 8).stroke(C['red'], 3.4), c.c.restore()) for q in (-1, 1)]; c.oval(0, -6, 3).fill(C['gold'])
+    if t == 'brush': c.bar(0, 30, 0, -30, 4, C['dbrown']); c.round(-5, -38, 10, 10, 2).fill(C['gold']); c.blob([(-6, -38), (-8, -50), (0, -64), (8, -50), (6, -38)], .6).fill(C['purple']); c.oval(1, -48, 2, 5).flat('#ffffff', .6)
     if t == 'staff': c.bar(0, 34, 0, -34, 4, C['dbrown']); c.blob([(-10, -36), (0, -52), (10, -36), (0, -27)], .8).fill('#7be0c8')
     return c
 def shield(d):
@@ -138,9 +140,9 @@ def shield(d):
 def mount(kind):
     """Body and one leg; origin is the saddle."""
     b = part(150, 110, 68, 62)
-    if kind == 'horse':
-        Q = '#b9794a'; b.blob([(-44, -6), (-62, 4), (-66, 30), (-54, 22), (-46, 10)]).fill(C['dbrown']); b.blob([(-46, -8), (-20, -10), (14, -8), (38, -34), (48, -50), (54, -58), (58, -46), (76, -32), (77, -21), (62, -20), (50, -14), (44, 10), (30, 26), (-10, 28), (-40, 24), (-52, 8)], .55).fill(Q)
-        b.blob([(20, -14), (30, -36), (44, -56), (50, -50), (42, -32), (32, -8)], .5).fill(C['dbrown']); b.oval(59, -38, 2.4, 3.4).flat(INK); b.oval(71, -26, 1.6).flat(INK); b.poly((-24, -12), (16, -12), (20, 14), (-28, 14)).fill(C['red']); b.poly((-28, 8), (20, 8), (20, 14), (-28, 14)).fill(C['gold'])
+    if kind in ('horse', 'steed'):
+        Q, mane, cloth = ('#b9794a', C['dbrown'], C['red']) if kind == 'horse' else ('#f6f1ea', '#ffc83a', C['blue']); b.blob([(-44, -6), (-62, 4), (-66, 30), (-54, 22), (-46, 10)]).fill(mane); b.blob([(-46, -8), (-20, -10), (14, -8), (38, -34), (48, -50), (54, -58), (58, -46), (76, -32), (77, -21), (62, -20), (50, -14), (44, 10), (30, 26), (-10, 28), (-40, 24), (-52, 8)], .55).fill(Q)
+        b.blob([(20, -14), (30, -36), (44, -56), (50, -50), (42, -32), (32, -8)], .5).fill(mane); b.oval(59, -38, 2.4, 3.4).flat(INK); b.oval(71, -26, 1.6).flat(INK); b.poly((-24, -12), (16, -12), (20, 14), (-28, 14)).fill(cloth); b.poly((-28, 8), (20, 8), (20, 14), (-28, 14)).fill(C['gold'])
     else:
         Q = '#7d5a68'; b.blob([(-46, -6), (-24, -16), (18, -18), (44, -14), (66, 0), (72, 14), (56, 24), (30, 28), (-20, 28), (-46, 20)], .6).fill(Q); b.poly((-30, -14), (-20, -26), (-12, -15), (-2, -28), (6, -16), (16, -28), (22, -16)).fill(C['dark']); b.poly((38, -14), (36, -30), (52, -14)).fill(Q); b.oval(50, -1, 2.6, 3.4).flat(INK); b.line(44, -9, 55, -5, INK, 2.6); b.oval(69, 8, 6.5, 8).fill('#c98d99'); b.oval(70, 6, 1.4).flat(INK); b.blob([(56, 18), (66, 6), (64, 22)], .5).fill(C['cream']); b.poly((-24, -14), (10, -16), (12, 8), (-24, 8)).fill(C['foe'])
     l = part(36, 54, 16, 8); l.round(-7, -5, 14, 36, 6).fill(shade_hex(Q, .93)); l.round(-8, 26, 17, 11, 4).fill(C['dark']); return dict(mbody=b, mleg=l)

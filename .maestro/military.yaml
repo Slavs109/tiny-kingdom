@@ -44,12 +44,16 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
     timeout: 60000
 - takeScreenshot: 08-battle
 - tapOn: "Attack"
-# One foe squad needs no aiming: the blow lands and the next order is asked for
+# One foe squad needs no aiming: the blow lands and the hero is asked next
 - extendedWaitUntil:
-    visible: "2 Brigands"
-    timeout: 15000
-- waitForAnimationToEnd:
-    timeout: 3000
+    visible: "King Bram, your orders.*"
+    timeout: 20000
+- tapOn: "Special moves"
+- extendedWaitUntil:
+    visible: "Royal decree.*"
+    timeout: 10000
+- takeScreenshot: 08b-specials
+- tapOn: "Royal decree.*"
 - tapOn: "Auto battle"
 - extendedWaitUntil:
     visible: "Territory conquered"
@@ -61,6 +65,12 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
     timeout: 60000
 - takeScreenshot: 08d-chapter-two
 - tapOn: "Skip story"
+# Two chapters and a victory raise the crown, which teaches the first spell
+- extendedWaitUntil:
+    visible: "Crown Level 2!.*Ember.*"
+    timeout: 30000
+- takeScreenshot: 08e-crown-level
+- tapOn: "Splendid"
 - extendedWaitUntil:
     visible: "Trade"
     timeout: 15000
@@ -108,3 +118,38 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 - extendedWaitUntil:
     visible: "Farmers 2"
     timeout: 15000
+- tapOn: "Close"
+# The second land has two squads: cast a spell at one of them
+- tapOn: "Army"
+- extendedWaitUntil:
+    visible: "Recruit spearman"
+    timeout: 15000
+- tapOn: "Recruit spearman"
+- tapOn: "Close"
+- tapOn: "Conquer"
+- extendedWaitUntil:
+    visible: "March to battle"
+    timeout: 15000
+- tapOn: "March to battle"
+- extendedWaitUntil:
+    visible: "Magic"
+    timeout: 60000
+- tapOn: "Magic"
+- extendedWaitUntil:
+    visible: "Ember.*"
+    timeout: 10000
+- tapOn: "Ember.*"
+- extendedWaitUntil:
+    visible: "Target Brigands"
+    timeout: 10000
+- tapOn: "Target Brigands"
+- takeScreenshot: 26-spell
+- extendedWaitUntil:
+    visible: "Mana 2 of 4"
+    timeout: 20000
+- takeScreenshot: 27-after-spell
+- tapOn: "Auto battle"
+- extendedWaitUntil:
+    visible: "Territory conquered"
+    timeout: 180000
+- takeScreenshot: 28-summary

@@ -36,7 +36,7 @@ public class KingdomTest {
         a = new Battle(k); b = new Battle(k); b.order(0, Battle.GUARD, -1, 1); double open = a.foeActs(0, 0, 1).get(0).damage, held = b.foeActs(0, 0, 1).get(0).damage; assertTrue(held < open * .65); a = new Battle(k); a.spirit = 0; assertTrue(a.order(1, Battle.SPECIAL, 0, 1).isEmpty());
     }
     @Test public void everyLandCanBeWonAndEveryBattleEnds() {
-        for (int land = 1; land < 100; land++) { Battle.Squad[] f = Battle.foes(land); assertTrue(f.length > 0 && f.length <= 4); assertEquals(land % 5 == 0, f[0].boss); Kingdom k = rich(land); k.soldiers = 2 * land + 3; if (land > 1) k.archers = land; if (land > 3) k.knights = land; Battle b = k.march(); b.finish(); assertTrue("ends at " + land, b.over()); assertTrue("winnable at " + land, b.won()); }
+        for (int land = 1; land < 100; land++) { Battle.Squad[] f = Battle.foes(land); assertTrue(f.length > 0 && f.length <= 4); boolean guard = land > 30 && land % 5 == 3; for (int m : Heroes.MYTH_LAND) guard |= m == land; assertEquals("champion or creature at " + land, land % 5 == 0 || guard, f[0].boss); assertEquals(guard, f[0].myth); Kingdom k = rich(land); k.soldiers = 2 * land + 3; if (land > 1) k.archers = land; if (land > 3) k.knights = land; for (int l = 1; l < land; l++) { k.h.learn(0, 20 + 12 * l); k.h.earn(20 + 10 * l); for (int u = 0; u < 3; u++) k.h.drill(u, (20 + 12 * l) / 3); } Battle b = k.march(); b.finish(); assertTrue("ends at " + land, b.over()); assertTrue("winnable at " + land, b.won()); }
         Kingdom weak = rich(30); weak.soldiers = 15; Battle b = weak.march(); b.finish(); assertFalse("numbers still matter", b.won());
     }
 

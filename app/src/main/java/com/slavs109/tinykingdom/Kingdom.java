@@ -28,6 +28,8 @@ public final class Kingdom {
     int ornaments;
     /** Torn pages found in the story, one bit each; every one is a small lasting gift. */
     int pages;
+    /** Heroes, spells and creatures. */
+    final Heroes h = new Heroes();
     boolean page(int n) { return (pages >> n - 1 & 1) == 1; }
     private final double[] part = new double[5];
 
@@ -110,9 +112,17 @@ public final class Kingdom {
     boolean canMarch() { return territory < 100 && troops() > 0 && food >= marchFood(); }
     /** Pays for the march and returns the battle to be fought. */
     Battle march() { if (!canMarch()) return null; food -= marchFood(); return new Battle(this); }
+    /** A fight on the next floor of the tower: no food, no losses. */
+    Battle trial() { return territory < Heroes.TOWER_LAND || troops() == 0 ? null : new Battle(this, h.tower + 1); }
+    /** Experience for everyone who fought. Heroes who stayed home learn half as much. */
+    int learn(Battle b) {
+        int land = b.land, gain = (20 + 12 * land) * (b.them[0].boss ? 3 : 2) / 2; if (!b.won()) gain /= 4; int up = 0; for (int i = 0; i < 7; i++) if (h.has(i)) { int n = h.learn(i, i == h.hero ? gain : gain / 2); if (i == h.hero) up = n; }
+        for (int u = 0; u < 3; u++) if (b.before[u] > 0) h.drill(u, gain / 3); if (b.pet >= 0) h.grow(b.pet, b.called ? gain / 2 : gain / 4); h.dust += b.dust = b.won() ? (2 + land / 3) * (b.them[0].boss ? 2 : 1) : 0; b.gained = gain; b.crownXp = b.won() ? 20 + 10 * land : 5; return up;
+    }
     /** Applies a finished battle once. Returns gold, iron, wood and food won. */
     long[] settle(Battle b) {
-        if (b.settled) return new long[4]; b.settled = true;
+        if (b.settled) return new long[4]; b.settled = true; b.levels = learn(b);
+        if (b.floor > 0) { if (!b.won()) return new long[4]; long[] prize = {Heroes.floorGold(b.floor), 0, 0, 0}; gold += prize[0]; h.dust += Heroes.floorDust(b.floor); b.dust += Heroes.floorDust(b.floor); h.tower = Math.max(h.tower, b.floor); return prize; }
         for (int u = 0; u < 3; u++) { int left = b.survivors(u) + b.recovered(u); muster(u, left - count(u)); }
         if (!b.won()) { mood = Math.max(0, mood - 12); return new long[4]; }
         long[] loot = {(territory + 1) * 100L, 8L * territory, 40L * territory, 40L * territory};

@@ -19,7 +19,7 @@ sleep 20
 # The test driver sometimes gives up on "launch app" before Android is asked to open it.
 # Such a run has tested nothing, so it is repeated, at most twice. Once the game has been
 # displayed, any failure is a real one and stands.
-for f in .maestro/kingdom.yaml .maestro/military.yaml .maestro/menus.yaml .maestro/story.yaml; do
+for f in .maestro/kingdom.yaml .maestro/military.yaml .maestro/menus.yaml .maestro/story.yaml .maestro/heroes.yaml; do
   name=$(basename "$f" .yaml)
   for try in 1 2 3; do
     adb shell am force-stop com.slavs109.tinykingdom; adb logcat -c || true; sleep 3

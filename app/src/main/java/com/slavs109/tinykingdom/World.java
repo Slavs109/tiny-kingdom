@@ -14,7 +14,7 @@ final class World {
     /** Anything that stands on the ground and is drawn back to front. */
     static class Thing { Sprite s; float x, y, scale = 1, sway, phase, shake; boolean flip; int building = -1; }
     static final class Walker extends Thing {
-        String kind; boolean work, going; float speed = 46, step, face = 1, gait, beat, wait, tx, ty; float[] path; int at, node = -1, from = -1, role; float bridge; float[] spots;
+        String kind; boolean work, going; float speed = 46, step, face = 1, gait, beat, wait, tx, ty; float[] path; int at, node = -1, from = -1, role; float bridge, hello; float[] spots;
     }
     private static final int WANDER = 0, WORK = 1, PATROL = 2, FIXED = 3, ROAMER = 4, RESIDENT_AT = 5;
     /** Named people: look, the building they keep (or none, if they roam), and the lands, tale or choice that brings them. */
@@ -99,7 +99,7 @@ final class World {
         for (int i = 0; i < 6; i++) out.add(s(Progress.KEY[i] + Progress.tier(k.levels[i])).page);
         for (Object[] l : Progress.LANDMARK) if (k.territory >= (Integer) l[2]) add(out, s((String) l[0]).page);
         for (int i = 0; i < Progress.DECOR.length; i++) if ((p.decor >> i & 1) == 1) add(out, s(Progress.DECOR[i]).page);
-        add(out, "props"); add(out, "yard"); add(out, "cast"); add(out, s("bridge").page); add(out, s("scaffold").page); if (k.territory >= Progress.WALL_WOOD) add(out, s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade").page);
+        add(out, "props"); add(out, "yard"); add(out, "cast"); add(out, "myth"); add(out, s("bridge").page); add(out, s("scaffold").page); if (k.territory >= Progress.WALL_WOOD) add(out, s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade").page);
         return out;
     }
     private static void add(List<String> l, String v) { if (!l.contains(v)) l.add(v); }
@@ -163,7 +163,7 @@ final class World {
             }
             pop[i] = Math.max(0, pop[i] - dt * 1.7f);
         }
-        for (Beast b : beasts) potter(b, dt); barkT -= dt; if (barkT < -2.2f - 3 * (1 - Math.min(1, folk.size() / 14f))) chatter();
+        for (Beast b : beasts) potter(b, dt); companions(dt); for (int i = 0; i < folk.size(); i++) folk.get(i).hello -= dt; barkT -= dt; if (barkT < -2.2f - 3 * (1 - Math.min(1, folk.size() / 14f))) chatter();
         intro += dt; for (int i = 0; i < folk.size(); i++) { Walker w = folk.get(i); w.gait += ((w.going ? 1 : 0) - w.gait) * Math.min(1, dt * 7); w.going = false; walk(w, dt); float want = w.flip ? -1 : 1; w.face += clamp(want - w.face, -dt * 8, dt * 8); }
         for (int i = wagons.size() - 1; i >= 0; i--) if (roll(wagons.get(i), dt)) wagons.remove(i);
         for (Thing t : fixed) if (t.shake > 0) t.shake = Math.max(0, t.shake - dt * 2.5f);
@@ -189,11 +189,18 @@ final class World {
         boolean go = b.wait <= 0; b.gait += ((go ? 1 : 0) - b.gait) * Math.min(1, dt * 6); b.face += clamp((b.flip ? -1 : 1) - b.face, -dt * 6, dt * 6); if (!go) { b.wait -= dt; if (b.wait <= 0) { float a = rand(0, TAU), q = rand(.3f, 1) * b.r; b.tx = b.hx + (float) Math.cos(a) * q; b.ty = b.hy + (float) Math.sin(a) * q * .55f; } return; }
         float dx = b.tx - b.x, dy = b.ty - b.y, d = (float) Math.hypot(dx, dy * 1.3f), v = (b.kind.equals("dog") ? 66 : b.kind.equals("deer") ? 48 : b.kind.equals("cat") ? 36 : 22) * dt; if (d <= v) { b.wait = rand(1.5f, 7); return; } b.x += dx / d * v; b.y += dy / d * v; b.step += v * (b.kind.equals("hen") || b.kind.equals("duck") ? .42f : .2f); if (Math.abs(dx) > 4) b.flip = dx < 0;
     }
+    // ---- companions about the valley, and eggs keeping warm by the castle
+    private final Beast[] pets = new Beast[6];
+    private void companions(float dt) { for (int i = 0; i < 6; i++) { if (k.h.petLevel[i] < 1) { pets[i] = null; continue; } if (pets[i] == null) { Beast b = new Beast(); b.kind = Heroes.MYTH[i]; b.building = -1; float[] c = i == 4 ? new float[] {river[river.length * 3 / 5 & ~1], river[(river.length * 3 / 5 & ~1) + 1]} : site.get(i == 2 ? "mine" : i == 3 ? "garden" : "castle"); b.hx = b.x = b.tx = c[0] + (i == 2 ? -190 : 0); b.hy = b.y = b.ty = c[1] + (i == 4 ? 0 : 120); b.r = i == 4 ? 26 : 190; b.seed = i * 1.9f; b.wait = 2; pets[i] = b; } if (!Puppet.winged(pets[i].kind)) potter(pets[i], dt); } }
+    /** Somebody under this point waves and says something. */
+    boolean greet(float x, float y) { for (Walker w : folk) if (Math.abs(w.x - x) < 26 && y < w.y + 12 && y > w.y - 96) { w.hello = 2.6f; String old = bark; barker = w; speak(w); if (barker == null) { bark = old; } return true; } return false; }
     void barks(String text) { for (String s : text.split("\n")) if (!s.trim().isEmpty() && !s.startsWith("#")) barks.add(s.trim().split(" ", 3)); }
     /** Picks somebody on screen to say something that suits the hour, the weather and the state of the kingdom. */
     private void chatter() {
-        barker = null; barkT = 0; int n = 0; for (Walker w : folk) { float x = sx(w.x), y = sy(w.y); if (x > vw * .16f && x < vw * .84f && y > vh * .26f && y < vh * .74f && rnd.nextInt(++n) == 0) barker = w; } if (barker == null) return;
-        String now = night > .6f ? "night" : "day"; int m = 0; String pick = null; for (String[] q : barks) { if (!q[0].equals(barker.kind)) continue; boolean ok; switch (q[1]) { case "any": ok = true; break; case "rain": ok = rain > .4f; break; case "hungry": ok = k.food < 30 + 10 * k.territory; break; case "happy": ok = k.mood > 70; break; case "sad": ok = k.mood < 42; break; case "war": ok = k.canMarch(); break; default: ok = q[1].equals(now); } if (ok && !q[2].equals(bark) && rnd.nextInt(++m) == 0) pick = q[2]; } if (pick == null) { barker = null; return; } bark = pick; barkT = 3.6f;
+        barker = null; barkT = 0; int n = 0; for (Walker w : folk) { float x = sx(w.x), y = sy(w.y); if (x > vw * .16f && x < vw * .84f && y > vh * .26f && y < vh * .74f && rnd.nextInt(++n) == 0) barker = w; } if (barker == null) return; speak(barker);
+    }
+    private void speak(Walker barker) {
+        String now = night > .6f ? "night" : "day"; int m = 0; String pick = null; for (String[] q : barks) { if (!q[0].equals(barker.kind)) continue; boolean ok; switch (q[1]) { case "any": ok = true; break; case "rain": ok = rain > .4f; break; case "hungry": ok = k.food < 30 + 10 * k.territory; break; case "happy": ok = k.mood > 70; break; case "sad": ok = k.mood < 42; break; case "war": ok = k.canMarch(); break; default: ok = q[1].equals(now); } if (ok && !q[2].equals(bark) && rnd.nextInt(++m) == 0) pick = q[2]; } if (pick == null) { this.barker = null; return; } bark = pick; barkT = 3.6f;
     }
 
     private void walk(Walker w, float dt) {
@@ -272,7 +279,7 @@ final class World {
         light(g, l, t, r, b); weather(g);
     }
     private void collect() {
-        for (Thing o : fixed) put(o); for (Walker w : folk) put(w); for (Beast b : beasts) put(b);
+        for (Thing o : fixed) put(o); for (Walker w : folk) put(w); for (Beast b : beasts) put(b); for (Beast b : pets) if (b != null && !Puppet.winged(b.kind)) put(b); int nest = 0; for (int i = 0; i < 6; i++) if (k.h.egg(i, k)) { float[] c = site.get("castle"); put(s("egg_" + Heroes.MYTH[i]), c[0] + 150 + 46 * nest++, c[1] + 66, .8f, -1); }
         float[] br = site.get("bridge"); put(s("bridge"), br[0], br[1] - 26, 1, -1);
         float grow = (time / 46 + k.levels[0] * .13f) % 3;
         for (int i = 0; i < crops.size(); i++) { float[] c = crops.get(i); put(s("crop" + (int) ((grow + i * .17f) % 3)), c[0], c[1], 1, -1); }
@@ -319,11 +326,17 @@ final class World {
     private static void ring(Gfx g, float x, float y, float a, float b, float w, int c) { float px = x + a, py = y; for (int i = 1; i <= 40; i++) { float q = TAU * i / 40, nx = x + a * (float) Math.cos(q), ny = y + b * (float) Math.sin(q); g.line(px, py, nx, ny, w, c); px = nx; py = ny; } }
     private void person(Gfx g, Walker w, float l, float t, float r, float b) {
         if (w.x < l - 80 || w.x > r + 80 || w.y < t - 40 || w.y > b + 130) return;
-        float up = rise(w.x, w.y); if (up <= .01f) return; float u = w.beat % 1; Puppet.Pose q = w.work && w.wait > 0 || w.work && w.role == FIXED ? dolls.strike(time, w.speed, u) : dolls.walk(time, w.speed, w.step, w.gait); q.stretch *= up;
+        float up = rise(w.x, w.y); if (up <= .01f) return; float u = w.beat % 1; Puppet.Pose q = w.hello > 0 ? w.hello > 1.8f ? dolls.hop(time, 0) : dolls.wave(time, w.speed) : w.work && w.wait > 0 || w.work && w.role == FIXED ? dolls.strike(time, w.speed, u) : w.gait > .06f || w == barker && barkT > 0 && barkT < .5f ? dolls.walk(time, w.speed, w.step, w.gait) : idle(w); q.stretch *= up;
         g.push(); g.move(w.x, w.y); g.scale(1, .3f); g.circle(0, 0, w.kind.equals("knight") ? 40 : 19, 0x33402838); g.pop(); dolls.draw(g, w.kind, q, w.x, w.y - w.bridge, 1, w.face, 1);
+    }
+    /** Small things people do while they stand about, so no two are ever quite in step. */
+    private Puppet.Pose idle(Walker w) {
+        float beat = time / 3.2f + w.speed * 1.37f, u = beat % 1; int n = (int) beat * 7 + (int) w.speed; if (w == barker && barkT > 0) return n % 3 == 0 ? dolls.laugh(time, w.speed) : n % 3 == 1 ? dolls.wave(time, w.speed) : dolls.hop(time, w.speed); if (w.kind.equals("bard")) return n % 3 == 0 ? dolls.bow(time, w.speed, u) : dolls.dance(time, w.speed);
+        switch (n % 11) { case 0: return dolls.wave(time, w.speed); case 1: return dolls.look(time, w.speed); case 2: return dolls.yawn(time, w.speed, u); case 3: return dolls.think(time, w.speed); case 4: return k.mood > 55 ? dolls.dance(time, w.speed) : dolls.think(time, w.speed); case 5: return dolls.laugh(time, w.speed); case 6: return night > .6f ? dolls.yawn(time, w.speed, u) : dolls.hop(time, w.speed); case 7: return dolls.bow(time, w.speed, u); default: return dolls.rest(time, w.speed); }
     }
     private void animal(Gfx g, Beast b, float l, float t, float r, float bt) {
         if (b.x < l - 70 || b.x > r + 70 || b.y < t - 30 || b.y > bt + 90) return; float up = rise(b.x, b.y); if (up <= .01f) return; boolean duck = b.kind.equals("duck"); if (duck) ring(g, b.x, b.y - 1, 24 + 3 * Puppet.sin(time * 2 + b.seed), 8, 2.4f, 0x90ffffff); else { g.push(); g.move(b.x, b.y); g.scale(1, .3f); g.circle(0, 0, b.kind.equals("hen") || b.kind.equals("cat") ? 13 : 24, 0x33402838); g.pop(); }
+        if (Puppet.mythical(b.kind)) { int i = 0; while (!Heroes.MYTH[i].equals(b.kind)) i++; boolean play = b.gait < .1f && (time * .16f + b.seed) % 1 < .2f; dolls.myth(g, b.kind, play ? Puppet.STRIKE : Puppet.STAND, (time * .16f + b.seed) % 1 / .2f, time, b.seed, b.x, b.y, b.step * .6f, b.gait, b.face, up * 1.25f * k.h.petSize(i), 1); return; }
         dolls.beast(g, b.kind, time, b.seed, b.x, b.y, b.step, b.gait, b.face, up * (b.kind.equals("cow") ? 1.1f : .95f), duck);
     }
     private static final int[] CONFETTI = {0xe2483d, 0xffc83a, 0x3f7fd6, 0x4fae4d, 0xffffff};
@@ -347,6 +360,7 @@ final class World {
     private void sky(Gfx g, float l, float t, float r, float b) {
         for (int i = 0; i < fog.size(); i++) if (i >= k.territory - 1) { float[] f = fog.get(i); for (int j = 0; j < 3; j++) g.sprite(s("cloud" + (i + j) % 3), f[0] + (j - 1) * 190 + (float) Math.sin(time * .16 + i * 2 + j) * 26, f[1] + (j % 2) * 60 - 24, 1.75f, 1, false); }
         if (quality == 0) return;
+        for (int i = 0; i < 6; i++) if (pets[i] != null && Puppet.winged(pets[i].kind)) { float q = time * .16f + i * 2.1f, x = 1650 + 900 * Puppet.sin(q), y = 1500 + 560 * Puppet.sin(q * 1.31f + i), ahead = (float) Math.cos(q); g.push(); g.move(x + 20, y + 230); g.scale(1, .3f); g.circle(0, 0, 60 * k.h.petSize(i), 0x26102010); g.pop(); if (x > l - 200 && x < r + 200 && y > t - 200 && y < b + 200) dolls.myth(g, pets[i].kind, Puppet.FLY, 0, time, i, x, y, 0, 0, clamp(ahead * 5, -1, 1), k.h.petSize(i) * 1.4f, 1); }
         if (night < .5f) { for (int i = 0; i < 5 + quality * 3; i++) { float q = time * .35f + i * 9.7f, x = 380 + i * 587 % 2600 + 90 * Puppet.sin(q) + 30 * Puppet.sin(q * 2.7f), y = 1150 + i * 449 % 1500 + 60 * Puppet.sin(q * 1.4f + i); if (x < l - 30 || x > r + 30 || y < t - 30 || y > b + 30) continue; g.push(); g.move(x, y); g.turn(16 * Puppet.sin(q * 1.7f)); g.scale(.35f + .65f * Math.abs(Puppet.sin(time * 9 + i)), 1); g.sprite(s("fly" + i % 3), 0, 0, .8f, 1, false); g.pop(); }
             for (int i = 0; i < 2; i++) { float x = (time * (11 + i * 5) + i * 1900 + 600) % (SIZE + 900) - 450, y = 900 + i * 900 + 26 * Puppet.sin(time * .5f + i); g.circle(x + 30, y + 330, 38, 0x18102010); g.push(); g.move(x, y); g.turn(2.4f * Puppet.sin(time * .7f + i)); g.sprite(s("balloon"), 0, 0, 1.25f, 1, false); g.pop(); } }
         for (int i = 0; i < 3; i++) { float u = (time * .11f + i * .37f) % 1; if (u > .16f) continue; int n = river.length / 2; int j = (int) (((long) (time * .11f + i * .37f) * 7 + i * 5) % n); float v = u / .16f, x = river[j * 2] - 34 + 68 * v, y = river[j * 2 + 1] - 62 * 4 * v * (1 - v); g.push(); g.move(x, y); g.turn(-52 + 104 * v); g.sprite(s("fish"), 0, 0, .9f, 1, false); g.pop(); }

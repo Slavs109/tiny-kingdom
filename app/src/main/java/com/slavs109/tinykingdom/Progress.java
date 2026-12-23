@@ -76,7 +76,13 @@ final class Progress {
         {"land", 25, 5500, "The edge of the page", "There's a harbour at the margin, and a captain with a paper sail.", "fisher"},
         {"tale", 30, 6000, "Everybody's story", "I have written down thirty tales. I may need a bigger book.", "quill"},
         {"land", 31, 9000, "The last page", "Only the Ink Country is left. Whatever happens there, happens to all of us.", "vesper"},
-        {"land", 50, 20000, "Halfway to the cover", "Fifty lands, and I'm baking for all of them.", "baker"}};
+        {"land", 50, 20000, "Halfway to the cover", "Fifty lands, and I'm baking for all of them.", "baker"},
+        {"hero", 5, 800, "A leader of leaders", "Let a hero lead the army, and they will grow with every battle.", "king"},
+        {"pet", 1, 1000, "Something in the nest", "Beat a creature that guards a land, and hatch the egg it leaves behind.", "granny"},
+        {"floor", 5, 1500, "Up the Paper Tower", "Climb five floors. It is only a play, but the stardust is real.", "bard"},
+        {"crown", 10, 2500, "A weighty crown", "Reach crown level ten, and the big spells will start to listen.", "quill"},
+        {"pet", 4, 8000, "Quite a menagerie", "Four mythical creatures, sire? I'll need a bigger stable.", "farmer"},
+        {"floor", 25, 15000, "Head in the clouds", "Twenty-five floors up, you can see the edge of the page.", "wren"}};
     static final Object[][] ACH = {
         {"up", 1, "Foundations", "Upgrade a building"}, {"up", 10, "Master builder", "Upgrade 10 times"}, {"up", 50, "Architect of the realm", "Upgrade 50 times"},
         {"rec", 1, "Call to arms", "Recruit a soldier"}, {"rec", 25, "Drill sergeant", "Recruit 25 soldiers"},
@@ -84,7 +90,8 @@ final class Progress {
         {"l5", 3, "Stonemason", "Raise a stone castle"}, {"l5", 16, "Royal seat", "Complete the great castle"}, {"l0", 10, "Breadbasket", "Farm at level 10"},
         {"decor", 5, "Patron of the arts", "Own every ornament"}, {"gold", 10000, "Full coffers", "Hold 10,000 gold"},
         {"trips", 10, "Merchant prince", "Send 10 caravans"}, {"tech", 18, "Golden age", "Finish every study"}, {"mood", 90, "Beloved ruler", "Reach 90 happiness"}, {"horse", 10, "Round table", "Command 10 knights"},
-        {"tale", 1, "Once upon a time", "Hear your first tale"}, {"tale", 15, "Bookworm", "Hear 15 tales"}, {"tale", 40, "Keeper of tales", "Hear 40 tales"}, {"page", 1, "A torn page", "Find a missing page"}, {"page", 6, "The whole story", "Find all six pages"}, {"land", 31, "Happily, so far", "Reach the last page"}};
+        {"tale", 1, "Once upon a time", "Hear your first tale"}, {"tale", 15, "Bookworm", "Hear 15 tales"}, {"tale", 40, "Keeper of tales", "Hear 40 tales"}, {"page", 1, "A torn page", "Find a missing page"}, {"page", 6, "The whole story", "Find all six pages"}, {"land", 31, "Happily, so far", "Reach the last page"},
+        {"hero", 10, "Hero of the vale", "Raise a hero to level 10"}, {"pet", 1, "It has teeth!", "Hatch a creature"}, {"pet", 6, "Mythkeeper", "Hatch all six creatures"}, {"floor", 10, "Tower climber", "Reach floor 10"}, {"crown", 20, "Heavy is the head", "Reach crown level 20"}, {"heroes", 7, "All together now", "Meet all seven heroes"}};
 
     int quest, upgrades, recruited, decor, ach;
     /** Caravans sent, kept here so quests can count them. */
@@ -99,6 +106,11 @@ final class Progress {
             case "horse": return k.knights;
             case "iron": return k.iron;
             case "trips": return trips;
+            case "hero": int best = 0; for (int i = 0; i < 7; i++) best = Math.max(best, k.h.level[i]); return best;
+            case "heroes": return Integer.bitCount(k.h.joined);
+            case "pet": int pets = 0; for (int l : k.h.petLevel) if (l > 0) pets++; return pets;
+            case "floor": return k.h.tower;
+            case "crown": return k.h.crown;
             case "tale": return tales;
             case "page": return Integer.bitCount(pages);
             case "mood": return (long) k.mood;
