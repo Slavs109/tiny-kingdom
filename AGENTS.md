@@ -26,3 +26,12 @@ Follow [review stages](docs/review-pipeline.md) and define acceptance criteria u
 
 ## Project continuity and quality gates
 Maintain PROJECT_STATE.md using templates/PROJECT_STATE.md. Follow docs/quality-gates.md; use isolated branches, regression coverage and verified evidence. Configure the reusable security-scan.yml as a required caller job before production release. Developer Hub snapshots are available as workflow artifacts; latest workflow status is not a percentage of feature completion.
+
+## Game development
+Follow docs/free-game-tools.md and templates/GAME_DESIGN.md. Maintain an asset manifest using templates/GAME_ASSETS.csv. Default to free local tooling and Godot when appropriate; do not introduce mandatory paid services. Verify asset licenses and game-specific tests before release.
+
+## Resource discovery and dependency selection
+Consult docs/resource-catalog.md and resources/catalog.json before reinventing common systems. Use templates/DEPENDENCY_REVIEW.md for new dependencies or assets. Catalog entries are candidates, not preapproved installations. Prefer free local options, official documentation, verified licenses and pinned compatible versions. Keep the catalog current when a useful resource is actually evaluated.
+
+## Tiny Kingdom
+Preserve native Java architecture and save keys. Test economy, failed purchases, capacity, conquest, offline cap, persistence, touch controls and screen sizes. No paid services or third-party assets without review.
