@@ -8,6 +8,7 @@ var status: Label
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var combat = preload("res://combat.gd").new()
+var realms = preload("res://realms.gd").new()
 var clock := 0.0
 var selected := -1
 var hud: Label
@@ -16,6 +17,7 @@ var pet_position := Vector2(514,370)
 func _ready():
 	town.load_game()
 	heroes.load_game()
+	realms.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
 	status = Label.new()
@@ -46,6 +48,11 @@ func _ready():
 	hunt.position = Vector2(760,120)
 	hunt.pressed.connect(open_hunt)
 	add_child(hunt)
+	var diplomacy := Button.new()
+	diplomacy.text = "World / Diplomacy"
+	diplomacy.position = Vector2(760,156)
+	diplomacy.pressed.connect(open_realms)
+	add_child(diplomacy)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -53,6 +60,7 @@ func _process(delta):
 	if clock >= 5.0:
 		clock -= 5.0
 		town.advance()
+		realms.advance(town)
 		town.save_game()
 		update_hud()
 	for i in range(citizens.size()):
@@ -268,3 +276,41 @@ func open_hunt():
 	close.pressed.connect(panel.hide)
 	panel.popup_hide.connect(panel.queue_free)
 	panel.popup_centered(Vector2i(620,430))
+
+func open_realms():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	var heading := Label.new()
+	heading.text = "Your realm | Land %d | Soldiers %d" % [realms.land,realms.army]
+	rows.add_child(heading)
+	var recruit := Button.new()
+	recruit.text = "Recruit 5 soldiers (15 gold, 10 food)"
+	rows.add_child(recruit)
+	recruit.pressed.connect(func(): finish_realm_action(realms.recruit(town),panel))
+	for i in range(realms.realms.size()):
+		var realm: Dictionary = realms.realms[i]
+		var label := Label.new()
+		label.text = "%s | %s | %s | Relations %d | Land %d | Army %d" % [realm.name,realm.ruler,realm.pact,realm.relation,realm.land,realm.army]
+		rows.add_child(label)
+		var actions := HFlowContainer.new()
+		rows.add_child(actions)
+		for action in ["Gift","Trade","Alliance","War","Peace","Campaign"]:
+			var button := Button.new()
+			button.text = action
+			actions.add_child(button)
+			button.pressed.connect(func(): finish_realm_action(realms.act(i,action,town),panel))
+	var close := Button.new()
+	close.text = "Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(760,430))
+func finish_realm_action(success: bool,panel: PopupPanel):
+	status.text = "Diplomatic action completed." if success else "Requirements not met."
+	town.save_game()
+	update_hud()
+	panel.hide()
