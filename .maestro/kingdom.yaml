@@ -1,10 +1,28 @@
 appId: com.slavs109.tinykingdom
+name: Farm upgrade and persistence
 ---
 - launchApp:
     clearState: true
-- assertVisible: "TINY KINGDOM"
+- extendedWaitUntil:
+    visible: "TINY KINGDOM"
+    timeout: 90000
+- scrollUntilVisible:
+    element:
+      text: "Farm Lv 1.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
 - tapOn: "Farm Lv 1.*"
 - assertVisible: "Farm Lv 2.*"
+- takeScreenshot: 01-farm-upgraded
+- pressKey: Home
 - stopApp
 - launchApp
+- scrollUntilVisible:
+    element:
+      text: "Farm Lv 2.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
 - assertVisible: "Farm Lv 2.*"
+- takeScreenshot: 02-persisted

@@ -1,19 +1,47 @@
 appId: com.slavs109.tinykingdom
+name: Failed conquest, recruit, conquer
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible: "TINY KINGDOM"
+    timeout: 90000
 - scrollUntilVisible:
-    element: 'Conquer territory'
-- tapOn: 'Conquer territory'
+    element: "Conquer territory"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Conquer territory"
 - scrollUntilVisible:
-    element: 'Need more soldiers and food'
+    element: "Need more soldiers and food"
+    direction: UP
+    centerElement: true
+    timeout: 30000
+- assertVisible: "Need more soldiers and food"
 - scrollUntilVisible:
-    element: 'Recruit soldier'
-- tapOn: 'Recruit soldier'
-- tapOn: 'Recruit soldier'
-- tapOn: 'Recruit soldier'
+    element: "Recruit soldier"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Recruit soldier"
+- tapOn: "Recruit soldier"
+- tapOn: "Recruit soldier"
 - scrollUntilVisible:
-    element: 'Conquer territory'
-- tapOn: 'Conquer territory'
+    element: "Conquer territory"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Conquer territory"
 - scrollUntilVisible:
-    element: 'Territory conquered'
+    element: "Territory conquered"
+    direction: UP
+    centerElement: true
+    timeout: 30000
+- assertVisible: "Territory conquered"
+- takeScreenshot: 03-conquered
+- pressKey: Home
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "(?s).*Lands 2.*"
+    timeout: 30000

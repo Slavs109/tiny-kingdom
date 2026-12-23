@@ -2,21 +2,30 @@ name: Tiny Kingdom Android
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: tiny-kingdom-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   security:
-    uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@main
+    permissions:
+      contents: read
+    uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
   build:
     needs: security
-    uses: Slavs109/android-build-tools/.github/workflows/android-apk.yml@main
+    uses: Slavs109/android-build-tools/.github/workflows/android-apk.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
     with:
       pre-build: 'gradle wrapper --gradle-version 8.9'
+      gradle-task: packageVersionedApk
+      apk-glob: app/build/distributions/TinyKingdom-*.apk
       quality-tasks: lintRelease
       test-task: testReleaseUnitTest
       require-maestro: true
+      device-script: .github/device-test.sh
       max-apk-mib: 30
-      release: true
+      release: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
       tag: 'v1.0.{code}'
     secrets: inherit
