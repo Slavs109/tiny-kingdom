@@ -25,6 +25,11 @@ func turn(action: String,heroes,town):
 	var h: Dictionary=heroes.roster[hero_index]
 	var damage: int=10+int(h.level)*3+(5 if h.weapon=="Forged weapon" else 0)
 	guard=false
+	var durability: int=int(h.get("durability",100))
+	if durability>0:
+		damage+=int(h.get("tier",0))*4
+	else:
+		damage=maxi(1,damage-5)
 	var spec: String = h.get("specialization","")
 	if spec in ["Berserker","Duelist","Assassin","Marksman"]:
 		damage+=5
@@ -58,6 +63,10 @@ func turn(action: String,heroes,town):
 				damage+=18 if enemy=="Forest wolf" else 8
 			_:
 				damage+=10
+	if action=="Attack" and durability>0 and h.get("enchantment","")=="Flame" and enemy!="Young dragon":
+		burn_turns=2
+	if action=="Attack" and h.weapon!="Training weapon":
+		h["durability"]=maxi(0,durability-3)
 	if poison_turns>0:
 		damage+=4
 		poison_turns-=1
@@ -70,6 +79,8 @@ func turn(action: String,heroes,town):
 	if hp==0:
 		active=false
 		town.gold+=MONSTERS[enemy][2]
+		var loot: String = {"Forest wolf":"hide","Crypt skeleton":"bone","Cave troll":"ore","Young dragon":"dragon scale"}[enemy]
+		town.stock[loot]=int(town.stock.get(loot,0))+1
 		h.xp+=MONSTERS[enemy][3]
 		while h.xp>=h.level*100:
 			h.xp-=h.level*100
