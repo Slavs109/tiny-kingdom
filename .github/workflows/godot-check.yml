@@ -1,0 +1,18 @@
+name: Godot checks
+on:
+  push:
+    branches: [godot-rebuild]
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import project
+        run: godot --headless --path godot --editor --import
+      - name: Simulation regression
+        run: godot --headless --path godot --script res://tests/smoke.gd
+      - name: Launch scene
+        run: godot --headless --path godot --quit-after 120
