@@ -49,6 +49,7 @@ func advance():
 		if p.health<35:
 			p.activity="Recovering"
 	if hour == 18:
+		advance_relationships()
 		var i := rng.randi_range(0,people.size()-1)
 		var p := people[i]
 		var friend := people[int(p.friend)]
@@ -134,3 +135,34 @@ func sell_food() -> bool:
 	gold += maxi(1,food_price()-1)*5
 	food -= 5
 	return true
+
+func advance_relationships():
+	for i in range(people.size()):
+		var p: Dictionary = people[i]
+		var j: int = int(p.friend)
+		if j<0 or j>=people.size() or j==i:
+			continue
+		var other: Dictionary = people[j]
+		var bonds: Dictionary = p.get("bonds",{})
+		var score: int = int(bonds.get(other.name,40))
+		score=clampi(score+(3 if p.happiness>=50 and other.happiness>=50 else -2),0,100)
+		bonds[other.name]=score
+		p["bonds"]=bonds
+		if score>=80 and not p.has("partner") and not other.has("partner"):
+			p["partner"]=other.name
+			other["partner"]=p.name
+			record("%s and %s married." % [p.name,other.name])
+		if score<=15 and not p.get("feud",false):
+			p["feud"]=true
+			record("%s began a feud with %s." % [p.name,other.name])
+		elif score>=45 and p.get("feud",false):
+			p["feud"]=false
+			record("%s reconciled with %s." % [p.name,other.name])
+		if p.has("partner") and day>0 and day%12==0 and not p.has("child"):
+			for partner in people:
+				if partner.name==p.partner and not partner.has("child"):
+					var child_name: String = "Child of "+str(p.name)+" and "+str(partner.name)
+					p["child"]=child_name
+					partner["child"]=child_name
+					record(child_name+" was born.")
+					break
