@@ -14,15 +14,15 @@ var facing:={}
 var going:=false
 var dog_run:=false
 var low:=false
-var focus:=""
 var action_time:=0.0
 var action:=""
-var preview:=false
+var switches:={}
+var sectors:={}
+var next_tick:=0.0
+var frame_time:=0.0
 var selected:=-1
 var limit:=1280.0
 var positions:={}
-var detail:=1.0
-var last_time:=0.0
 var light:=0.0
 
 func ground(at:Vector2) -> Vector2:
@@ -33,6 +33,9 @@ func reset(game):
 	cards=[]
 	walk=[]
 	facing.clear()
+	switches.clear()
+	sectors.clear()
+	next_tick=0
 	camera=center
 	limit=1280
 	action_time=0
@@ -42,14 +45,22 @@ func reset(game):
 	hits.clear()
 	positions.clear()
 
-func aim(point: Vector2, time:float=0.0):
-	focus=""
-	action_time=time
-	if not c.battle.active:
-		c.player.pos.x=clampf(c.player.pos.x,40,limit-40)
+func site_x(n:int) -> float:
+	return 310.0+n*215+(403 if n>=3 else 0)
+
+func lots() -> Array:
+	var sites: Array=c.town.buildings.keys()
+	for project in c.town.projects:
+		if project.kind not in sites:
+			sites.append(project.kind)
+	return sites
 
 func tick(dt:float, destination:Vector2, frozen:bool):
 	elapsed+=dt
+	frame_time+=dt
+	if frozen and frame_time<0.066:
+		return
+	frame_time=0
 	if c==null:
 		queue_redraw()
 		return
@@ -84,20 +95,37 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 
 func look(key, dx:float):
 	if absf(dx)>5:
+		if facing.get(key,1.0)!=signf(dx):
+			switches[key]=elapsed
 		facing[key]=signf(dx)
 
 func update_citizens(dt:float):
 	if c.world.place!=0:
 		return
-	var count:=mini(38 if not low else 14,c.town.people.size())
+	var count: int=c.town.people.size()
+	var rebuild: bool=elapsed>=next_tick or cards.size()!=count
+	if rebuild:
+		sectors.clear()
+		next_tick=elapsed+0.4
+	if cards.size()>count:
+		cards.resize(count)
+		walk.resize(count)
 	while cards.size()<count:
 		var n:=cards.size()
-		cards.append(Vector2(170+n%6*179,422+n%2*38))
+		cards.append(Vector2(170+fmod(n*179,maxf(1050,limit-205)),422+n%2*38))
 		walk.append(false)
 	for i in count:
 		var p: Dictionary=c.town.people[i]
 		var at: Vector2=cards[i]
-		var x:=148+i%6*180.0+sin(i*16.0)*25
+		if rebuild:
+			var key:=floori(at.x/320.0)
+			if not sectors.has(key):
+				sectors[key]=[]
+			sectors[key].append(i)
+		var distant: bool=absf(at.x-camera.x)>790
+		if distant and not rebuild:
+			continue
+		var x:=148+fmod(i*180.0,maxf(1050,limit-205))+sin(i*16.0)*25
 		var to:=Vector2(x,420+42*(i%2)+sin(i)*18)
 		match p.activity:
 			"Sleeping": to=Vector2(positions.get("House",Vector2(490,385)).x,390)
@@ -107,11 +135,11 @@ func update_citizens(dt:float):
 					to=positions[building]+Vector2(35,45)
 				to.x+=52*sin(elapsed*0.32+i)
 			"Eating": to=Vector2(x,558)
-			"Socializing": to=Vector2(300+i%6*109,515+sin(i)*37)
+			"Socializing": to=Vector2(120+fmod(i*109,maxf(1060,limit-180)),515+sin(i)*37)
 			"Playing": to.x+=90*sin(elapsed+i)
 		walk[i]=at.distance_to(to)>3
 		look(i,to.x-at.x)
-		cards[i]=at.move_toward(to,dt*(40+i%5*7))
+		cards[i]=at.move_toward(to,(0.4 if distant else dt)*(40+i%5*7))
 
 func sprite(tex, at:Vector2, size:Vector2, tilt:=0.0, tint:=Color.WHITE, flip:=1.0):
 	draw_set_transform(at,tilt,Vector2(flip,1))
@@ -130,6 +158,9 @@ func puppet(code:int, at:Vector2, size:float, pose:String, key, tint:=Color.WHIT
 	var lift:=0.0
 	var angle:=0.02*sin(phase)
 	var flip: float=facing.get(key,1.0)
+	var phase_turn: float=elapsed-switches.get(key,-1.0)
+	if phase_turn<0.2:
+		flip*=clampf(-cos(phase_turn*5*PI),-1,1)
 	match pose:
 		"Walking","Running","Playing","Riding":
 			var beat: float=phase*(5 if pose=="Running" else 3.3)
@@ -184,6 +215,11 @@ func _draw():
 		tint=Color("e7baff")
 	var drift:=sin(elapsed*0.14)*6 if not c else -minf(110,(camera.x-640)*0.09)
 	draw_texture_rect(art.backdrop(biome),Rect2(-12+drift,-8,1410,740),false,tint)
+	if biome=="Grasslands" and not low:
+		for i in 12:
+			var pos:=Vector2(819+drift+fmod(41*i+elapsed*8,254),289+(i*17)%27)
+			var shimmer:=0.21+sin(elapsed*2.3+i)*0.19
+			draw_line(pos,pos+Vector2(12+sin(i+elapsed)*6,0),Color(1,1,0.9,shimmer),1.5,true)
 	for i in 3:
 		var x:=fposmod(elapsed*(6+i)+i*498+drift,1570)-130
 		sprite(art.part("cloud"),Vector2(x,132+i*19),Vector2(148,136),0,Color(1,1,1,0.65))
@@ -209,15 +245,12 @@ func _draw():
 	weather_fx(weather)
 
 func draw_town(m:Transform2D):
-	var buildings: Array=c.town.buildings.keys()
-	for project in c.town.projects:
-		if project.kind not in buildings:
-			buildings.append(project.kind)
-	limit=maxf(1280,350+buildings.size()*210)
+	var buildings:=lots()
+	limit=maxf(1280,site_x(buildings.size()-1)+240)
 	positions.clear()
 	for i in buildings.size():
 		var kind: String=buildings[i]
-		var at:=Vector2(310+i*215,398+cos(i*4.0)*12)
+		var at:=Vector2(site_x(i),398+cos(i*4.0)*12)
 		positions[kind]=at
 		var pt:=m*at
 		if pt.x< -200 or pt.x>1480:
@@ -253,7 +286,14 @@ func draw_town(m:Transform2D):
 		for i in 5:
 			var pos:=m*Vector2(90+i*251+42*sin(elapsed*0.6+i),474+sin(i*13.5)*48)
 			puppet([27,26,3,25,30][i],pos,[40,61,55,71,47][i]*magnify,"Walking",str(i)+"pet")
-	for i in mini(cards.size(),c.town.people.size()):
+	var visible_ids: Array=[]
+	var cell:=floori(camera.x/320)
+	for k in range(cell-3,cell+4):
+		if sectors.has(k):
+			visible_ids.append_array(sectors[k].slice(0,4 if low else 8))
+	for i in visible_ids:
+		if i>=c.town.people.size():
+			continue
 		var pt: Vector2=m*cards[i]
 		if pt.x< -100 or pt.x>1380:
 			continue
@@ -287,7 +327,10 @@ func draw_wild(m:Transform2D):
 	var r: Dictionary=c.world.regions[c.world.place]
 	for i in 5:
 		puppet([28,29,30,31,47][i],m*Vector2(145+i*225+cos(elapsed+i)*29,420+sin(i)*42),75,"Walking",i)
-	sprite(art.house("Mine" if r.depth<2 else "Castle"),m*Vector2(873,468),Vector2.ONE*245)
+	var landmark: String={"Village":"House","Cave":"Mine","Ruins":"Gate","Dungeon":"Mine","Lost temple":"Church","Old keep":"Castle","Dragon lair":"Mine","Buried vault":"Quarry","Fey court":"Mage tower","Sunken city":"Port"}[r.site]
+	sprite(art.house(landmark if r.depth<2 else "Castle"),m*Vector2(873,468),Vector2.ONE*245)
+	if r.cleared:
+		sprite(art.part("chest"),m*Vector2(962,494),Vector2.ONE*97)
 	word(r.site,m*Vector2(804,246),30)
 	hits.append([Rect2(m*Vector2(751,236),Vector2.ONE*255*magnify),"site",0])
 
@@ -298,7 +341,7 @@ func draw_fight():
 			continue
 		var at: Vector2=f.at
 		var side:=1.0 if f.side==0 else -1.0
-		facing[f.id]=side
+		facing["war"+str(f.id)]=side
 		var size:=float(160 if f.role=="boss" else 90)
 		var pose: String="Walking" if f.moving else "Idle"
 		if f.role=="ruler":
@@ -312,14 +355,14 @@ func draw_fight():
 		if f.hp<=0:
 			pose="Fallen"
 		if f.name in ["Cavalry","Rider"]:
-			puppet(24,at,108,pose,f.id)
+			puppet(24,at,108,pose,"war"+str(f.id))
 			at.y-=40
 		if f.name=="Ballista":
 			sprite(art.part("siege"),at,Vector2.ONE*120)
 		elif f.role=="keep":
 			sprite(art.house("Castle"),at,Vector2.ONE*174)
 		else:
-			puppet(f.art,at,size,pose,f.id,Color.WHITE if side>0 else Color("ffbba5"),f.swing,f.hurt)
+			puppet(f.art,at,size,pose,"war"+str(f.id),Color.WHITE if side>0 else Color("ffbba5"),f.swing,f.hurt)
 		var p:=at-Vector2(35,size+14)
 		draw_rect(Rect2(p,Vector2(70,9)),Color("412537"))
 		draw_rect(Rect2(p+Vector2(2,2),Vector2(66.0*f.hp/f.max,5)),Color("6ceabe" if side>0 else "ff5e3b"))

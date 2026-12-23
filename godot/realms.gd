@@ -37,7 +37,7 @@ func advance(town):
 			realm.pact="Trade"
 			town.record(realm.name+" sent a caravan.")
 		elif realm.goal=="Plunder" and realm.army>army+12 and realm.relation<0 and town.day%7==6:
-			realm.relation-=10
+			realm.relation=maxi(-100,realm.relation-10)
 			if realm.pact!="War":
 				realm.pact="War"
 				town.record(realm.name+" disputed the border and declared war.")
@@ -52,7 +52,70 @@ func advance(town):
 		if realm.pact=="War" and realm.army>army+5:
 			var loss: int=mini(town.food,maxi(0,5-town.level("Gate")*2))
 			town.food-=loss
-			town.record(realm.name+" raided the border; lost "+str(loss)+" food.")
+			town.record(realm.name+" raided the border. Lost "+str(loss)+" food.")
+		if realm.pact=="Alliance":
+			realm.relation=mini(100,realm.relation+1)
+			if realm.goal=="Trade":
+				town.gold+=4
+			else:
+				town.stock.iron+=1
+	if town.day>0 and town.day%3==0:
+		foreign_affairs(town)
+
+func chronicle(r:Dictionary,day:int,detail:String):
+	r.history.append("Day %d · %s"%[day+1,detail])
+	if r.history.size()>24:
+		r.history.pop_front()
+
+func foreign_affairs(town):
+	# Each house tracks its own grudges and trade partners, including other AI courts.
+	var a: int=(town.day/3)%3
+	var b: int=(a+town.rng.randi_range(1,2))%3
+	var ruler:=realms[a]
+	var neighbor:=realms[b]
+	var ties: Dictionary=ruler.get("neighbors",{})
+	var standing: int=ties.get(neighbor.name,0)
+	var line: String
+	if town.day%36==0:
+		var old: String=ruler.ruler
+		ruler.ruler=["Lady Fern","Lord Harlan","Dame Nyx","Count Errol"][town.rng.randi_range(0,3)]+" "+str(town.day/36)
+		line=ruler.ruler+" succeeded "+old+" in "+ruler.name+"."
+		if ruler.pact=="Alliance" and not ruler.marriage and ruler.army>army:
+			ruler.pact="Neutral"
+			ruler.relation=5
+			line+=" The new court rejected our alliance."
+		ruler.goal=["Expand","Trade","Plunder"][town.rng.randi_range(0,2)]
+	elif ruler.goal=="Trade" or ruler.food<6 or standing>=25:
+		if neighbor.food>15 and ruler.wealth>=5:
+			neighbor.food-=10
+			neighbor.wealth+=5
+			ruler.wealth-=5
+			ruler.food+=10
+			standing=mini(100,standing+12)
+			line=ruler.name+" bought grain from "+neighbor.name+"."
+	elif ruler.army>neighbor.army+4 and ruler.food>=12 and neighbor.land>1:
+		ruler.food-=12
+		ruler.army=maxi(0,ruler.army-4)
+		neighbor.army=maxi(0,neighbor.army-6)
+		neighbor.land-=1
+		ruler.land+=1
+		standing=maxi(-100,standing-35)
+		line=ruler.name+" seized a province of "+neighbor.name+"."
+		if ruler.land>=10 and not ruler.get("empire",false):
+			ruler.empire=true
+			line+=" A new empire rose."
+		if neighbor.pact=="Alliance":
+			ruler.relation=maxi(-100,ruler.relation-20)
+	else:
+		standing=maxi(-100,standing-8)
+		line=ruler.name+" and "+neighbor.name+" disputed the border."
+	ties[neighbor.name]=standing
+	ruler.neighbors=ties
+	if line:
+		chronicle(ruler,town.day,line)
+		chronicle(neighbor,town.day,line)
+		town.record(line)
+
 func recruit(town) -> bool:
 	if town.gold<15 or town.food<10 or army+5>town.army_limit():
 		return false
@@ -92,7 +155,7 @@ func act(i: int,action: String,town) -> bool:
 				return false
 			town.gold-=12
 			realm.spy=5
-			realm.relation-=5
+			realm.relation=maxi(-100,realm.relation-5)
 		"Vassal":
 			if realm.pact!="War" or army<=realm.army or realm.land>3:
 				return false

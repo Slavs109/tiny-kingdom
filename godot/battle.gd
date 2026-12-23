@@ -22,7 +22,7 @@ func spawn(side:int, title:String, art:int, hp:int, hit:int, reach:int, speed:in
 	for f in fighters:
 		if f.side==side:
 			n+=1
-	var at:=Vector2((225-n/4*55) if side==0 else (935+n/4*55),390+(n%4)*60)
+	var at:=Vector2((245-n/4*43) if side==0 else (953+n/4*46),354+(n%4)*72)
 	if role=="ruler":
 		at=Vector2(330,508)
 	serial+=1
@@ -58,6 +58,9 @@ func begin(c, mission:String, rival:int=-1):
 		var art: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":9,"Alchemist":7}.get(h["class"],12)
 		var gear: int=5+4*h.get("tier",0) if h.weapon!="Training weapon" and h.get("durability",100)>0 else 0
 		spawn(0,h.name,art,h.hp,10+h.level*3+h.skills.size()*3+gear+h.bond/20,260 if art in [13,14,38,44,7] else 68,108,"hero",i)
+	for ally in c.realms.realms:
+		if ally.pact=="Alliance" and ally.army>8 and mission in ["Siege","Civil war"]:
+			spawn(0,ally.name,41,68,14,88,95,"support")
 	var deployed:=0
 	for unit in c.world.army:
 		var stats: Array=c.UNITS[unit]
@@ -65,11 +68,26 @@ func begin(c, mission:String, rival:int=-1):
 			if deployed>=12:
 				break
 			deployed+=1
-			var lead:=3 if c.world.commander!="" else 0
+			var lead: int=(3 if c.world.commander!="" else 0)+c.world.get("armory",0)*2
 			spawn(0,unit,stats[6],stats[2]+c.world.rank*3,stats[3]+c.world.rank+lead,stats[4],stats[5],"army")
+	var ranks:=0
+	for fighter in fighters:
+		if fighter.role!="army":
+			continue
+		var lane:=ranks%4
+		if c.world.formation=="Wedge":
+			fighter.at.x=310-absf(lane-1.5)*68-ranks/4*54
+		elif c.world.formation=="Shield":
+			fighter.at.x=288-ranks/4*49 if fighter.reach<100 else 96
+		fighter.at.y=340+lane*80
+		ranks+=1
 	if c.town.level("Watchtower") and c.world.place==0:
 		spawn(0,"Watch",13,70,12,435,0,"tower")
-	if mission=="Siege":
+	if mission=="Civil war":
+		spawn(1,"Claimant",39,135,15,92,93,"claimant")
+		for i in clampi(c.realms.army/10+2,2,7):
+			spawn(1,"Rebel",[41,13,40][i%3],47,11,240 if i%3==1 else 72,81,"rebel")
+	elif mission=="Siege":
 		var r: Dictionary=c.realms.realms[rival]
 		for i in clampi(ceili(r.army/4.0),1,12):
 			spawn(1,["Footguard","Bow","Rider"][i%3],[40,13,12][i%3],50,12,245 if i%3==1 else 65,78,"army")
@@ -145,6 +163,7 @@ func step(c, dt:float):
 		if marks[i].life<=0:
 			marks.remove_at(i)
 	var alive:=[0,0]
+	var summons: Array=[]
 	for f in fighters:
 		f.hurt=maxf(0,f.hurt-dt)
 		f.swing=maxf(0,f.swing-dt)
@@ -170,11 +189,17 @@ func step(c, dt:float):
 			f.moving=true
 			continue
 		if best>f.reach:
-			if f.speed>0 and (order!="Hold" or f.side==1):
+			if f.speed>0 and (order!="Hold" or f.side==1) and not (order=="Move" and f.role=="ruler"):
 				var speed: float=f.speed*(1.55 if order=="Charge" and f.side==0 else 1.0)
 				if terrain=="Swamp" or (terrain=="Mountains" and f.name=="Cavalry"):
 					speed*=0.68
-				f.at=f.at.move_toward(near.at,speed*dt)
+				if f.role=="ruler" and order=="Advance" and c.realms.army>0:
+					speed=62.0
+				var step_to: Vector2=f.at.move_toward(near.at,speed*dt)
+				for friend in fighters:
+					if friend.id!=f.id and friend.side==f.side and friend.hp>0 and step_to.distance_squared_to(friend.at)<2200:
+						step_to+=(step_to-friend.at).normalized()*dt*46
+				f.at=step_to.clamp(Vector2(55,310),Vector2(1220,583))
 				f.moving=true
 			continue
 		if f.delay>0:
@@ -188,6 +213,8 @@ func step(c, dt:float):
 		f.swing=0.32
 		var power: int=f.hit
 		if f.side==0:
+			if morale<30:
+				power=maxi(1,power-4)
 			if order=="Charge" or c.world.formation=="Wedge":
 				power+=4
 			if f.name=="Pikemen" and near.name=="Rider":
@@ -201,6 +228,33 @@ func step(c, dt:float):
 				if h["class"] in ["Cleric","Druid","Paladin"] and h.mana>=10 and fighters[0].hp<85 and fighters[0].hp>0:
 					h.mana-=10
 					fighters[0].hp+=18
+				if h.mana>=10 and not h.skills.is_empty() and f.get("spell",0)<=time:
+					f.spell=time+5
+					h.mana-=10
+					match h["class"]:
+						"Mage","Alchemist":
+							near.burn=3
+							power+=10
+						"Warrior","Berserker":
+							for foe in fighters:
+								if foe.side==1 and foe.id!=near.id and foe.at.distance_to(near.at)<115:
+									wound(foe,8)
+						"Knight","Paladin":
+							morale=mini(100,morale+6)
+							f.hp=mini(f.max,f.hp+14)
+						"Summoner","Necromancer":
+							if not f.get("called",false):
+								f.called=true
+								summons.append(47 if h["class"]=="Summoner" else 17)
+						"Rogue":
+							power*=2
+						"Ranger":
+							power+=14
+						"Druid","Cleric":
+							f.hp=mini(f.max,f.hp+18)
+						"Bard":
+							morale=mini(100,morale+12)
+							near.delay+=1
 				if h.get("enchantment","")=="Flame":
 					near.burn=2
 		else:
@@ -222,6 +276,8 @@ func step(c, dt:float):
 			missiles.append({"from":f.at-Vector2(0,42),"to":near.id,"damage":maxi(1,power),"magic":f.type=="Magic"})
 		else:
 			wound(near,maxi(1,power))
+	for code in summons:
+		spawn(0,"Familiar",code,35,8,64,128,"summon")
 	for i in range(missiles.size()-1,-1,-1):
 		var m: Dictionary=missiles[i]
 		for foe in fighters:
@@ -270,6 +326,16 @@ func finish(c, won:bool):
 					h.xp-=100*h.level
 					h.level+=1
 					h.points+=1
+	if kind=="Civil war":
+		if won:
+			c.court.state.legitimacy=85
+			c.court.state.factions.Nobles=70
+			c.town.record("The claimants laid down their arms and recognized the crown.")
+		else:
+			c.court.state.legitimacy=15
+			c.town.gold/=2
+			c.realms.land=maxi(1,c.realms.land-1)
+			c.town.record("The pretender seized the treasury and a border county.")
 	if enemy_realm>=0:
 		var realm: Dictionary=c.realms.realms[enemy_realm]
 		realm.army=maxi(0,realm.army-(8 if won else 2))

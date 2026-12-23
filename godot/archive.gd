@@ -51,6 +51,25 @@ func valid(d) -> bool:
 	for p in t.people:
 		if not p is Dictionary or not structure(p,fresh.town.people[0]) or p.friend<0 or p.friend>=t.people.size():
 			return false
+		for memory in p.memories:
+			if not memory is String:
+				return false
+		for name in p.bonds:
+			if not name is String or not p.bonds[name] is int:
+				return false
+		for key in ["partner","child"]:
+			if p.has(key) and not p[key] is String:
+				return false
+	for key in t.stock:
+		if not key is String or not t.stock[key] is int or t.stock[key]<0:
+			return false
+	for key in t.businesses:
+		if key not in ["Mill","Forge","Bakery"] or not t.businesses[key] is Dictionary or not structure(t.businesses[key],{"cash":0,"profit":0,"workers":0,"status":""}):
+			return false
+	if mini(mini(t.gold,t.wood),mini(t.stone,t.food))<0 or d.realms.army<0 or d.realms.land<1 or d.player.level<1:
+		return false
+	if not d.player.pos.is_finite() or not d.player.dog.is_finite() or d.player.color not in range(4):
+		return false
 	for b in t.buildings:
 		if not b in fresh.town.PLANS or not t.buildings[b] is int or t.buildings[b]<0 or t.buildings[b]>100:
 			return false
@@ -63,8 +82,26 @@ func valid(d) -> bool:
 	for h in d.heroes.roster:
 		if not h is Dictionary or not structure(h,{"name":"","class":"","hp":0,"mana":0,"skills":[],"party":true,"wounds":0,"bond":0,"fate":"","bio":"","level":1,"xp":0,"weapon":"","points":0}) or h.level<1 or not h["class"] in fresh.heroes.CLASSES:
 			return false
+		for skill in h.skills:
+			if not skill in fresh.heroes.CLASSES[h["class"]]:
+				return false
+		if not h.get("trait","") is String or not h.get("tier",0) is int or not h.get("durability",100) is int:
+			return false
 	for q in d.quests.quests:
 		if not q is Dictionary or not structure(q,{"title":"","resource":"","amount":0,"status":"","deadline":0,"reward":0}):
+			return false
+	for ancestor in d.court.state.line:
+		if not ancestor is Dictionary or not structure(ancestor,{"name":"","spouse":"","day":0,"children":[],"house":""}):
+			return false
+	if d.world.has("dilemma"):
+		var choice=d.world.dilemma
+		if not choice is Dictionary or not structure(choice,{"name":"","offer":"","deny":"","detail":"","type":""}):
+			return false
+		if choice.type=="search" and not d.court.state.get("missing") is Dictionary:
+			return false
+		if choice.type=="claim" and not d.court.state.get("pretender") is String:
+			return false
+		if choice.type=="prophecy" and not choice.get("witness") is String:
 			return false
 	for child in d.court.state.heirs+d.court.state.claims:
 		if not child is Dictionary or not structure(child,{"name":"","age":0}):
@@ -92,9 +129,12 @@ func valid(d) -> bool:
 		return false
 	fresh.battle.spawn(0,"",0,1,1,1,1,"")
 	for f in d.battle.fighters:
-		if not f is Dictionary or not structure(f,fresh.battle.fighters[0]) or f.side not in [0,1] or f.max<=0:
+		if not f is Dictionary or not structure(f,fresh.battle.fighters[0]) or f.side not in [0,1] or f.max<=0 or f.art not in range(48) or not f.at.is_finite():
 			return false
 		if f.role=="hero" and f.index not in range(d.heroes.roster.size()):
+			return false
+	for mark in d.battle.marks:
+		if not mark is Dictionary or not structure(mark,{"at":Vector2.ZERO,"amount":0,"life":0.0}):
 			return false
 	for m in d.battle.missiles:
 		if not m is Dictionary or not structure(m,{"from":Vector2.ZERO,"to":0,"damage":0,"magic":true}):
@@ -121,7 +161,7 @@ func save(c, slot:int) -> bool:
 		message="Protected slot. Save to a free slot."
 		return false
 	var dest:=path(slot)
-	if FileAccess.file_exists(dest) and read(dest).is_empty():
+	if (FileAccess.file_exists(dest) and read(dest).is_empty()) or (FileAccess.file_exists(dest+".bak") and read(dest+".bak").is_empty()):
 		message="Unrecognized data. Save to a free slot."
 		return false
 	var temp:=dest+".tmp"
@@ -142,8 +182,6 @@ func save(c, slot:int) -> bool:
 	if read(temp).is_empty():
 		return false
 	if FileAccess.file_exists(dest):
-		if FileAccess.file_exists(dest+".bak") and read(dest+".bak").is_empty():
-			return false
 		if DirAccess.rename_absolute(dest,dest+".bak")!=OK:
 			return false
 	if DirAccess.rename_absolute(temp,dest)!=OK:
@@ -172,7 +210,7 @@ func restore(slot:int, catch_up:=true):
 		c.town.rng.state=d.random[0]
 		c.director.rng.state=d.random[1]
 		c.slot=slot
-		c.protected=suffix!="" or FileAccess.file_exists(file+".tmp")
+		c.protected=suffix!="" or FileAccess.file_exists(file+".tmp") or (FileAccess.file_exists(file+".bak") and read(file+".bak").is_empty())
 		var hours: int=c.offline(int(Time.get_unix_time_from_system())-d.at) if catch_up else 0
 		message="Recovered copy. Save to a free slot." if c.protected else "Welcome back • %d hours passed"%hours
 		return c
@@ -214,11 +252,17 @@ func migrate_xml(file: String):
 	c.world.army.Infantry=v.soldiers
 	c.realms.land=v.territory
 	c.town.record("Imported the old kingdom. The original ledger was preserved.")
+	c.quests.quests.clear()
+	c.quests.last_day=-1
+	c.quests.advance(c.town,c.court)
 	return c
 
 func migrate_v1():
 	var c=Campaign.new()
 	c.start(421,"Kingdom","Bram",0)
+	c.town.buildings.clear()
+	c.quests.quests.clear()
+	c.quests.last_day=-1
 	var d:=snapshot(c)
 	for group in ["town","quests","heroes","realms","court","director"]:
 		var file:=folder.path_join(group+"_v1.save")

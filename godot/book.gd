@@ -27,14 +27,8 @@ var stats:=[]
 var clock:Control
 var badge:Label
 var joystick:Label
-var current_slot:=-1
-var generation:=0
 var previous:=""
 var menu_buttons:={}
-var safe:=Vector2.ZERO
-var pending_game
-var dialog:Label
-var origin:=""
 
 func init(root):
 	game=root
@@ -47,6 +41,24 @@ func init(root):
 	note.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	typography(note,27,true,PAPER,6)
 	note.z_index=10
+	fit_safe_area()
+	get_viewport().size_changed.connect(fit_safe_area)
+
+func fit_safe_area():
+	if OS.get_name()!="Android":
+		return
+	var screen:=Vector2(DisplayServer.window_get_size())
+	var bounds:=Rect2(DisplayServer.get_display_safe_area())
+	if bounds.size.x<1 or bounds.size.y<1:
+		return
+	var base:=Vector2(1280,720)
+	var scale_factor:=minf(screen.x/base.x,screen.y/base.y)
+	var frame:=Rect2((screen-base*scale_factor)*0.5,base*scale_factor)
+	var safe:=bounds.intersection(frame)
+	if not safe.has_area():
+		return
+	var factor:=minf(safe.size.x/frame.size.x,safe.size.y/frame.size.y)
+	transform=Transform2D(0,Vector2.ONE*factor,0,(safe.get_center()-frame.position)/scale_factor-base*0.5*factor)
 
 func _process(dt):
 	note_time-=dt
@@ -417,7 +429,7 @@ func hud_update():
 	badge.text="%s   •   %s"%[c.world.regions[c.world.place].title,c.town.weather]
 	if c.world.tutor and c.player.gathered==0 and c.world.place==0 and c.world.mode!="Observer":
 		badge.text="Tap a tree or rocks to gather   •   Tap the road to walk   •   Tap a neighbor to talk"
-	elif c.director.pending:
+	elif c.director.pending or c.world.get("dilemma",{}):
 		badge.text+="   •   A petition awaits in Court"
 
 func populate():
@@ -695,7 +707,7 @@ func build():
 		toast("Check your resources and available crews.")
 		return
 	game.sound.cue("build")
-	game.destination=Vector2(310+(c.town.buildings.keys().find(kind) if c.town.buildings.has(kind) else c.town.buildings.size()+c.town.projects.size()-1)*215,501)
+	game.destination=Vector2(game.stage.site_x(game.stage.lots().find(kind)),501)
 	game.pending=""
 	show_page("")
 	toast("Work began on "+kind+".")
@@ -723,6 +735,8 @@ func army():
 		picture(r,art.frame(price[6]),76)
 		label(r,unit+"   × "+str(c.world.army.get(unit,0)),25,INK,true)
 		decision(r,"%d gold   •   %d food"%[price[0],price[1]],enlist.bind(unit),"Five recruits joined",0,"Need gold, food and five free places")
+	decision(rows,"Equip troops   •   3 metal, 4 leather",outfit,"Squad equipment improved",6,"Need supplies, a forge and room to improve")
+	prose("Armory level "+str(c.world.get("armory",0))+" / 5   •   +2 attack per rank.")
 	prose("Shield blunts arrows and blades. Wedge adds damage. Pikemen counter riders and ballistae breach keeps. Up to twelve squads deploy.")
 
 func enlist(unit):
@@ -885,6 +899,13 @@ func government():
 			prose("%d citizens    •    %d lands    •    %d crimes    •    Legitimacy %d"%[t.people.size(),c.realms.land,s.crimes,s.legitimacy])
 			pair({"Dynasty":"Family","Decrees":"Decrees","Townfolk":"People"})
 			pair({"Diplomacy":"Diplomacy","Chronicle":"Chronicle"})
+			if c.world.get("dilemma",{}):
+				var dilemma: Dictionary=c.world.dilemma
+				heading(dilemma.name)
+				prose(dilemma.detail)
+				var choice=line()
+				for yes in [true,false]:
+					button(choice,dilemma.offer if yes else dilemma.deny,resolve_story.bind(yes),TEAL if yes else RED).disabled=c.world.mode=="Observer"
 			if c.director.pending:
 				prose(c.director.event)
 				var r=line()
@@ -988,3 +1009,22 @@ func negotiate(action:String):
 			toast("Recorded   •   "+action)
 	else:
 		toast("Check treaty terms, resources and army size.")
+
+
+func resolve_story(yes:bool):
+	if c.choose_story(yes):
+		show_page("" if c.battle.active else "Court")
+		if not c.battle.active:
+			toast(c.world.rumor)
+	else:
+		toast("Check land, treasury and active duels.")
+
+
+func outfit():
+	var rank: int=c.world.get("armory",0)
+	if rank>=5 or c.town.level("Forge")==0 or c.town.stock.metal<3 or c.town.stock.leather<4:
+		return false
+	c.town.stock.metal-=3
+	c.town.stock.leather-=4
+	c.world.armory=rank+1
+	return true

@@ -152,7 +152,7 @@ func train() -> bool:
 func diplomacy(i: int, action: String) -> bool:
 	var r: Dictionary=realms.realms[i]
 	if action=="Marriage":
-		if r.relation<35 or court.state.spouse!="" or r.pact=="War" or town.gold<30:
+		if court.state.age<18 or r.relation<35 or court.state.spouse!="" or r.pact=="War" or town.gold<30:
 			return false
 		town.gold-=30
 		court.state.spouse="Heir of "+r.name
@@ -162,7 +162,7 @@ func diplomacy(i: int, action: String) -> bool:
 		town.record("A marriage united House "+court.state.house+" and "+r.name+".")
 		return true
 	if action=="Campaign":
-		if r.pact!="War" or realms.army<5 or r.land<=1 or town.food<15 or battle.active:
+		if combat.active or r.pact!="War" or realms.army<5 or r.land<=1 or town.food<15 or battle.active:
 			return false
 		town.food-=15
 		battle.begin(self,"Siege",i)
@@ -173,7 +173,7 @@ func nearby(i: int) -> bool:
 	return absi(i%5-world.place%5)+absi(i/5-world.place/5)==1
 
 func travel(i: int) -> bool:
-	if i<0 or i>=20 or battle.active:
+	if i<0 or i>=20 or battle.active or combat.active:
 		return false
 	var price:=2 if town.level("Bridge") or world.mode=="Adventure" else 4
 	if i!=0 and (not nearby(i) or town.food<price):
@@ -239,7 +239,104 @@ func advance():
 	quests.advance(town,court)
 	refill()
 
+func council():
+	if world.get("dilemma",{}):
+		if world.mode=="Observer":
+			choose_story(town.gold>=15)
+		return
+	var dilemma:={}
+	var s: Dictionary=court.state
+	if s.has("pretender"):
+		dilemma={"name":"A crown divided","detail":s.pretender+" has raised a rebel army.",
+			"offer":"Cede a province","deny":"Defend the keep","type":"claim"}
+	elif town.food<12 and s.crimes>=2:
+		dilemma={"name":"The baker’s key","detail":"A crowd is at the granary. Open the palace stores or order the guard to disperse them?",
+			"offer":"Buy grain • 15g","deny":"Break the strike","type":"grain"}
+	elif town.day%11==0 and world.commander!="":
+		dilemma={"name":"An unsigned letter","detail":world.commander+" has an offer from a rival court. Pay the company or risk losing its leader.",
+			"offer":"Pay arrears • 15g","deny":"Call their bluff","type":"mutiny"}
+	elif town.day%8==0 and s.heirs and not s.has("missing"):
+		s.missing=s.heirs.pop_front()
+		dilemma={"name":"Footprints by the ford","detail":s.missing.name+" vanished on a hunt. The ferryman will guide a search for a price.",
+			"offer":"Send riders • 15g","deny":"Send Dante","type":"search"}
+	elif town.day%6==0:
+		var citizen: Dictionary=town.people[town.rng.randi_range(0,town.people.size()-1)]
+		dilemma={"name":"The lantern prophecy","detail":citizen.name+" dreams of fire under the keep. Trust the warning or use the candles for a feast?",
+			"offer":"Ward the keep • 15g","deny":"Hold a vigil","type":"prophecy","witness":citizen.name}
+	if dilemma:
+		world.dilemma=dilemma
+		world.rumor=dilemma.detail
+		town.record(dilemma.detail)
+
+func choose_story(accept:bool) -> bool:
+	var d: Dictionary=world.get("dilemma",{})
+	if d.is_empty() or battle.active or combat.active:
+		return false
+	if d.type=="claim" and accept and realms.land<2:
+		return false
+	if accept and d.type!="claim":
+		if town.gold<15:
+			return false
+		town.gold-=15
+	var s: Dictionary=court.state
+	var outcome: String
+	match d.type:
+		"claim":
+			if accept or world.mode=="Observer":
+				realms.land=maxi(1,realms.land-1)
+				outcome=s.pretender+" took a border holding in return for peace."
+			else:
+				battle.begin(self,"Civil war")
+				outcome="The royal guard marched against "+s.pretender+"."
+			s.erase("pretender")
+		"grain":
+			if accept:
+				town.food+=45
+				s.crimes=maxi(0,s.crimes-2)
+				outcome="Bread was shared. The strike ended."
+			else:
+				for p in town.people:
+					p.loyalty=maxi(0,p.loyalty-20)
+				world.morale=maxi(0,world.morale-15)
+				outcome="The guard dispersed the crowd. Trust faltered."
+		"mutiny":
+			if accept:
+				world.morale=100
+				outcome="The garrison renewed its oaths."
+			else:
+				outcome=world.commander+" defected to "+realms.realms[2].name+"."
+				for h in heroes.roster:
+					if h.name==world.commander:
+						h.fate="Defected"
+						h.party=false
+				realms.realms[2].army+=5
+				world.commander=""
+		"search":
+			if accept or player.bond>=45:
+				s.heirs.push_front(s.missing)
+				outcome=s.missing.name+" returned safely with "+("the riders." if accept else "Dante.")
+				player.bond=mini(100,player.bond+5)
+			else:
+				s.claims.append(s.missing)
+				outcome="Dante lost the trail. A rival house sheltered "+s.missing.name+"."
+			s.erase("missing")
+		"prophecy":
+			if accept:
+				town.stock.stardust+=2
+				town.stock.mana+=10
+				outcome=d.witness+" found star metal under the hearth."
+			else:
+				town.wood=maxi(0,town.wood-20)
+				s.factions.Clergy=mini(100,s.factions.Clergy+12)
+				outcome="The clergy sang through the night. The timber shed burned."
+	world.legends.append(outcome)
+	world.rumor=outcome
+	town.record(outcome)
+	world.erase("dilemma")
+	return true
+
 func story():
+	council()
 	var p: Dictionary=town.people[town.rng.randi_range(0,town.people.size()-1)]
 	if town.food<12 or p.loyalty<20:
 		court.state.crimes+=1
@@ -253,7 +350,7 @@ func story():
 			town.buildings["Market"]=maxi(0,town.level("Market")-1)
 	elif p.age>=18 and p.skill>=12 and p.reputation>=0 and p.job!="Knight" and town.rng.randf()<0.23:
 		var role: String=p.job
-		if heroes.roster.size()<12 and heroes.recruit("Knight",town):
+		if heroes.recruit("Knight",town):
 			heroes.roster.back().name=p.name+" of Clover"
 			heroes.roster.back().bio="Served as a "+role+" before joining the royal guard."
 			p.job="Knight"

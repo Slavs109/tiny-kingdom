@@ -3,13 +3,17 @@ const CLASSES = {"Warrior":["Cleave","Rally","Whirlwind"],"Paladin":["Heal","Val
 const SPECIALIZATIONS = {"Warrior":["Duelist","Champion"],"Paladin":["Templar","Guardian"],"Necromancer":["Lich","Seer"],"Berserker":["Raider","Slayer"],"Knight":["Berserker","Duelist"],"Mage":["Elementalist","Necromancer"],"Rogue":["Assassin","Spy"],"Ranger":["Beastmaster","Marksman"],"Cleric":["Paladin","Oracle"],"Alchemist":["Artificer","Mutagenist"],"Druid":["Shaman","Shapeshifter"],"Bard":["Diplomat","Enchanter"],"Summoner":["Spirit Binder","Conjurer"]}
 var roster: Array[Dictionary] = []
 func recruit(kind: String,town) -> bool:
-	if not CLASSES.has(kind) or town.gold<30 or roster.size()>=12:
+	if not CLASSES.has(kind) or town.gold<30 or active_count()>=12:
 		return false
 	town.gold-=30
 	var n: int=town.rng.randi_range(0,5)
 	var title: String = ["Hazel","Wren","Odo","Bea","Skye","Tarn"][n]+" the "+kind
+	for veteran in roster:
+		if veteran.name==title:
+			title+=" "+str(roster.size()+1)
+			break
 	roster.append({"name":title,"bio":["A miller's child searching for a missing sister.","Left the watch after the bridge fell.","Swore a vow to protect the last oak.","A fugitive from the Ember court.","A healer who grew up on the road.","Lost a farm to the dragon fire."][n],
-		"bond":10,"wounds":0,"party":roster.size()<3,"fate":"Active","trait":town.TRAITS[n],"class":kind,"level":1,"xp":0,"points":1,"skills":[],"hp":100,"mana":50,"weapon":"Training weapon"})
+		"bond":10,"wounds":0,"party":active_count()<3,"fate":"Active","trait":town.TRAITS[n],"class":kind,"level":1,"xp":0,"points":1,"skills":[],"hp":100,"mana":50,"weapon":"Training weapon"})
 	town.record(title+" joined the royal company.")
 	return true
 func train(i: int,town) -> bool:
@@ -68,3 +72,11 @@ func repair(i: int,town) -> bool:
 	town.gold-=10
 	roster[i]["durability"]=100
 	return true
+
+
+func active_count() -> int:
+	var count:=0
+	for h in roster:
+		if h.get("fate","Active")=="Active":
+			count+=1
+	return count

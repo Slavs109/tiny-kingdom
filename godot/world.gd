@@ -18,9 +18,7 @@ var foot:=0.0
 var joystick:=false
 var stick:=Vector2.ZERO
 var active_stick:=false
-var compact:=false
 var tutorial:=true
-var hold:=false
 var loaded:=false
 var saved_pause:=0
 var testing:=false
@@ -124,7 +122,7 @@ func _process(delta):
 	last_input+=delta
 	if last_input>60 and Engine.max_fps!=30:
 		Engine.max_fps=30
-	var frozen: bool=book.page!="" or hold
+	var frozen: bool=book.page!=""
 	if c and not frozen:
 		autosave+=delta
 		if c.battle.active:

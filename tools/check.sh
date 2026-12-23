@@ -13,5 +13,6 @@ run --import
 for file in *.gd tests/*.gd; do run --check-only -s "$file"; done
 run -s tests/smoke.gd
 run -s tests/regression.gd
+run -s tests/systems.gd
 run --fixed-fps 30 -s tests/play.gd
 run --quit-after 120

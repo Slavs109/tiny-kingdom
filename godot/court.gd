@@ -12,6 +12,7 @@ func advance(town):
 	if state.claims and state.legitimacy<35:
 		var rival=state.claims.pop_front()
 		town.record(rival.name+" raised a rebel banner for the crown.")
+		state["pretender"]=rival.name
 		town.gold/=2
 		state.factions.Nobles=10
 		state.legitimacy=40
@@ -48,12 +49,12 @@ func succeed(town):
 func act(action: String,town) -> bool:
 	match action:
 		"Marry":
-			if state.spouse!="" or town.gold<30:
+			if state.age<18 or state.spouse!="" or town.gold<30:
 				return false
 			town.gold-=30
 			state.spouse="Consort Elin"
 		"Welcome heir":
-			if state.spouse=="" or town.gold<20 or state.heirs.size()>=4:
+			if state.age<18 or state.spouse=="" or town.gold<20 or state.heirs.size()>=4:
 				return false
 			town.gold-=20
 			var number: int=state.heirs.size()
@@ -85,6 +86,10 @@ func act(action: String,town) -> bool:
 			town.gold-=10
 			for faction in state.factions:
 				state.factions[faction]=mini(100,state.factions[faction]+5)
+			for p in town.people:
+				p.happiness=mini(100,p.happiness+12)
+				p.loyalty=mini(100,p.loyalty+6)
+				p.activity="Celebrating"
 		_:
 			return false
 	town.record("Royal court: "+action+".")
