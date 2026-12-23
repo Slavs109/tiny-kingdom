@@ -43,6 +43,11 @@ func advance():
 		else:
 			p.activity = "Socializing"
 			p.energy = maxi(0,p.energy-2)
+	for p in people:
+		p["health"] = clampi(int(p.get("health",100)) + (-2 if p.hunger>=80 else 1),0,100)
+		p["happiness"] = clampi(int(p.get("happiness",60)) + (-2 if p.hunger>=65 else (1 if p.activity=="Socializing" else 0)),0,100)
+		if p.health<35:
+			p.activity="Recovering"
 	if hour == 18:
 		var i := rng.randi_range(0,people.size()-1)
 		var p := people[i]
@@ -58,7 +63,9 @@ func gift(i: int) -> bool:
 	gold -= 10
 	people[i].wealth += 10
 	people[i].trust = mini(100,people[i].trust+10)
+	people[i]["happiness"] = mini(100,int(people[i].get("happiness",60))+10)
 	record(str(people[i].name)+" received a royal gift.")
+	save_game()
 	return true
 func save_game():
 	var f := FileAccess.open("user://town_v1.save",FileAccess.WRITE)
