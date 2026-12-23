@@ -229,6 +229,7 @@ func show_page(to:String, redraw:=false):
 		return
 	if not to:
 		hud()
+		print("TK_HUD")
 		return
 	var veil:=ColorRect.new()
 	veil.color=Color("23173091")

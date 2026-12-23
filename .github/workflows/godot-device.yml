@@ -37,3 +37,24 @@ jobs:
       check-update: false
       # Ephemeral QA credentials cannot upgrade production. That check runs in godot-check.yml.
       release: false
+  evidence:
+    needs: android
+    if: always() && needs.android.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - name: Push to the qa-evidence-godot branch
+        run: |
+          set -euo pipefail
+          mkdir publish && (cd evidence && find . -type f \( -name '*.png' -o -name '*.apk' -o -name '*.txt' -o -name '*.log' -o -name '*.cert' -o -name '*.xml' \) -size -90M -exec cp --parents {} ../publish/ \;)
+          cd publish && git init -q -b qa-evidence-godot
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          echo "Test evidence for ${GITHUB_SHA}, run ${GITHUB_RUN_ID}. APKs here are signed with a throwaway test key." > README.md
+          git add -A && git commit -qm "Evidence for run ${GITHUB_RUN_ID}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" qa-evidence-godot
