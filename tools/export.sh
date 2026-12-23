@@ -24,3 +24,10 @@ for file in assets/project.binary lib/arm64-v8a/libgodot_android.so lib/x86_64/l
     grep -Fx "$file" ../quality-diagnostics/game-files.txt
 done
 stat -c '%s bytes' "$apk"
+# Godot 4.5.1's non-Gradle Vulkan manifest emits string booleans and breaks aapt.
+# Keep GLES3 as the install-time minimum and explicitly prefer Mobile/Vulkan
+# in the Android startup arguments. Require the real flags in the packaged APK.
+unzip -p "$apk" assets/_cl_ | strings > ../quality-diagnostics/godot-args.txt
+for arg in --rendering-method mobile --rendering-driver vulkan; do
+  grep -Fx -- "$arg" ../quality-diagnostics/godot-args.txt
+done
