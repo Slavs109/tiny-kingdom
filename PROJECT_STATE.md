@@ -1,0 +1,2 @@
+# Tiny Kingdom
+Initial playable implementation. Native Java UI chosen for low dependency footprint. Unit and Maestro tests authored, not yet executed. Production signing secrets required. No verified release yet.
