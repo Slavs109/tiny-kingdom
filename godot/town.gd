@@ -7,6 +7,11 @@ var people: Array[Dictionary] = []
 var day: int = 0
 var hour: int = 6
 var gold: int = 100
+var wood: int = 80
+var stone: int = 60
+var buildings: Dictionary = {}
+var projects: Array[Dictionary] = []
+const PLANS = {"Farm":[20,10,15,4],"Sawmill":[15,15,20,5],"Quarry":[25,5,20,5],"Market":[30,20,35,8]}
 var food: int = 100
 var chronicle: Array[String] = []
 var rng := RandomNumberGenerator.new()
@@ -15,6 +20,7 @@ func _init():
 	for i in range(NAMES.size()):
 		people.append({"name":NAMES[i],"job":JOBS[i],"trait":TRAITS[i],"pet":PETS[i],"hunger":20,"energy":90,"trust":50,"wealth":10,"activity":"Resting","friend":(i+1)%6})
 func advance():
+	advance_economy()
 	hour += 1
 	if hour >= 24:
 		hour = 0
@@ -57,7 +63,7 @@ func gift(i: int) -> bool:
 func save_game():
 	var f := FileAccess.open("user://town_v1.save",FileAccess.WRITE)
 	if f != null:
-		f.store_var({"people":people,"day":day,"hour":hour,"gold":gold,"food":food,"chronicle":chronicle,"rng":rng.state})
+		f.store_var({"people":people,"day":day,"hour":hour,"gold":gold,"food":food,"chronicle":chronicle,"rng":rng.state,"wood":wood,"stone":stone,"buildings":buildings,"projects":projects})
 func load_game():
 	if not FileAccess.file_exists("user://town_v1.save"):
 		return
@@ -76,3 +82,48 @@ func load_game():
 	food = int(data.food)
 	chronicle.assign(data.chronicle)
 	rng.state = int(data.rng)
+	wood = int(data.get("wood",80))
+	stone = int(data.get("stone",60))
+	buildings = data.get("buildings",{})
+	projects.assign(data.get("projects",[]))
+
+func construct(kind: String) -> bool:
+	if not PLANS.has(kind) or projects.size()>=3:
+		return false
+	var cost: Array = PLANS[kind]
+	if wood<cost[0] or stone<cost[1] or gold<cost[2]:
+		return false
+	wood -= cost[0]
+	stone -= cost[1]
+	gold -= cost[2]
+	projects.append({"kind":kind,"remaining":cost[3]})
+	record("Construction began on a "+kind+".")
+	return true
+func advance_economy():
+	for i in range(projects.size()-1,-1,-1):
+		projects[i].remaining -= 1
+		if projects[i].remaining<=0:
+			var kind: String = projects[i].kind
+			buildings[kind] = int(buildings.get(kind,0))+1
+			record(kind+" construction completed.")
+			projects.remove_at(i)
+	food += int(buildings.get("Farm",0))*3
+	wood += int(buildings.get("Sawmill",0))*2
+	stone += int(buildings.get("Quarry",0))*2
+	if hour>=8 and hour<18:
+		gold += int(buildings.get("Market",0))*2
+func food_price() -> int:
+	return clampi(6-food/25,2,6)
+func buy_food() -> bool:
+	var price := food_price()
+	if gold<price*5:
+		return false
+	gold -= price*5
+	food += 5
+	return true
+func sell_food() -> bool:
+	if food<5:
+		return false
+	gold += maxi(1,food_price()-1)*5
+	food -= 5
+	return true
