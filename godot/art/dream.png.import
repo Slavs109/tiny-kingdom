@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c43e3uxb0hnyj"
-path="res://.godot/imported/bio_forest.webp-989dfb3017ee6168c30b900ddac3ff9e.ctex"
+uid="uid://c5b2nnaojregh"
+path="res://.godot/imported/dream.png-109ece41318e8b13649e3ead733b9d60.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/bio_forest.webp"
-dest_files=["res://.godot/imported/bio_forest.webp-989dfb3017ee6168c30b900ddac3ff9e.ctex"]
+source_file="res://art/dream.png"
+dest_files=["res://.godot/imported/dream.png-109ece41318e8b13649e3ead733b9d60.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.86
+compress/lossy_quality=0.88
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

@@ -34,6 +34,10 @@ func cut(key:String, texture:Texture2D, rect:Rect2):
 	return cache[key]
 
 func part(key:String):
+	var flora:=["oak","rocks","apple","autumn","grass","bush","flowers","snow","pine","pond","siege","anvil","chest","flag","cloud","fly"]
+	if key in flora:
+		var id:=flora.find(key)
+		return cut(key,preload("res://art/trees.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
 	var a: Array=PARTS[key]
 	return cut(key,UI if key in ["logo","panel","ribbon"] else PROPS,Rect2(a[0],a[1],a[2],a[3]))
 
@@ -52,10 +56,11 @@ func icon(id:int):
 	return frame(48+id)
 
 func backdrop(biome:String):
-	var name: String={"Forest":"forest","Snowlands":"snow","Mountains":"snow","Magic woods":"forest",
-		"Blight":"ink","Volcano":"ink","Islands":"coast","Desert":"coast","Swamp":"marsh"}.get(biome,"")
-	if not name:
+	if biome=="Grasslands":
 		return preload("res://art/valley.png")
-	if not cache.has(name):
-		cache[name]=load("res://art/bio_"+name+".webp")
-	return cache[name]
+	var code: int={"Forest":0,"Mountains":1,"Snowlands":1,"Volcano":2,"Desert":3,
+		"Magic woods":4,"Islands":5,"Swamp":6,"Blight":7}[biome]
+	var source=preload("res://art/lands.png") if code<4 else preload("res://art/dream.png")
+	var w: int=source.get_width()/2
+	var h: int=source.get_height()/2
+	return cut(biome,source,Rect2(code%2*w+2,code%4/2*h+2,w-4,h-4))

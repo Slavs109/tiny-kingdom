@@ -9,3 +9,6 @@ Seeded maps, citizen life cycles, daily economy, armies, real-time encounters, i
 
 ## Playable scene integration
 Replaced the split-save scene with a landscape stage and book interface. Title, village, creation, settings and combat were captured via Xvfb and reviewed. Initial screenshots exposed atlas gaps, a clipped company button and obscured companion. Headless startup exposed lingering Ogg playbacks on the dummy driver. Use real audio players for rendered captures and no playback on headless servers. Local prebuilt Android template produced 63,345,170 unsigned bytes with the intended application ID but targets API 34. The API 35 Gradle export and device tests remain open.
+
+## Visual pass
+Replaced old transparent sheet backgrounds with two regional atlases and matched harvest props to the illustrated cast. Reviewed 1280×720 software-rendered captures, including title, creation, village, battle, construction, citizens, Dante, court, journals, army and market. Confirmed the forest fills the screen, Dante is visible on the title screen and Company now fits. Android appearance is not verified.

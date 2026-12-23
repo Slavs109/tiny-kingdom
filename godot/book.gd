@@ -448,7 +448,7 @@ func populate():
 				else:
 					toast("Could not archive the slot."),RED)
 		"Credits":
-			prose("Tiny Kingdom  •  built with Godot 4.4.1")
+			prose("Tiny Kingdom  •  built with Godot 4.5.1")
 			prose("Original art and music for Tiny Kingdom. Illustrated paper cast and scenery created with OpenAI ImageGen.")
 			prose("Music uses FluidR3 GM samples by Frank Wen via Benjamin Gleitzman’s midi-js-soundfonts, under CC BY 3.0 US. Samples arranged and mixed for the game. creativecommons.org/licenses/by/3.0/us/")
 			prose("Lilita One by Juan Montoreano and Baloo 2 by Ek Type. SIL Open Font License 1.1")

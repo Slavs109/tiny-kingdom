@@ -186,7 +186,7 @@ func _draw():
 	draw_texture_rect(art.backdrop(biome),Rect2(-12+drift,-8,1410,740),false,tint)
 	for i in 3:
 		var x:=fposmod(elapsed*(6+i)+i*498+drift,1570)-130
-		sprite(art.part("cloud"),Vector2(x,120+i*38),Vector2(175,64),0,Color(1,1,1,0.65))
+		sprite(art.part("cloud"),Vector2(x,132+i*19),Vector2(148,136),0,Color(1,1,1,0.65))
 	if not c:
 		puppet(0,Vector2(245,578),256,"Idle","ruler")
 		puppet(2,Vector2(408,592),142,"Playing","dog")
@@ -205,7 +205,7 @@ func _draw():
 		draw_ruler(matrix)
 		for i in 9:
 			var pos:=Vector2(i*172-25-(camera.x-640)*0.16,734+cos(i)*12)
-			sprite(art.part("snow" if season=="Winter" else "bush"),pos,Vector2(232,124),0.03*sin(elapsed+i))
+			sprite(art.part("snow" if season=="Winter" else "bush"),pos,Vector2(178,144),0.03*sin(elapsed+i))
 	weather_fx(weather)
 
 func draw_town(m:Transform2D):
@@ -234,12 +234,12 @@ func draw_town(m:Transform2D):
 		shade(pt,size*0.45)
 		sprite(building,pt,Vector2.ONE*size)
 		if rank>1:
-			sprite(art.part("flag"),pt+Vector2(17,-size*0.78),Vector2(54+5*sin(elapsed*4),36),0.07*sin(elapsed*6))
+			sprite(art.part("flag"),pt+Vector2(17,-size*0.78),Vector2(62+5*sin(elapsed*4),65),0.07*sin(elapsed*6))
 			word("+"+str(rank),pt+Vector2(46,-14),21)
 		hits.append([Rect2(pt-Vector2(size*0.46,size*0.84),Vector2(size*0.92,size*0.83)),"build",kind])
 	var tree: String="autumn" if c.town.season=="Autumn" else "oak"
 	for i in 3:
-		var pt:=m*Vector2([88,963,1150][i], [410,411,423][i])
+		var pt:=m*Vector2([103,963,1150][i], [410,411,423][i])
 		var size: Vector2=Vector2.ONE*[194,124,163][i]*magnify
 		sprite(art.part([tree,"rocks","apple"][i]),pt,size,sin(elapsed*1.3+i)*0.028)
 		var label: String=["wood","stone","food"][i]
@@ -248,7 +248,7 @@ func draw_town(m:Transform2D):
 		hits.append([Rect2(pt-Vector2(size.x/2,size.y),size),"gather",label])
 	for i in 7:
 		var pt:=m*Vector2(80+i*185,460+cos(i*7.2)*45)
-		sprite(art.part("grass"),pt,Vector2(57,32),sin(i+elapsed*3.0)*0.13)
+		sprite(art.part("grass"),pt,Vector2(48,43),sin(i+elapsed*3.0)*0.13)
 	if not low:
 		for i in 5:
 			var pos:=m*Vector2(90+i*251+42*sin(elapsed*0.6+i),474+sin(i*13.5)*48)
@@ -269,7 +269,7 @@ func draw_town(m:Transform2D):
 		hits.append([Rect2(pt-Vector2(size/2,size),Vector2.ONE*size),"person",i])
 	if not low:
 		for i in 5:
-			sprite(art.part("fly" if sin(elapsed*18+i)>0 else "wing"),Vector2(fposmod(254*i+elapsed*14,1280),350+90*sin(elapsed+i)),Vector2(27,22))
+			sprite(art.part("fly"),Vector2(fposmod(254*i+elapsed*14,1280),350+90*sin(elapsed+i)),Vector2(19+8*sin(elapsed*18+i),24))
 
 func draw_ruler(m:Transform2D):
 	var p: Dictionary=c.player
@@ -314,7 +314,9 @@ func draw_fight():
 		if f.name in ["Cavalry","Rider"]:
 			puppet(24,at,108,pose,f.id)
 			at.y-=40
-		if f.role=="keep":
+		if f.name=="Ballista":
+			sprite(art.part("siege"),at,Vector2.ONE*120)
+		elif f.role=="keep":
 			sprite(art.house("Castle"),at,Vector2.ONE*174)
 		else:
 			puppet(f.art,at,size,pose,f.id,Color.WHITE if side>0 else Color("ffbba5"),f.swing,f.hurt)

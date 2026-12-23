@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bai4mew4gm0gc"
-path="res://.godot/imported/bio_coast.webp-935bfc30596941ab9282735980e00a5b.ctex"
+uid="uid://dhxxa384dhk1n"
+path="res://.godot/imported/lands.png-d2efcd81a2a54bf5b1cebc4466b399ba.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/bio_coast.webp"
-dest_files=["res://.godot/imported/bio_coast.webp-935bfc30596941ab9282735980e00a5b.ctex"]
+source_file="res://art/lands.png"
+dest_files=["res://.godot/imported/lands.png-d2efcd81a2a54bf5b1cebc4466b399ba.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.86
+compress/lossy_quality=0.88
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
