@@ -7,6 +7,7 @@ func recruit(kind: String,town) -> bool:
 	town.gold-=30
 	roster.append({"name":kind+" "+str(roster.size()+1),"class":kind,"level":1,"xp":0,"points":1,"skills":[],"hp":100,"mana":50,"weapon":"Training weapon"})
 	town.record("A "+kind+" joined the royal company.")
+	town.save_game()
 	save_game()
 	return true
 func train(i: int,town) -> bool:
@@ -19,6 +20,7 @@ func train(i: int,town) -> bool:
 		h.xp-=h.level*100
 		h.level+=1
 		h.points+=1
+	town.save_game()
 	save_game()
 	return true
 func learn(i: int,skill: String) -> bool:
@@ -40,6 +42,7 @@ func equip(i: int,town) -> bool:
 	town.wood-=5
 	town.stone-=5
 	roster[i].weapon="Forged weapon"
+	town.save_game()
 	save_game()
 	return true
 func save_game():
