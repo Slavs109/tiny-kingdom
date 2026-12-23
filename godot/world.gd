@@ -10,7 +10,6 @@ var heroes = preload("res://heroes.gd").new()
 var combat = preload("res://combat.gd").new()
 var realms = preload("res://realms.gd").new()
 var court = preload("res://court.gd").new()
-var court = preload("res://court.gd").new()
 var director = preload("res://director.gd").new()
 var clock := 0.0
 var selected := -1
@@ -23,7 +22,6 @@ func _ready():
 	realms.load_game()
 	court.load_game()
 	director.load_game()
-	court.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
 	status = Label.new()
@@ -64,11 +62,6 @@ func _ready():
 	royal.position = Vector2(760,192)
 	royal.pressed.connect(open_court)
 	add_child(royal)
-	var royal := Button.new()
-	royal.text = "Royal Court"
-	royal.position = Vector2(760,192)
-	royal.pressed.connect(open_court)
-	add_child(royal)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -79,7 +72,7 @@ func _process(delta):
 		realms.advance(town)
 		court.advance(town)
 		director.advance(town,court)
-		court.advance(town)
+		court.save_game()
 		town.save_game()
 		update_hud()
 	for i in range(citizens.size()):
@@ -341,53 +334,16 @@ func open_court():
 	panel.add_child(scroll)
 	var rows := VBoxContainer.new()
 	scroll.add_child(rows)
-	var info := Label.new()
-	var c: Dictionary = court.state
-	info.text = "Generation %d | Age %d | Legitimacy %d\nConsort: %s | Tax %d | Law: %s | Faith: %s\nUnresolved crimes: %d" % [c.generation,c.age,c.legitimacy,c.spouse,c.tax,c.law,c.faith,c.crimes]
-	rows.add_child(info)
-	for heir in c.heirs:
-		var label := Label.new()
-		label.text = "%s | Age %d" % [heir.name,heir.age]
-		rows.add_child(label)
-	for faction in c.factions:
-		var label := Label.new()
-		label.text = "%s: %d/100" % [faction,c.factions[faction]]
-		rows.add_child(label)
-	for action in ["Marry","Welcome heir","Raise taxes","Lower taxes","Merciful law","Strict law","Resolve crime","Festival"]:
-		var button := Button.new()
-		button.text = action
-		rows.add_child(button)
-		button.pressed.connect(func():
-			status.text = "Court decree enacted." if court.act(action,town) else "Requirements not met."
-			update_hud()
-			panel.hide())
-	var history := Label.new()
-	history.text = "Recent chronicle"
-	rows.add_child(history)
-	for i in range(maxi(0,town.chronicle.size()-10),town.chronicle.size()):
-		var line := Label.new()
-		line.text = town.chronicle[i]
-		rows.add_child(line)
-	var close := Button.new()
-	close.text = "Close"
-	rows.add_child(close)
-	close.pressed.connect(panel.hide)
-	panel.popup_hide.connect(panel.queue_free)
-	panel.popup_centered(Vector2i(700,430))
-
-func open_court():
-	var panel := PopupPanel.new()
-	add_child(panel)
-	var scroll := ScrollContainer.new()
-	panel.add_child(scroll)
-	var rows := VBoxContainer.new()
-	scroll.add_child(rows)
 	var label := Label.new()
 	label.text = "Generation %d | Age %d | Tax %d | Legitimacy %d | Crimes %d" % [court.state.generation,court.state.age,court.state.tax,court.state.legitimacy,court.state.crimes]
 	rows.add_child(label)
 	var family := Label.new()
 	family.text = "Consort: %s | Heirs: %d | Law: %s" % [court.state.spouse,court.state.heirs.size(),court.state.law]
 	rows.add_child(family)
+	for heir in court.state.heirs:
+		var heir_label := Label.new()
+		heir_label.text = "%s | Age %d" % [heir.name,heir.age]
+		rows.add_child(heir_label)
 	for faction in court.state.factions:
 		var line := Label.new()
 		line.text = "%s approval: %d" % [faction,court.state.factions[faction]]
