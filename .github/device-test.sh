@@ -10,13 +10,23 @@ cleanup() {
 trap cleanup EXIT
 # Exercise the same mandatory persistence and military flows at 360x640 dp,
 # with connectivity disabled. No secrets, real devices, or user data used.
+adb shell am force-stop com.slavs109.tinykingdom; adb shell input keyevent HOME; sleep 2
 adb shell wm size 720x1280
 adb shell wm density 320
 adb shell cmd connectivity airplane-mode enable
 # The launcher restarts after a size change; launching an app before it settles is unreliable.
 sleep 20
+# The test driver sometimes gives up on "launch app" before Android is asked to open it.
+# Such a run has tested nothing, so it is repeated, at most twice. Once the game has been
+# displayed, any failure is a real one and stands.
 for f in .maestro/kingdom.yaml .maestro/military.yaml .maestro/menus.yaml .maestro/story.yaml; do
-  maestro test "$f" --test-output-dir "$out/$(basename "$f" .yaml)"
+  name=$(basename "$f" .yaml)
+  for try in 1 2 3; do
+    adb shell am force-stop com.slavs109.tinykingdom; adb logcat -c || true; sleep 3
+    if maestro test "$f" --test-output-dir "$out/$name-$try"; then break; fi
+    if [ "$try" = 3 ] || adb logcat -d | grep -q "Displayed com.slavs109.tinykingdom"; then echo "Flow $name failed"; exit 1; fi
+    echo "Flow $name: the driver never opened the game, repeating (attempt $try)"; adb shell am force-stop dev.mobile.maestro || true; sleep 15
+  done
 done
 adb exec-out screencap -p > "$out/compact-final.png"
 adb shell uiautomator dump /sdcard/tiny-kingdom.xml
