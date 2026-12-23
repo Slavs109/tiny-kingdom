@@ -11,6 +11,7 @@ var combat = preload("res://combat.gd").new()
 var realms = preload("res://realms.gd").new()
 var court = preload("res://court.gd").new()
 var director = preload("res://director.gd").new()
+var quests = preload("res://quests.gd").new()
 var clock := 0.0
 var selected := -1
 var hud: Label
@@ -22,6 +23,7 @@ func _ready():
 	realms.load_game()
 	court.load_game()
 	director.load_game()
+	quests.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
 	status = Label.new()
@@ -62,6 +64,11 @@ func _ready():
 	royal.position = Vector2(760,192)
 	royal.pressed.connect(open_court)
 	add_child(royal)
+	var journal := Button.new()
+	journal.text = "Quest journal"
+	journal.position = Vector2(760,228)
+	journal.pressed.connect(open_quests)
+	add_child(journal)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -72,6 +79,7 @@ func _process(delta):
 		realms.advance(town)
 		court.advance(town)
 		director.advance(town,court)
+		quests.advance(town,court)
 		court.save_game()
 		town.save_game()
 		update_hud()
@@ -395,3 +403,30 @@ func open_court():
 	close.pressed.connect(panel.hide)
 	panel.popup_hide.connect(panel.queue_free)
 	panel.popup_centered(Vector2i(700,430))
+
+func open_quests():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	for i in range(quests.quests.size()-1,-1,-1):
+		var q: Dictionary=quests.quests[i]
+		var label := Label.new()
+		label.text="%s | %s | Deliver %d %s | Reward %d gold | Due day %d" % [q.title,q.status,q.amount,q.resource,q.reward,q.deadline+1]
+		rows.add_child(label)
+		if q.status=="Open":
+			var button := Button.new()
+			button.text="Fulfill petition"
+			rows.add_child(button)
+			button.pressed.connect(func():
+				status.text="Petition fulfilled." if quests.complete(i,town,court) else "Insufficient resources or expired petition."
+				update_hud()
+				panel.hide())
+	var close := Button.new()
+	close.text="Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(720,420))
