@@ -152,6 +152,14 @@ func open_economy():
 	var heading := Label.new()
 	heading.text = "Kingdom economy | Projects: %d/3" % town.projects.size()
 	rows.add_child(heading)
+	var inventory := Label.new()
+	inventory.text = "Grain %d | Flour %d | Ore %d | Metal %d" % [town.stock.grain,town.stock.flour,town.stock.ore,town.stock.metal]
+	rows.add_child(inventory)
+	for kind in town.businesses:
+		var firm: Dictionary = town.businesses[kind]
+		var report := Label.new()
+		report.text = "%s | %s | Cash %d | Profit %d | Workers %d" % [kind,firm.status,firm.cash,firm.profit,firm.workers]
+		rows.add_child(report)
 	for project in town.projects:
 		var progress := Label.new()
 		progress.text = "%s: %d hours left" % [project.kind,project.remaining]
