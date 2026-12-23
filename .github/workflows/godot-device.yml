@@ -53,6 +53,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir publish && (cd evidence && find . -type f \( -name '*.png' -o -name '*.apk' -o -name '*.txt' -o -name '*.log' -o -name '*.cert' -o -name '*.xml' \) -size -90M -exec cp --parents {} ../publish/ \;)
+          # Whole-device logs hold other apps' cache keys, which the secret scan rightly questions. Keep the game's own lines.
+          find publish -type f \( -name '*logcat*.txt' -o -name '*.log' \) -exec sed -i -nE '/godot|Godot|TK_|tinykingdom|ANR in|AndroidRuntime|FATAL|SwappyD|^(ok|slow|Status|TotalTime)/p' {} +
           cd publish && git init -q -b qa-evidence-godot
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           echo "Test evidence for ${GITHUB_SHA}, run ${GITHUB_RUN_ID}. APKs here are signed with a throwaway test key." > README.md
