@@ -1,0 +1,62 @@
+extends Node2D
+var ruler := Vector2(480, 360)
+var destination := ruler
+var names := ["Mara", "Osric", "Bram", "Ada", "Silas", "Rowan"]
+var citizens: Array[Vector2] = []
+var elapsed := 0.0
+var status: Label
+func _ready():
+	for i in range(6):
+		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
+	status = Label.new()
+	status.position = Vector2(20, 15)
+	status.text = "Tiny Kingdom | Tap the path to walk, or a villager to talk"
+	add_child(status)
+func _process(delta):
+	elapsed += delta
+	ruler = ruler.move_toward(destination, 140 * delta)
+	queue_redraw()
+func _unhandled_input(event):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		choose(event.position)
+	elif event is InputEventScreenTouch and event.pressed:
+		choose(event.position)
+func choose(point: Vector2):
+	for i in range(citizens.size()):
+		if point.distance_to(citizens[i]) < 32:
+			status.text = names[i] + ": " + ["One day I shall own this town.", "Taxes are a creative form of theft.", "Lovely weather for a funeral.", "The pigeons know too much.", "No refunds, Your Majesty.", "I found a cursed spoon."][i]
+			return
+	destination = Vector2(clampf(point.x, 30, 930), clampf(point.y, 260, 500))
+func person(at: Vector2, coat: Color, royal: bool):
+	draw_ellipse_shadow(at)
+	draw_circle(at + Vector2(0, -5), 19, Color("#302a25"))
+	draw_circle(at + Vector2(0, -5), 16, coat)
+	draw_circle(at + Vector2(0, -30), 19, Color("#302a25"))
+	draw_circle(at + Vector2(0, -30), 16, Color("#e9bc87"))
+	draw_circle(at + Vector2(-6, -31), 2.5, Color("#302a25"))
+	draw_circle(at + Vector2(6, -31), 2.5, Color("#302a25"))
+	if royal:
+		draw_colored_polygon(PackedVector2Array([at+Vector2(-17,-44),at+Vector2(-19,-62),at+Vector2(-7,-53),at+Vector2(0,-65),at+Vector2(8,-53),at+Vector2(19,-62),at+Vector2(17,-44)]),Color("#e8bc49"))
+func draw_ellipse_shadow(at: Vector2):
+	draw_set_transform(at + Vector2(0, 13), 0, Vector2(1, 0.35))
+	draw_circle(Vector2.ZERO, 23, Color(0,0,0,0.25))
+	draw_set_transform(Vector2.ZERO)
+func _draw():
+	draw_rect(Rect2(0,0,960,540),Color("#83b6b4"))
+	draw_rect(Rect2(0,130,960,410),Color("#527a45"))
+	draw_rect(Rect2(0,270,960,55),Color("#b99b68"))
+	for i in range(6):
+		var x = 30 + i*155
+		draw_rect(Rect2(x,155,125,110),Color("#302a25"))
+		draw_rect(Rect2(x+4,159,117,102),Color("#d8c49a"))
+		draw_colored_polygon(PackedVector2Array([Vector2(x-12,155),Vector2(x+62,85),Vector2(x+137,155)]),Color("#874c38"))
+		draw_rect(Rect2(x+48,210,30,51),Color("#4c392b"))
+		draw_rect(Rect2(x+15,177,25,24),Color("#f5d878"))
+		person(citizens[i],Color.from_hsv(float(i)/6,0.45,0.75),false)
+	person(ruler,Color("#9d403e"),true)
+	var dog = ruler + Vector2(34,10)
+	draw_circle(dog,13,Color("#302a25"))
+	draw_circle(dog+Vector2(6,0),8,Color("#f4e6bd"))
+	draw_circle(dog+Vector2(13,-5),8,Color("#302a25"))
+	draw_circle(dog+Vector2(10,-13),4,Color("#302a25"))
+	draw_circle(dog+Vector2(17,-13),4,Color("#302a25"))
