@@ -10,8 +10,10 @@ var gold: int = 100
 var wood: int = 80
 var stone: int = 60
 var buildings: Dictionary = {}
+var stock: Dictionary = {"grain":20,"flour":10,"ore":10,"metal":0,"tools":0}
+var businesses: Dictionary = {}
 var projects: Array[Dictionary] = []
-const PLANS = {"Farm":[20,10,15,4],"Sawmill":[15,15,20,5],"Quarry":[25,5,20,5],"Market":[30,20,35,8]}
+const PLANS = {"Farm":[20,10,15,4],"Sawmill":[15,15,20,5],"Quarry":[25,5,20,5],"Market":[30,20,35,8],"Mill":[20,15,25,6],"Bakery":[20,10,25,6],"Forge":[15,30,35,8]}
 var food: int = 100
 var chronicle: Array[String] = []
 var rng := RandomNumberGenerator.new()
@@ -50,6 +52,7 @@ func advance():
 			p.activity="Recovering"
 	if hour == 18:
 		advance_relationships()
+		advance_businesses()
 		var i := rng.randi_range(0,people.size()-1)
 		var p := people[i]
 		var friend := people[int(p.friend)]
@@ -71,7 +74,7 @@ func gift(i: int) -> bool:
 func save_game():
 	var f := FileAccess.open("user://town_v1.save",FileAccess.WRITE)
 	if f != null:
-		f.store_var({"people":people,"day":day,"hour":hour,"gold":gold,"food":food,"chronicle":chronicle,"rng":rng.state,"wood":wood,"stone":stone,"buildings":buildings,"projects":projects})
+		f.store_var({"people":people,"day":day,"hour":hour,"gold":gold,"food":food,"chronicle":chronicle,"rng":rng.state,"wood":wood,"stone":stone,"buildings":buildings,"projects":projects,"stock":stock,"businesses":businesses})
 func load_game():
 	if not FileAccess.file_exists("user://town_v1.save"):
 		return
@@ -94,6 +97,8 @@ func load_game():
 	stone = int(data.get("stone",60))
 	buildings = data.get("buildings",{})
 	projects.assign(data.get("projects",[]))
+	stock.merge(data.get("stock",{}),true)
+	businesses = data.get("businesses",{})
 
 func construct(kind: String) -> bool:
 	if not PLANS.has(kind) or projects.size()>=3:
@@ -115,7 +120,9 @@ func advance_economy():
 			buildings[kind] = int(buildings.get(kind,0))+1
 			record(kind+" construction completed.")
 			projects.remove_at(i)
-	food += int(buildings.get("Farm",0))*3
+	food += int(buildings.get("Farm",0))*2
+	stock.grain += int(buildings.get("Farm",0))*2
+	stock.ore += int(buildings.get("Quarry",0))
 	wood += int(buildings.get("Sawmill",0))*2
 	stone += int(buildings.get("Quarry",0))*2
 	if hour>=8 and hour<18:
@@ -166,3 +173,30 @@ func advance_relationships():
 					partner["child"]=child_name
 					record(child_name+" was born.")
 					break
+
+func advance_businesses():
+	var recipes: Dictionary = {"Mill":["grain","flour",4,3],"Bakery":["flour","food",3,6],"Forge":["ore","metal",4,2]}
+	for kind in recipes:
+		var count: int = int(buildings.get(kind,0))
+		if count<=0:
+			continue
+		var firm: Dictionary = businesses.get(kind,{"cash":30,"profit":0,"workers":0,"status":"Open"})
+		var recipe: Array = recipes[kind]
+		var batches: int = mini(count,mini(int(stock.get(recipe[0],0))/int(recipe[2]),int(firm.cash)/5))
+		firm.workers=batches
+		firm.profit=0
+		if batches<=0:
+			firm.status="Shortage" if stock.get(recipe[0],0)<recipe[2] else "Insolvent"
+		else:
+			firm.status="Open"
+			stock[recipe[0]]-=batches*int(recipe[2])
+			if recipe[1]=="food":
+				food+=batches*int(recipe[3])
+			else:
+				stock[recipe[1]]=int(stock.get(recipe[1],0))+batches*int(recipe[3])
+			var revenue: int = batches*(food_price()+3)
+			firm.profit=revenue-batches*5
+			firm.cash+=firm.profit
+			for i in range(batches):
+				people[i%people.size()].wealth+=3
+		businesses[kind]=firm
