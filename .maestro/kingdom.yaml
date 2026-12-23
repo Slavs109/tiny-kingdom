@@ -1,0 +1,10 @@
+appId: com.slavs109.tinykingdom
+---
+- launchApp:
+    clearState: true
+- assertVisible: "TINY KINGDOM"
+- tapOn: "Farm Lv 1.*"
+- assertVisible: "Farm Lv 2.*"
+- stopApp
+- launchApp
+- assertVisible: "Farm Lv 2.*"
