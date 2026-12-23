@@ -1,0 +1,22 @@
+name: Tiny Kingdom Android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  security:
+    uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@main
+  build:
+    needs: security
+    uses: Slavs109/android-build-tools/.github/workflows/android-apk.yml@main
+    with:
+      pre-build: 'gradle wrapper --gradle-version 8.9'
+      quality-tasks: lintRelease
+      test-task: testReleaseUnitTest
+      require-maestro: true
+      max-apk-mib: 30
+      release: true
+      tag: 'v1.0.{code}'
+    secrets: inherit
