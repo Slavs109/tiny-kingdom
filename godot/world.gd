@@ -28,6 +28,11 @@ func _ready():
 	gift_button.disabled = true
 	gift_button.pressed.connect(give_gift)
 	add_child(gift_button)
+	var economy := Button.new()
+	economy.text = "Build / Trade"
+	economy.position = Vector2(760,48)
+	economy.pressed.connect(open_economy)
+	add_child(economy)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -96,7 +101,7 @@ func _draw():
 	draw_circle(dog+Vector2(17,-13),4,Color("#302a25"))
 
 func update_hud():
-	hud.text = "Day %d  %02d:00  |  Gold %d  |  Food %d" % [town.day+1,town.hour,town.gold,town.food]
+	hud.text = "Day %d %02d:00 | Gold %d | Food %d | Wood %d | Stone %d" % [town.day+1,town.hour,town.gold,town.food,town.wood,town.stone]
 func give_gift():
 	if town.gift(selected):
 		status.text = names[selected] + " remembers your generosity."
@@ -104,3 +109,42 @@ func give_gift():
 	else:
 		status.text = "Not enough gold."
 	update_hud()
+
+func open_economy():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var rows := VBoxContainer.new()
+	panel.add_child(rows)
+	var heading := Label.new()
+	heading.text = "Kingdom economy | Projects: %d/3" % town.projects.size()
+	rows.add_child(heading)
+	for project in town.projects:
+		var progress := Label.new()
+		progress.text = "%s: %d hours left" % [project.kind,project.remaining]
+		rows.add_child(progress)
+	for kind in town.PLANS:
+		var cost: Array = town.PLANS[kind]
+		var button := Button.new()
+		button.text = "%s (%d built) | %d wood, %d stone, %d gold | %dh" % [kind,town.buildings.get(kind,0),cost[0],cost[1],cost[2],cost[3]]
+		rows.add_child(button)
+		button.pressed.connect(func():
+			status.text = "Construction started: "+kind if town.construct(kind) else "Insufficient resources or construction slots."
+			town.save_game()
+			update_hud()
+			panel.hide())
+	for buy in [true,false]:
+		var button := Button.new()
+		button.text = "Buy 5 food (%d gold)" % (town.food_price()*5) if buy else "Sell 5 food (%d gold)" % (maxi(1,town.food_price()-1)*5)
+		rows.add_child(button)
+		button.pressed.connect(func():
+			var success: bool = town.buy_food() if buy else town.sell_food()
+			status.text = "Trade completed." if success else "Trade failed: insufficient resources."
+			town.save_game()
+			update_hud()
+			panel.hide())
+	var close := Button.new()
+	close.text = "Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(550,350))
