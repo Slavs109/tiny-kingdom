@@ -1,2 +1,9 @@
 asset_path,source_url,author,license,license_url,attribution,modifications
 app/src/main/java/com/slavs109/tinykingdom/MainActivity.java,,Project original artwork,Project-owned original artwork,,,Canvas village geometry
+godot/art/{cast;folk;wild;homes;items}.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Packed and masked with tools/atlas.gd
+godot/art/valley.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Godot texture compression
+godot/art/other webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
+godot/audio/music_* sting_* sfx_upgrade sfx_achievement sfx_recruit,https://github.com/gleitz/midi-js-soundfonts,Original composition; samples by Frank Wen (FluidR3 GM),CC-BY-3.0 (samples),https://creativecommons.org/licenses/by/3.0/us/,"FluidR3 GM by Frank Wen, via midi-js-soundfonts by Benjamin Gleitzman",Samples sequenced into original music
+godot/audio/amb_* and other sfx_*,,Project original audio,Project-owned original audio,,,Synthesised in tools/art/audio.py
+godot/fonts/title.ttf,https://fontsource.org/fonts/lilita-one,Juan Montoreano,OFL-1.1,https://openfontlicense.org,Lilita One,Latin subset converted from WOFF2
+godot/fonts/body.ttf bold.ttf,https://fontsource.org/fonts/baloo-2,Ek Type,OFL-1.1,https://openfontlicense.org,Baloo 2,Latin subset converted from WOFF2
