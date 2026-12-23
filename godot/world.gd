@@ -229,6 +229,17 @@ func open_heroes():
 		equip.text = "Forge weapon (20 gold, 5 wood, 5 stone)"
 		rows.add_child(equip)
 		equip.pressed.connect(func(): finish_hero_action(heroes.equip(i,town),panel))
+		var gear := Label.new()
+		gear.text = "Weapon tier %d | Durability %d | %s" % [h.get("tier",0),h.get("durability",100),h.get("enchantment","Unenchanted")]
+		rows.add_child(gear)
+		var upgrade := Button.new()
+		upgrade.text = "Upgrade weapon (gold and metal)"
+		rows.add_child(upgrade)
+		upgrade.pressed.connect(func(): finish_hero_action(heroes.upgrade(i,town),panel))
+		var repair := Button.new()
+		repair.text = "Repair weapon (10 gold)"
+		rows.add_child(repair)
+		repair.pressed.connect(func(): finish_hero_action(heroes.repair(i,town),panel))
 		for skill in heroes.SPECIALIZATIONS[h["class"]]:
 			var specialize := Button.new()
 			specialize.text = "Specialize: "+skill+" (Lv 3)"
