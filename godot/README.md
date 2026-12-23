@@ -1,0 +1,3 @@
+# Tiny Kingdom Godot rebuild
+Open project.godot in Godot 4. This is a new prototype isolated from the legacy Android app. Current scope: tap movement, six interactive villagers, procedural village artwork and a corgi drawn beside the ruler. Artwork is provisional, not reference-matched. No Android export or runtime test has been verified.
+Roadmap: foundation and art; autonomous citizens and pets; economy and construction; heroes and magic; combat and exploration; regional diplomacy; dynasties and lore; emergent storytelling; Android quality gates and release. Preserve the legacy app until migration is designed and tested. Follow repository AGENTS.md and shared android-build-tools standards.
