@@ -37,20 +37,5 @@ def noise(shape, cells, seed, oct=4):
     return o/s
 def sm(x, a, b): t = np.clip((x-a)/(b-a), 0, 1); return t*t*(3-2*t)
 def river_d(X, Y): return dist(spline(RIVER, 8), X, Y)
-def height(X, Y, rough=True):
-    X = np.asarray(X, float); Y = np.asarray(Y, float); shp = X.shape if X.ndim == 2 else None
-    h = .75*np.exp(-(((X-.5)/4.6)**2+((Y-9)/3.6)**2)**2)
-    foot = 17.0+.7*np.sin(X*.7)+.5*np.sin(X*1.7+1)
-    m = 4.0*sm(Y, foot, foot+1.6)
-    rd = river_d(X, Y)
-    pk = sum(a*np.exp(-(((X-cx)/w)**2+((Y-cy)/(w*1.1))**2)) for cx, cy, w, a in ((-17, 27, 4, 5.5), (-4.5, 25, 4.2, 6.5), (4, 28, 4.5, 7.5), (11, 24.5, 4.2, 6), (18, 27, 4, 7)))
-    m = m+pk*sm(Y, foot+.8, foot+6)*sm(rd, 1.0, 3.5)
-    side = 1.1*sm(np.abs(X), 17.6, 21)*sm(Y, -40, -10)
-    h = h+m+side
-    if shp and rough:
-        h = h+(noise(shp, 26, 3)-.5)*3.2*sm(m, .3, 3)*sm(rd, .9, 2.2)+(np.abs(noise(shp, 14, 8)-.5))*3.0*sm(m, 1.5, 5)*sm(rd, .9, 2.2)
-    return h-.75*(1-sm(rd, .55, 1.35))
-def px(x, y, z=None):
-    from kit import PPU, SE, CE
-    if z is None: z = float(height(np.array([[x]]), np.array([[y]]), False)[0, 0])
-    return (x-X0)*PPU, (0-X0)*PPU-(y*SE+z*CE)*PPU
+PPU, SQ = 80, .6428      # map pixels per unit, and how much the ground is foreshortened
+def px(x, y, z=0): return (x-X0)*PPU, (0-X0)*PPU-(y*SQ+z*.766)*PPU

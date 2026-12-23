@@ -1,5 +1,5 @@
 appId: com.slavs109.tinykingdom
-name: Refused conquest, recruit, conquer
+name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 ---
 - launchApp:
     clearState: true
@@ -12,34 +12,78 @@ name: Refused conquest, recruit, conquer
     timeout: 30000
 - tapOn: "Conquer"
 - extendedWaitUntil:
-    visible: "Conquer territory"
+    visible: "March to battle"
     timeout: 15000
 - takeScreenshot: 06-conquest
-- tapOn: "Conquer territory"
-- assertVisible: "Soldiers 0 of 3"
+- tapOn: "March to battle"
+- assertVisible: "March to battle"
 - tapOn: "Close"
 - tapOn: "Army"
 - extendedWaitUntil:
-    visible: "Recruit soldier"
+    visible: "Recruit spearman"
     timeout: 15000
-- tapOn: "Recruit soldier"
-- tapOn: "Recruit soldier"
-- tapOn: "Recruit soldier"
+- tapOn: "Recruit spearman"
+- tapOn: "Recruit spearman"
+- tapOn: "Recruit spearman"
 - extendedWaitUntil:
-    visible: "Soldiers 3 of 10"
+    visible: "Army 3 of 10 beds"
     timeout: 15000
 - takeScreenshot: 07-barracks
 - tapOn: "Close"
 - tapOn: "Conquer"
 - extendedWaitUntil:
-    visible: "Conquer territory"
+    visible: "March to battle"
     timeout: 15000
-- tapOn: "Conquer territory"
+- tapOn: "March to battle"
+- extendedWaitUntil:
+    visible: "Attack"
+    timeout: 60000
+- takeScreenshot: 08-battle
+- tapOn: "Attack"
+- extendedWaitUntil:
+    visible: "Target Brigands"
+    timeout: 15000
+- takeScreenshot: 08b-aim
+- tapOn: "Target Brigands"
+- tapOn: "Auto battle"
 - extendedWaitUntil:
     visible: "Territory conquered"
-    timeout: 60000
-- takeScreenshot: 08-victory
+    timeout: 120000
+- takeScreenshot: 08c-victory
 - tapOn: "Onward"
+- extendedWaitUntil:
+    visible: "Trade"
+    timeout: 15000
+# The second land opens the market
+- tapOn: "Trade"
+- extendedWaitUntil:
+    visible: "Sell 10 wood"
+    timeout: 15000
+- tapOn: "Sell 10 wood"
+- takeScreenshot: 16-market
+- tapOn: "Caravans"
+- extendedWaitUntil:
+    visible: "Send caravan to Foldhaven"
+    timeout: 15000
+- takeScreenshot: 17-caravans
+- tapOn: "Merchant"
+- takeScreenshot: 18-merchant
+- tapOn: "Close"
+- tapOn: "People"
+- extendedWaitUntil:
+    visible: "Fewer Farmers"
+    timeout: 15000
+- tapOn: "Fewer Farmers"
+- extendedWaitUntil:
+    visible: "Farmers 2"
+    timeout: 15000
+- takeScreenshot: 19-people
+- tapOn: "Taxes"
+- extendedWaitUntil:
+    visible: "Tax Fair, selected"
+    timeout: 15000
+- takeScreenshot: 20-taxes
+- tapOn: "Close"
 - pressKey: Home
 - stopApp
 - launchApp
@@ -48,5 +92,9 @@ name: Refused conquest, recruit, conquer
     timeout: 90000
 - tapOn: "Continue Kingdom"
 - extendedWaitUntil:
-    visible: "Lands 2, Soldiers.*"
+    visible: "Lands 2, Happiness.*"
     timeout: 30000
+- tapOn: "People"
+- extendedWaitUntil:
+    visible: "Farmers 2"
+    timeout: 15000

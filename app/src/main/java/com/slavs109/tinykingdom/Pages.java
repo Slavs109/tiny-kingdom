@@ -37,6 +37,8 @@ final class Pages {
             else if (Build.VERSION.SDK_INT >= 26) o.inPreferredConfig = Bitmap.Config.HARDWARE;
             try (InputStream in = assets.open("img/" + name + ".webp")) {
                 Bitmap b = BitmapFactory.decodeStream(in, null, o); if (b == null) throw new IOException("undecodable " + name);
+                // Puppets and props are drawn much smaller than they are stored, so give them mipmaps.
+                if (name.equals("folk") || name.equals("props") || name.equals("ui")) b.setHasMipMap(true);
                 ready.put(name, new Page(b, ground(name) && q == 0 ? .5f : 1f));
             } catch (IOException e) { throw new IllegalStateException("Missing image page " + name, e); }
             changed.run();

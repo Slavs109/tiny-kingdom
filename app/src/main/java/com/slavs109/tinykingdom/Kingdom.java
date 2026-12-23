@@ -1,13 +1,118 @@
 package com.slavs109.tinykingdom;
+
+/** The realm's economy: goods, workers, taxes, happiness, army and research. */
 public final class Kingdom {
- public long gold=100, wood=100, stone=80, food=100;
- public int soldiers=0, territory=1;
- public final int[] levels={1,1,1,1,1,1};
- public static final String[] NAMES={"Farm","Lumber mill","Quarry","Mine","House","Castle"};
- public long cost(int i){return 20L*levels[i]*levels[i];}
- public int capacity(){return levels[4]*10;}
- public void tick(long seconds){long t=Math.max(0,Math.min(28800,seconds)); food+=t*levels[0];wood+=t*levels[1];stone+=t*levels[2];gold+=t*levels[3];}
- public boolean upgrade(int i){if(i<0||i>=6||levels[i]>=100)return false;long c=cost(i);if(wood<c||stone<c||gold<c)return false;wood-=c;stone-=c;gold-=c;levels[i]++;return true;}
- public boolean recruit(){if(soldiers>=capacity()||food<20||gold<15)return false;food-=20;gold-=15;soldiers++;return true;}
- public boolean conquer(){int need=territory*3;if(soldiers<need||food<need*10L||territory>=100)return false;food-=need*10L;soldiers-=need/2;territory++;gold+=territory*100L;return true;}
+    static final int GOLD = 0, WOOD = 1, STONE = 2, FOOD = 3, IRON = 4;
+    static final int FORGE = 4, OFFLINE_CAP = 28800;
+    public static final String[] NAMES = {"Farm", "Lumber mill", "Quarry", "Mine", "House", "Castle"};
+    static final String[] JOB = {"Farmers", "Lumberjacks", "Masons", "Miners", "Smiths"};
+    static final String[] TAX = {"Kind", "Fair", "Heavy"};
+    static final int FORGE_LAND = 3, SCHOOL_LAND = 5;
+
+    /** Recruiting: food, wood, iron, gold, beds, lands needed. */
+    static final int[][] UNIT = {{20, 0, 0, 15, 1, 1}, {20, 30, 0, 25, 1, 2}, {50, 0, 20, 60, 2, 4}};
+    static final String[] UNIT_NAME = {"Spearman", "Archer", "Knight"}, UNITS = {"Spearmen", "Archers", "Knights"};
+    private static final double[] UPKEEP = {.03, .04, .10};
+
+    static final int CROPS = 0, MASONRY = 1, STEEL = 2, SHIELDS = 3, SURGEONS = 4, ROADS = 5;
+    static final String[] TECH = {"Crop rotation", "Masonry", "Steel blades", "Tower shields", "Field surgeons", "Wagon roads"};
+    static final String[] TECH_GIVES = {"+20% food", "-8% building costs", "+12% attack", "-12% damage taken", "+15% of the fallen recover", "+1 caravan, better prices"};
+
+    public long gold = 100, wood = 100, stone = 80, food = 100, iron = 0;
+    public int soldiers = 0, archers = 0, knights = 0, territory = 1;
+    public final int[] levels = {1, 1, 1, 1, 1, 1};
+    int forge = 1, tax = 1;
+    final int[] jobs = {3, 3, 2, 2, 0}, tech = new int[6];
+    boolean autoJobs = true;
+    double mood = 60;
+    int ornaments;
+    private final double[] part = new double[5];
+
+    // ---- stock
+    long get(int good) { return good == GOLD ? gold : good == WOOD ? wood : good == STONE ? stone : good == FOOD ? food : iron; }
+    void add(int good, long n) {
+        switch (good) { case GOLD: gold += n; break; case WOOD: wood += n; break; case STONE: stone += n; break; case FOOD: food += n; break; default: iron += n; }
+    }
+
+    // ---- people and work
+    int people() { return 8 + 2 * levels[4]; }
+    int idle() { int n = people(); for (int j : jobs) n -= j; return n; }
+    boolean forgeOpen() { return territory >= FORGE_LAND; }
+    /** More hands always help, each a little less than the last. Two and a half workers give full output. */
+    static double effort(int workers) { return Math.sqrt(workers / 2.5); }
+    void shareJobs() { int n = people(), m = forgeOpen() ? 5 : 4; for (int i = 0; i < 5; i++) jobs[i] = i < m ? n / m + (i < n % m ? 1 : 0) : 0; }
+    boolean assign(int job, int d) {
+        if (job == FORGE && !forgeOpen() || d > 0 && idle() < 1 || jobs[job] + d < 0) return false;
+        autoJobs = false; jobs[job] += d; return true;
+    }
+
+    // ---- happiness
+    double moodGoal() {
+        double g = 58 + (tax == 0 ? 18 : tax == 2 ? -26 : 0) + 4 * ornaments + (territory >= 4 ? 4 : 0) + Math.min(10, levels[5]) - Math.max(0, troops() * 1.0 / Math.max(1, capacity()) - .8) * 40;
+        return Math.max(0, Math.min(100, food > 0 ? g : g - 40));
+    }
+    /** From 0.76 when miserable to 1.16 when delighted; exactly 1 at 60. */
+    double spirit() { return .76 + .4 * mood / 100; }
+
+    /** The forge never takes more than this share of what comes in, so it cannot starve the builders. */
+    static final double FORGE_SHARE = .4;
+    /** Net change per second of gold, wood, stone, food and iron. */
+    double[] rates() {
+        double s = spirit(); double[] r = new double[5];
+        r[FOOD] = 1.5 * levels[0] * effort(jobs[0]) * s * (1 + .2 * tech[CROPS]) - people() * .02 - upkeep();
+        r[WOOD] = levels[1] * effort(jobs[1]) * s; r[STONE] = levels[2] * effort(jobs[2]) * s;
+        r[GOLD] = levels[3] * effort(jobs[3]) * s + taxIncome();
+        if (forgeOpen()) { double q = Math.min(.5 * forge * effort(jobs[FORGE]) * s, FORGE_SHARE * Math.min(r[WOOD], r[STONE])); r[IRON] = q; r[WOOD] -= q; r[STONE] -= q; }
+        return r;
+    }
+    double taxIncome() { return people() * new double[] {.02, .05, .10}[tax]; }
+    double upkeep() { return soldiers * UPKEEP[0] + archers * UPKEEP[1] + knights * UPKEEP[2]; }
+
+    public void tick(long seconds) {
+        long t = Math.max(0, Math.min(OFFLINE_CAP, seconds));
+        while (t > 0) {
+            long d = Math.min(30, t); t -= d; if (autoJobs) shareJobs(); double[] r = rates();
+            for (int i = 0; i < 5; i++) { part[i] += r[i] * d; long n = (long) Math.floor(part[i]); if (get(i) + n < 0) { n = -get(i); part[i] = 0; } else part[i] -= n; add(i, n); }
+            mood += (moodGoal() - mood) * (1 - Math.exp(-d / 90.0));
+        }
+    }
+
+    // ---- building
+    public long cost(int i) { return Math.max(1, Math.round(20.0 * levels[i] * levels[i] * (1 - .08 * tech[MASONRY]))); }
+    /** Grand buildings need iron fittings from level 8. */
+    long ironCost(int i) { int l = levels[i] - 7; return l <= 0 ? 0 : 6L * l * l; }
+    boolean canUpgrade(int i) { long c = cost(i); return i >= 0 && i < 6 && levels[i] < 100 && wood >= c && stone >= c && gold >= c && iron >= ironCost(i); }
+    public boolean upgrade(int i) {
+        if (i < 0 || i >= 6 || !canUpgrade(i)) return false;
+        long c = cost(i); wood -= c; stone -= c; gold -= c; iron -= ironCost(i); levels[i]++; return true;
+    }
+    long forgeCost() { return 60L * forge * forge; }
+    boolean upgradeForge() { long c = forgeCost(); if (!forgeOpen() || forge >= 50 || wood < c || stone < c || gold < c) return false; wood -= c; stone -= c; gold -= c; forge++; return true; }
+
+    // ---- research
+    long techGold(int i) { int n = tech[i] + 1; return 300L * n * n; }
+    long techIron(int i) { int n = tech[i] + 1; return 25L * n * n; }
+    boolean research(int i) { if (territory < SCHOOL_LAND || tech[i] >= 3 || gold < techGold(i) || iron < techIron(i)) return false; long g = techGold(i), f = techIron(i); gold -= g; iron -= f; tech[i]++; return true; }
+
+    // ---- army
+    public int capacity() { return levels[4] * 10; }
+    int count(int u) { return u == 0 ? soldiers : u == 1 ? archers : knights; }
+    void muster(int u, int n) { if (u == 0) soldiers += n; else if (u == 1) archers += n; else knights += n; }
+    int troops() { return soldiers + archers + 2 * knights; }
+    boolean canRecruit(int u) { int[] c = UNIT[u]; return territory >= c[5] && troops() + c[4] <= capacity() && food >= c[0] && wood >= c[1] && iron >= c[2] && gold >= c[3]; }
+    public boolean recruit(int u) { if (!canRecruit(u)) return false; int[] c = UNIT[u]; food -= c[0]; wood -= c[1]; iron -= c[2]; gold -= c[3]; muster(u, 1); return true; }
+
+    // ---- war
+    long marchFood() { return 8L * troops(); }
+    boolean canMarch() { return territory < 100 && troops() > 0 && food >= marchFood(); }
+    /** Pays for the march and returns the battle to be fought. */
+    Battle march() { if (!canMarch()) return null; food -= marchFood(); return new Battle(this); }
+    /** Applies a finished battle once. Returns gold, iron, wood and food won. */
+    long[] settle(Battle b) {
+        if (b.settled) return new long[4]; b.settled = true;
+        for (int u = 0; u < 3; u++) { int left = b.survivors(u) + b.recovered(u); muster(u, left - count(u)); }
+        if (!b.won()) { mood = Math.max(0, mood - 12); return new long[4]; }
+        long[] loot = {(territory + 1) * 100L, 8L * territory, 40L * territory, 40L * territory};
+        territory++; gold += loot[0]; iron += loot[1]; wood += loot[2]; food += loot[3]; mood = Math.min(100, mood + 8); return loot;
+    }
 }

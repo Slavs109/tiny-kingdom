@@ -14,9 +14,9 @@ final class World {
     /** Anything that stands on the ground and is drawn back to front. */
     static class Thing { Sprite s; float x, y, scale = 1, sway, phase, shake; boolean flip; int building = -1; }
     static final class Walker extends Thing {
-        String kind; boolean back, work, gone; float speed = 46, step, wait, tx, ty; float[] path; int at, node = -1, from = -1, role; float bridge; float[] spots; int hit = -1;
+        String kind; boolean work, going; float speed = 46, step, face = 1, gait, beat, wait, tx, ty; float[] path; int at, node = -1, from = -1, role; float bridge; float[] spots;
     }
-    private static final int WANDER = 0, WORK = 1, PATROL = 2, FIXED = 3, FIGHT = 4;
+    private static final int WANDER = 0, WORK = 1, PATROL = 2, FIXED = 3;
     private static final class Edge { int a, b; float[] p; boolean bridge; }
 
     final Map<String, Sprite> sprites = new HashMap<>();
@@ -41,20 +41,23 @@ final class World {
     int selected = -1;
     final float[] building = new float[6], pop = new float[6];
     private final int[] tierShown = {-1, -1, -1, -1, -1, -1};
-    Kingdom k; Progress p; float campFade = 1; float sfx = 1; boolean calm;
+    Kingdom k; Progress p; float sfx = 1; boolean calm;
+    /** Seconds since the kingdom was opened; everything pops up from the page at first. */
+    float intro = 99;
 
     // particles: a fixed pool, never allocated while playing
     private static final int MAXP = 260;
     private final float[] qx = new float[MAXP], qy = new float[MAXP], qvx = new float[MAXP], qvy = new float[MAXP], qg = new float[MAXP], ql = new float[MAXP], qm = new float[MAXP], qs = new float[MAXP];
     private final int[] qc = new int[MAXP], qk = new int[MAXP]; private int qn;
 
+    final Puppet dolls = new Puppet(this);
     World(Platform os) {
         this.os = os;
         for (String line : os.asset("sprites.txt").split("\n")) {
-            String[] f = line.trim().split(" "); if (f.length < 8) continue;
-            int n = f.length - 8; char[] kind = new char[n]; float[] ax = new float[n], ay = new float[n];
-            for (int i = 0; i < n; i++) { String[] a = f[8 + i].split(":"); kind[i] = a[0].charAt(0); ax[i] = Float.parseFloat(a[1]); ay[i] = Float.parseFloat(a[2]); }
-            sprites.put(f[0], new Sprite(f[0], f[1], Integer.parseInt(f[2]), Integer.parseInt(f[3]), Integer.parseInt(f[4]), Integer.parseInt(f[5]), Float.parseFloat(f[6]), Float.parseFloat(f[7]), kind, ax, ay));
+            String[] f = line.trim().split(" "); if (f.length < 9) continue;
+            int n = f.length - 9; char[] kind = new char[n]; float[] ax = new float[n], ay = new float[n];
+            for (int i = 0; i < n; i++) { String[] a = f[9 + i].split(":"); kind[i] = a[0].charAt(0); ax[i] = Float.parseFloat(a[1]); ay[i] = Float.parseFloat(a[2]); }
+            sprites.put(f[0], new Sprite(f[0], f[1], Integer.parseInt(f[2]), Integer.parseInt(f[3]), Integer.parseInt(f[4]), Integer.parseInt(f[5]), Float.parseFloat(f[6]), Float.parseFloat(f[7]), Float.parseFloat(f[8]), kind, ax, ay));
         }
         for (String line : os.asset("layout.txt").split("\n")) {
             String[] f = line.trim().split(" ");
@@ -85,7 +88,7 @@ final class World {
         for (int i = 0; i < 6; i++) out.add(s(Progress.KEY[i] + Progress.tier(k.levels[i])).page);
         for (Object[] l : Progress.LANDMARK) if (k.territory >= (Integer) l[2]) add(out, s((String) l[0]).page);
         for (int i = 0; i < Progress.DECOR.length; i++) if ((p.decor >> i & 1) == 1) add(out, s(Progress.DECOR[i]).page);
-        add(out, s("bridge").page); add(out, s("scaffold").page); if (k.territory >= Progress.WALL_WOOD) add(out, s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade").page);
+        add(out, "props"); add(out, s("bridge").page); add(out, s("scaffold").page); if (k.territory >= Progress.WALL_WOOD) add(out, s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade").page);
         return out;
     }
     private static void add(List<String> l, String v) { if (!l.contains(v)) l.add(v); }
@@ -93,24 +96,23 @@ final class World {
     // ------------------------------------------------------------------ population
     /** Fills the valley to match the kingdom; called when anything about it changes. */
     void populate() {
-        int[] want = new int[13]; int low = quality == 0 ? 2 : 1;
-        String[] kind = {"villager", "woman", "farmer", "lumberjack", "miner", "soldier" + Progress.soldierTier(k.territory), "trader", "smith", "king", "builder"};
-        want[0] = Math.min(6, 1 + k.levels[4] / 2) / low; want[1] = Math.min(5, 1 + k.levels[4] / 3) / low; want[2] = Math.min(5, 1 + k.levels[0] / 3); want[3] = Math.min(4, 1 + k.levels[1] / 3); want[4] = Math.min(6, 2 + (k.levels[2] + k.levels[3]) / 5);
-        want[5] = Math.min(9, k.soldiers) / low; want[6] = k.territory >= 4 ? 1 : 0; want[7] = k.territory >= 5 ? 1 : 0; want[8] = 1; want[9] = 1;
-        for (int i = 0; i < 10; i++) {
+        int low = quality == 0 ? 2 : 1, h = k.levels[4]; String spear = "spear" + Progress.soldierTier(k.territory);
+        String[] kind = {"villager", "woman", "farmer", "lumberjack", "miner", spear, "trader", "smith", "king", "builder", "archer", "knight"};
+        int[] want = {Math.min(6, 1 + h / 2) / low, Math.min(5, 1 + h / 3) / low, Math.min(6, 1 + k.jobs[0] / 2), Math.min(5, 1 + k.jobs[1] / 2), Math.min(6, 2 + (k.jobs[2] + k.jobs[3]) / 4), Math.min(6, k.soldiers) / low, k.territory >= Trade.OPEN_LAND ? 1 : 0, k.forgeOpen() ? 1 : 0, 1, 1, Math.min(3, k.archers), Math.min(3, k.knights)};
+        for (int i = 0; i < 12; i++) {
             int have = 0;
-            for (int j = folk.size() - 1; j >= 0; j--) { Walker w = folk.get(j); if (w.role == FIGHT) continue; if (w.kind.equals(kind[i])) { if (++have > want[i]) folk.remove(j); } else if (i == 5 && w.kind.startsWith("soldier")) folk.remove(j); }
+            for (int j = folk.size() - 1; j >= 0; j--) { Walker w = folk.get(j); if (w.kind.equals(kind[i])) { if (++have > want[i]) folk.remove(j); } else if (i == 5 && w.kind.startsWith("spear")) folk.remove(j); }
             while (have++ < want[i]) folk.add(spawn(kind[i], i, have));
         }
     }
     private Walker spawn(String kind, int i, int nth) {
-        Walker w = new Walker(); w.kind = kind; w.step = rnd.nextFloat() * 6; w.speed = rand(38, 52); w.role = i == 5 ? PATROL : i >= 2 && i <= 4 ? WORK : i >= 6 && i <= 8 ? FIXED : WANDER;
-        if (w.role == WANDER || w.role == PATROL) { w.node = i == 5 ? nodes.indexOf(new String[] {"gate", "pl_s", "cg", "bf", "south", "th_w", "wt", "pl_e", "cr"}[nth % 9]) : rnd.nextInt(nodes.size()); if (nodes.get(w.node).equals("out")) w.node = nodes.indexOf("pl_s"); w.x = nodeAt.get(w.node)[0]; w.y = nodeAt.get(w.node)[1]; w.wait = nth % 3 * .9f; return w; }
+        Walker w = new Walker(); w.kind = kind; w.step = rnd.nextFloat() * 6; w.beat = rnd.nextFloat() * 6; w.speed = i == 11 ? 78 : rand(38, 52); w.role = i == 5 || i > 9 ? PATROL : i >= 2 && i <= 4 ? WORK : i >= 6 && i <= 8 ? FIXED : WANDER;
+        if (w.role == WANDER || w.role == PATROL) { w.node = i == 5 || i > 9 ? nodes.indexOf(new String[] {"gate", "pl_s", "cg", "bf", "south", "th_w", "wt", "pl_e", "cr"}[nth % 9]) : rnd.nextInt(nodes.size()); if (nodes.get(w.node).equals("out")) w.node = nodes.indexOf("pl_s"); w.x = nodeAt.get(w.node)[0]; w.y = nodeAt.get(w.node)[1]; w.wait = nth % 3 * .9f; return w; }
         float[] sp;
         if (i == 2) { sp = new float[12]; for (int n = 0; n < 6; n++) { float[] c = crops.get(rnd.nextInt(crops.size())); sp[n * 2] = c[0] + rand(-60, 60); sp[n * 2 + 1] = c[1] + rand(-14, 26); } }
         else if (i == 3) { float[] c = site.get("lumber"); sp = new float[] {c[0] - 175, c[1] - 95, c[0] + 128, c[1] - 128, c[0] - 160, c[1] + 125, c[0] + 60, c[1] + 145}; }
-        else if (i == 4) { float[] a = site.get("quarry"), b = site.get("mine"); sp = nth % 2 == 0 ? new float[] {a[0] - 130, a[1] + 75, a[0] - 20, a[1] + 100, a[0] + 90, a[1] + 85} : new float[] {b[0] - 120, b[1] + 60, b[0] + 100, b[1] + 80, b[0] - 60, b[1] + 120}; }
-        else { float[] c = site.get(i == 6 ? "market" : i == 7 ? "blacksmith" : "castle"); sp = i == 6 ? new float[] {c[0] - 35, c[1] + 110} : i == 7 ? new float[] {c[0] + 20, c[1] + 52} : new float[] {c[0] - 55, c[1] + 190}; }
+        else if (i == 4) { float[] a = site.get("quarry"), b = site.get("mine"); sp = nth % 2 == 0 ? new float[] {a[0] - 120, a[1] + 36, a[0] - 20, a[1] + 44, a[0] + 90, a[1] + 40} : new float[] {b[0] - 110, b[1] + 44, b[0] + 90, b[1] + 48, b[0] - 60, b[1] + 72}; }
+        else { float[] c = site.get(i == 6 ? "market" : i == 7 ? "blacksmith" : "castle"); sp = i == 6 ? new float[] {c[0] - 62, c[1] + 40} : i == 7 ? new float[] {c[0] + 44, c[1] + 22} : new float[] {c[0] - 62, c[1] + 58}; }
         w.spots = sp; w.at = i == 4 ? nth % 3 : nth % (sp.length / 2); w.x = sp[w.at * 2 % sp.length]; w.y = sp[(w.at * 2 + 1) % sp.length]; w.wait = rand(3, 8); w.work = i != 6 && i != 8; return w;
     }
 
@@ -145,11 +147,10 @@ final class World {
             }
             pop[i] = Math.max(0, pop[i] - dt * 1.7f);
         }
-        for (int i = folk.size() - 1; i >= 0; i--) { Walker w = folk.get(i); walk(w, dt); if (w.gone) folk.remove(i); }
+        intro += dt; for (int i = 0; i < folk.size(); i++) { Walker w = folk.get(i); w.gait += ((w.going ? 1 : 0) - w.gait) * Math.min(1, dt * 7); w.going = false; walk(w, dt); float want = w.flip ? -1 : 1; w.face += clamp(want - w.face, -dt * 8, dt * 8); }
+        for (int i = wagons.size() - 1; i >= 0; i--) if (roll(wagons.get(i), dt)) wagons.remove(i);
         for (Thing t : fixed) if (t.shake > 0) t.shake = Math.max(0, t.shake - dt * 2.5f);
         for (int i = 0; i < qn; i++) { ql[i] -= dt; if (ql[i] <= 0) { qn--; copy(qn, i); i--; continue; } qvy[i] += qg[i] * dt; qx[i] += qvx[i] * dt; qy[i] += qvy[i] * dt; }
-        if (battle != null) fight(dt);
-        campFade = Math.min(1, campFade + dt * .4f);
     }
     private void copy(int a, int b) { qx[b] = qx[a]; qy[b] = qy[a]; qvx[b] = qvx[a]; qvy[b] = qvy[a]; qg[b] = qg[a]; ql[b] = ql[a]; qm[b] = qm[a]; qs[b] = qs[a]; qc[b] = qc[a]; qk[b] = qk[a]; }
     /** kind: 0 dot, 1 soft puff, 2 spark, 3 leaf. */
@@ -160,7 +161,7 @@ final class World {
     void dust(float x, float y, int n) { for (int i = 0; i < n; i++) emit(x + rand(-18, 18), y, rand(-34, 34), rand(-40, -8), 0, rand(.5f, 1.1f), rand(12, 28), 0xd8c39c, 1); }
     void burst(float x, float y, int n, int color) { for (int i = 0; i < n; i++) { float a = rand(0, TAU), v = rand(90, 330); emit(x, y, (float) Math.cos(a) * v, (float) Math.sin(a) * v * .7f - 120, 380, rand(.6f, 1.2f), rand(4, 9), i % 3 == 0 ? 0xfff6d8 : color, 2); } }
 
-    void build(int i) { if (building[i] > 0) finish(i); building[i] = 1.15f; float[] c = site.get(Progress.KEY[i]); dust(c[0], c[1] + 40, 10); near("build", c[0], c[1], .8f); }
+    void build(int i) { if (building[i] > 0) finish(i); building[i] = 1.15f; float[] c = site.get(Progress.KEY[i]); dust(c[0], c[1] + 10, 10); near("build", c[0], c[1], .8f); }
     private void finish(int i) { building[i] = 0; pop[i] = 1; float[] c = site.get(Progress.KEY[i]); burst(c[0], c[1] - 90, 34, 0xffc94a); dust(c[0], c[1] + 50, 8); os.sound("upgrade", sfx * .7f); }
     /** Work sounds only carry from the part of the valley on screen. */
     private void near(String name, float x, float y, float v) {
@@ -168,7 +169,6 @@ final class World {
     }
 
     private void walk(Walker w, float dt) {
-        if (w.role == FIGHT) return;
         if (w.role == FIXED) { if (w.work) strike(w, dt); w.flip = w.kind.equals("king") ? false : w.flip; return; }
         if (w.wait > 0) {
             w.wait -= dt; if (w.role == WORK && w.work) strike(w, dt); if (w.wait > 0) return;
@@ -176,17 +176,17 @@ final class World {
             else route(w);
             return;
         }
-        if (w.role == WORK) { if (go(w, w.tx, w.ty, dt)) { w.work = true; w.wait = rand(5, 11); w.back = false; w.flip = rnd.nextBoolean(); w.step = 0; } return; }
+        if (w.role == WORK) { if (go(w, w.tx, w.ty, dt)) { w.work = true; w.wait = rand(5, 11); w.flip = rnd.nextBoolean(); w.beat = 0; } return; }
         if (w.path == null) { route(w); return; }
-        w.bridge = 0; if (w.phase > 0) { float t = (w.at + .5f) / (w.path.length / 2f); w.bridge = 24 * smooth(Math.min(t, 1 - t) * 3.4f); }
+        w.bridge = 0; if (w.phase > 0) { float t = (w.at + .5f) / (w.path.length / 2f); w.bridge = 26 * smooth(Math.min(t, 1 - t) * 3.4f); }
         if (go(w, w.path[w.at * 2] + w.tx, w.path[w.at * 2 + 1] + w.ty, dt)) { w.at++; if (w.at * 2 >= w.path.length) { w.path = null; w.bridge = 0; if (rnd.nextInt(3) == 0) w.wait = rand(.8f, 3.5f); } }
     }
     private boolean go(Walker w, float x, float y, float dt) {
-        float dx = x - w.x, dy = y - w.y, d = (float) Math.hypot(dx, dy * 1.3f), m = w.speed * dt; if (d <= m) { w.x = x; w.y = y; return true; }
-        w.x += dx / d * m; w.y += dy / d * m; w.step += dt * w.speed / 7.4f; if (Math.abs(dy) > 3 || Math.abs(dx) > 3) { w.back = dy < -.12f * Math.abs(dx); w.flip = dx < 0; } return false;
+        float dx = x - w.x, dy = y - w.y, d = (float) Math.hypot(dx, dy * 1.3f), m = w.speed * (.35f + .65f * w.gait) * dt; w.going = true; if (d <= m) { w.x = x; w.y = y; return true; }
+        w.x += dx / d * m; w.y += dy / d * m; w.step += m * (w.speed > 60 ? .11f : .17f); if (Math.abs(dx) > 5) w.flip = dx < 0; return false;
     }
     private void strike(Walker w, float dt) {
-        float before = w.step; w.step += dt * 6.2f; if ((int) (before / 6) == (int) (w.step / 6) && !((before % 6) < 3 && (w.step % 6) >= 3)) return; if ((w.step % 6) < 3) return;
+        float before = w.beat; w.beat += dt * .92f; if ((int) (before - .55f + 1) == (int) (w.beat - .55f + 1)) return;
         float x = w.x + (w.flip ? -24 : 24), y = w.y - 14;
         switch (w.kind) {
             case "lumberjack": for (int i = 0; i < 4; i++) emit(x, y - 6, rand(-60, 60), rand(-90, -30), 260, .6f, rand(3, 5), 0xd9a662, 0); near("chop", x, y, .28f); for (Thing t : fixed) if (Math.abs(t.x - w.x) < 90 && Math.abs(t.y - w.y) < 60) t.shake = 1; break;
@@ -210,39 +210,23 @@ final class World {
         if (to != w.from) return true; for (Edge o : edges) if (o != e && (o.a == w.node || o.b == w.node)) return false; return true;
     }
 
-    // ------------------------------------------------------------------ battle
-    static final class Battle { float t; int phase, soldiers; final List<Walker> us = new ArrayList<>(), them = new ArrayList<>(); }
-    Battle battle;
-    void startBattle(int soldiers, int lands) {
-        battle = new Battle(); battle.soldiers = soldiers; float[] c = nodeAt.get(nodes.indexOf("camp")); int n = Math.min(9, Math.max(3, soldiers)), m = Math.min(8, 2 + lands);
-        for (int i = 0; i < n; i++) battle.us.add(fighter("soldier" + Progress.soldierTier(lands), c[0] - 34 + i % 3 * 34, c[1] - 330 - i / 3 * 34));
-        for (int i = 0; i < m; i++) { Walker w = fighter("raider", c[0] - 90 + i % 4 * 60, c[1] + 40 + i / 4 * 44); w.back = true; battle.them.add(w); }
-        focus(c[0], c[1] - 60, Math.max(1.05f * density / 2.625f, vh / 2 / (SIZE - c[1] + 60)));
+    // ------------------------------------------------------------------ caravans on the road
+    private static final class Wagon { float[] path; int at; float x, y, face = 1, step; boolean flip; }
+    private final List<Wagon> wagons = new ArrayList<>();
+    private static final String[] ROAD = {"mf", "pl_s", "south", "gate", "camp", "out"};
+    /** Rolls a caravan out through the gate, or home again. */
+    void wagon(boolean home) {
+        Wagon g = new Wagon(); g.path = new float[ROAD.length * 2]; for (int i = 0; i < ROAD.length; i++) { float[] c = nodeAt.get(nodes.indexOf(ROAD[home ? ROAD.length - 1 - i : i])); g.path[i * 2] = c[0]; g.path[i * 2 + 1] = c[1] + (home ? 9 : -9); } g.x = g.path[0]; g.y = g.path[1]; g.at = 1; wagons.add(g);
     }
-    private Walker fighter(String kind, float x, float y) { Walker w = new Walker(); w.kind = kind; w.role = FIGHT; w.x = x; w.y = y; w.speed = rand(120, 145); w.step = rnd.nextFloat() * 6; folk.add(w); return w; }
-    private void fight(float dt) {
-        Battle b = battle; float was = b.t; b.t += dt; float[] c = nodeAt.get(nodes.indexOf("camp"));
-        if (b.phase == 0) {
-            boolean all = true; for (int i = 0; i < b.us.size(); i++) { Walker e = b.them.get(i % b.them.size()); Walker w = b.us.get(i); if (!go(w, e.x + (i % 2 == 0 ? -34 : 34), e.y - 14 - i / b.them.size() * 16, dt)) all = false; }
-            if ((int) (was * 3) != (int) (b.t * 3)) os.sound("march", sfx * .5f);
-            if (all || b.t > 3.2f) { b.phase = 1; b.t = 0; }
-        } else if (b.phase == 1) {
-            for (int i = 0; i < b.us.size(); i++) { Walker w = b.us.get(i); w.work = true; w.back = false; w.flip = i % 2 != 0; w.step += dt * 9; } for (Walker w : b.them) { w.work = true; w.back = false; w.step += dt * 8; }
-            if ((int) (was * 6) != (int) (b.t * 6)) { Walker e = b.them.get(rnd.nextInt(b.them.size())); for (int i = 0; i < 7; i++) emit(e.x + rand(-10, 10), e.y - 44, rand(-160, 160), rand(-160, 30), 260, .4f, rand(3, 6), 0xffe9a8, 2); dust(e.x, e.y, 2); os.sound("sword" + (1 + rnd.nextInt(3)), sfx * .5f); }
-            if (b.t > 2.4f) { b.phase = 2; b.t = 0; for (Walker w : b.them) { w.work = false; w.tx = w.x + rand(-420, 420); w.ty = w.y + 620; } for (Walker w : b.us) { w.work = false; w.back = false; } os.sound("crash", sfx * .8f); dust(c[0] - 150, c[1] + 40, 14); dust(c[0] + 150, c[1] + 60, 14); campFade = 0; }
-        } else {
-            for (Walker w : b.them) { w.speed = 240; go(w, w.tx, w.ty, dt); }
-            for (int i = 0; i < b.us.size(); i++) { Walker w = b.us.get(i); w.bridge = Math.abs((float) Math.sin(b.t * 9 + i)) * 12; }
-            if ((int) (was * 5) != (int) (b.t * 5)) burst(c[0] + rand(-150, 150), c[1] - rand(80, 240), 8, rnd.nextBoolean() ? 0xffc94a : 0xe0503c);
-            if (b.t > 1.5f) endBattle();
-        }
+    private boolean roll(Wagon g, float dt) {
+        float x = g.path[g.at * 2], y = g.path[g.at * 2 + 1], dx = x - g.x, dy = y - g.y, d = (float) Math.hypot(dx, dy), m = 92 * dt; if (d <= m) { g.at++; return g.at * 2 >= g.path.length; }
+        g.x += dx / d * m; g.y += dy / d * m; g.step += m * .11f; if (Math.abs(dx) > 8) g.flip = dx < 0; g.face += clamp((g.flip ? -1 : 1) - g.face, -dt * 7, dt * 7); return false;
     }
-    void endBattle() { if (battle == null) return; for (Walker w : battle.us) w.gone = true; for (Walker w : battle.them) w.gone = true; battle = null; campFade = 0; }
 
     // ------------------------------------------------------------------ drawing
     private void put(Thing t) { if (count == order.length) order = java.util.Arrays.copyOf(order, count * 2); order[count++] = t; }
     private final List<Thing> pool = new ArrayList<>(); private int used;
-    private void put(Sprite s, float x, float y, float scale, int building) { if (s == null) return; Thing t; if (used < pool.size()) t = pool.get(used); else pool.add(t = new Thing()); used++; t.s = s; t.x = x; t.y = y; t.scale = scale; t.building = building; t.sway = 0; t.flip = false; t.shake = 0; put(t); }
+    private void put(Sprite s, float x, float y, float scale, int building) { if (s == null) return;  Thing t; if (used < pool.size()) t = pool.get(used); else pool.add(t = new Thing()); used++; t.s = s; t.x = x; t.y = y; t.scale = scale; t.building = building; t.sway = 0; t.flip = false; t.shake = 0; put(t); }
     private static final String[] DRESS = {"barrels", "flowers1", "clutter", "lamp", "bush1", "flowers2", "hay", "bush2", "cart", "flowers3", "apple", "lamp", "bush1", "barrels", "flowers2", "clutter"};
     private static final float[] DX = {-1.05f, .98f, 1.1f, -.72f, -1.18f, .55f, -1.0f, 1.2f, .1f, -.35f, -1.3f, .85f, 1.32f, .3f, -.95f, 1.0f}, DY = {.55f, .72f, .35f, .85f, .15f, .92f, -.12f, 0, 1.05f, .95f, -.3f, .88f, .62f, 1.18f, .95f, -.35f};
     static float[] reach(int i) { return i == 5 ? new float[] {235, 175} : new float[] {168, 118}; }
@@ -266,42 +250,54 @@ final class World {
         for (int i = 0; i < 6; i++) {
             float[] c = site.get(Progress.KEY[i]); int tier = Progress.tier(k.levels[i]); Sprite s = s(Progress.KEY[i] + tier);
             if (os.ready(s.page)) tierShown[i] = tier; else if (tierShown[i] >= 0) s = s(Progress.KEY[i] + tierShown[i]);
-            put(s, c[0], c[1], 1, i); if (building[i] > 0) put(s("scaffold"), c[0], c[1] + 1, i == 5 ? 1.45f : 1.08f, -1);
-            float[] a = reach(i); for (int n = Progress.dressing(k.levels[i]) - 1; n >= 0; n--) put(s(DRESS[(n + i * 5) % 16]), c[0] + DX[(n * 5 + i * 3) % 16] * a[0], c[1] + DY[(n * 5 + i * 3) % 16] * a[1], .8f, -1);
+            put(s, c[0], c[1], 1, i); if (building[i] > 0) put(s("scaffold"), c[0], c[1] + 1, i == 5 ? 1.7f : 1.1f, -1);
+            float[] a = reach(i); for (int n = Progress.dressing(k.levels[i]) - 1; n >= 0; n--) put(s(DRESS[(n + i * 5) % 16]), c[0] + DX[(n * 5 + i * 3) % 16] * a[0], c[1] + DY[(n * 5 + i * 3) % 16] * a[1] + 14, .82f, -1);
         }
-        for (Object[] m : Progress.LANDMARK) if (k.territory >= (Integer) m[2]) { float[] c = site.get((String) m[1]); put(s((String) m[0]), c[0], c[1], 1, -1); if (m[0].equals("windmill")) put(s("sail" + (int) (time * 9 * (1 + rain)) % 8), c[0], c[1] + .5f, 1, -1); }
-        if (k.levels[1] >= 3) { float[] c = site.get("wheel"); put(s("wheel" + (int) (time * 14) % 8), c[0], c[1], 1, -1); }
+        for (Object[] m : Progress.LANDMARK) if (k.territory >= (Integer) m[2]) { float[] c = site.get((String) m[1]); put(s((String) m[0]), c[0], c[1], 1, -1); }
+        if (k.levels[1] >= 3) { float[] c = site.get("wheel"); put(s("wheel"), c[0], c[1], 1, -1); }
+        for (int i = 0; i < wagons.size(); i++) put(s("caravan"), wagons.get(i).x, wagons.get(i).y, 1, -100 - i);
         if (k.territory >= Progress.WALL_WOOD) for (float[] w : walls) put(s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade"), w[0], w[1], 1, -1);
         for (int i = 0; i < Progress.DECOR.length; i++) if ((p.decor >> i & 1) == 1) { float[] c = site.get(Progress.DECOR[i]); put(s(Progress.DECOR[i]), c[0], c[1], 1, -1); }
         int next = Progress.nextUnlock(k.territory); if (next > 0 && next < Progress.WALL_STONE) for (Object[] m : Progress.LANDMARK) if ((Integer) m[2] == next) { float[] c = site.get((String) m[1]); put(s("sign"), c[0], c[1], 1.25f, -1); put(s("clutter"), c[0] + 74, c[1] - 26, 1, -1); }
-        if (k.territory < 100 && campFade > .3f) { float[] c = nodeAt.get(nodes.indexOf("camp")); put(s("tent"), c[0] - 165, c[1] + 30, 1.15f, -1); put(s("tent"), c[0] + 170, c[1] + 48, 1.25f, -1); put(s("clutter"), c[0] + 95, c[1] - 30, 1, -1); put(s("barrels"), c[0] - 85, c[1] - 26, 1, -1); }
+        if (k.territory < 100) { float[] c = nodeAt.get(nodes.indexOf("camp")); put(s("tent"), c[0] - 165, c[1] + 30, 1.15f, -1); put(s("tent"), c[0] + 170, c[1] + 48, 1.25f, -1); put(s("clutter"), c[0] + 95, c[1] - 30, 1, -1); put(s("barrels"), c[0] - 85, c[1] - 26, 1, -1); }
     }
     private void sort() { for (int i = 1; i < count; i++) { Thing o = order[i]; int j = i - 1; while (j >= 0 && order[j].y > o.y) { order[j + 1] = order[j]; j--; } order[j + 1] = o; } }
     private void thing(Gfx g, Thing o, float l, float t, float r, float b) {
-        Sprite s = o.s; if (s == null || o.x + s.w * o.scale < l || o.x - s.w * o.scale > r || o.y - s.py * o.scale > b || o.y + (s.h - s.py) * o.scale < t || !os.ready(s.page)) return;
-        float a = 1, sc = o.scale; int i = o.building;
-        if (o.sway > 0 && quality > 0) { g.push(); g.move(o.x, o.y); g.skew((float) (Math.sin(time * 1.3 + o.phase) * o.sway * (1 + rain * 1.6) + Math.sin(time * 26) * .05 * o.shake)); g.sprite(s, 0, 0, sc, 1, false); g.pop(); return; }
+        Sprite s = o.s; if (s == null || o.x + s.wide() * o.scale < l || o.x - s.wide() * o.scale > r || o.y - s.up() * o.scale > b || o.y + (s.tall() - s.up()) * o.scale < t || !os.ready(s.page)) return;
+        float a = 1, sc = o.scale, up = rise(o.x, o.y); int i = o.building; if (up <= .01f) return;
+        if (o.sway > 0 && quality > 0) { g.push(); g.move(o.x, o.y); g.skew((float) (Math.sin(time * 1.3 + o.phase) * o.sway * (1 + rain * 1.6) + Math.sin(time * 26) * .05 * o.shake)); g.scale(1, up); g.sprite(s, 0, 0, sc, 1, false); g.pop(); return; }
+        if (i <= -100) { Wagon c = wagons.get(-100 - i); Puppet.Pose q = dolls.walk(time, 1, c.step, 1); dolls.draw(g, "knight", q, o.x + 98 * c.face, o.y + 2, .9f, c.face, 1); g.push(); g.move(o.x, o.y - 1.6f * Math.abs(Puppet.sin(c.step * 1.4f))); g.scale(Math.abs(c.face) < .07f ? .07f : c.face, 1); g.turn(.8f * Puppet.sin(c.step * 1.4f)); g.sprite(s, 0, 0, 1, 1, false); g.pop(); return; }
+        if (s.name.equals("wheel")) { g.push(); g.move(o.x, o.y - 34); g.scale(.82f, 1); g.turn(time * 46 % 360); g.sprite(s, 0, 0, sc, 1, false); g.pop(); return; }
         if (i >= 0) {
-            if (i == selected) { float q = .5f + .5f * (float) Math.sin(time * 4), a1 = reach(i)[0], a2 = reach(i)[1]; ring(g, o.x, o.y + 6, a1 * (1.02f + q * .03f), a2 * (1.02f + q * .03f), 9, 0x66ffd76a); ring(g, o.x, o.y + 6, a1 * (1.02f + q * .03f), a2 * (1.02f + q * .03f), 4, 0xffffe9a0); }
-            float e = pop[i]; if (building[i] > 0) { a = .75f; sc *= .985f; } float sq = (float) Math.sin(e * 14) * e * e * .11f; g.push(); g.move(o.x, o.y); g.scale(1 - sq, 1 + sq); g.sprite(s, 0, 0, sc, a, false); g.pop();
-        } else g.sprite(s, o.x, o.y, sc, 1, o.flip);
+            if (i == selected) { float q = .5f + .5f * (float) Math.sin(time * 4), a1 = reach(i)[0], a2 = reach(i)[1] * .62f; ring(g, o.x, o.y + 4, a1 * (1.02f + q * .03f), a2 * (1.02f + q * .03f), 11, 0xffffffff); ring(g, o.x, o.y + 4, a1 * (1.02f + q * .03f), a2 * (1.02f + q * .03f), 5, 0xffffc83a); }
+            // the old design folds flat, then the new one springs up from the page
+            if (building[i] > 0) up *= Math.max(.03f, 1 - smooth((1.15f - building[i]) / .32f)); else if (pop[i] > 0) up *= Math.max(.03f, Puppet.spring((1 - pop[i]) * 1.25f));
+        }
+        g.push(); g.move(o.x, o.y); g.scale(1 + .10f * (1 - Math.min(1, up)), up); g.sprite(s, 0, 0, sc, 1, o.flip); g.pop(); if (up < .9f) return;
+        if (s.name.equals("windmill")) { g.push(); g.move(o.x, o.y - 146); g.turn(time * 34 * (1 + rain) % 360); g.sprite(s("sail"), 0, 0, .86f, 1, false); g.pop(); }
         for (int n = 0; n < s.kind.length; n++) {
             float x = o.x + s.ax[n] * sc, y = o.y + s.ay[n] * sc;
-            if (s.kind[n] == 'f') g.sprite(s((i == 5 && k.levels[5] >= 16 ? "flagp" : i == 5 || s.name.equals("watchtower") ? "flagb" : "flagr") + (int) (time * 9 + n * 2) % 6), x, y + 14, i == 5 ? 1 : .72f, 1, false);
-            else if (s.kind[n] == 's') { int puffs = 2 + quality; for (int j = 0; j < puffs; j++) { float u = (time * .22f + j / (float) puffs + n * .37f) % 1; int al = (int) (120 * (1 - u) * Math.min(1, u * 6)); g.circle(x + (float) Math.sin(u * 5 + n) * 9 + u * 34, y - u * 92, 7 + u * 21, al << 24 | 0xe9e4dc); } }
-            else if (s.kind[n] == 't') { float f = 1 + .18f * (float) Math.sin(time * 17 + n * 3 + o.x); g.circle(x, y - 2, 6.5f * f, 0xccff9a2e); g.circle(x, y - 1, 3.6f * f, 0xfffff0b0); }
+            if (s.kind[n] == 'f') flag(g, s(i == 5 && k.levels[5] >= 16 ? "flagp" : i == 5 || s.name.equals("watchtower") ? "flagb" : "flagr"), x, y + 9, i == 5 ? 1 : .8f, n * 2 + o.x);
+            else if (s.kind[n] == 's') { int puffs = 2 + quality; for (int j = 0; j < puffs; j++) { float u = (time * .2f + j / (float) puffs + n * .37f) % 1; g.sprite(s("puff"), x + (float) Math.sin(u * 5 + n) * 9 + u * 34, y - 6 - u * 92, .3f + u * .62f, .85f * (1 - u) * Math.min(1, u * 6), j % 2 == 0); } }
+            else if (s.kind[n] == 't') { float f = 1 + .18f * (float) Math.sin(time * 17 + n * 3 + o.x); g.circle(x, y - 2, 8.5f * f, 0xffffffff); g.circle(x, y - 2, 6.5f * f, 0xffff9a2e); g.circle(x, y - 1, 3.4f * f, 0xffffe27a); }
         }
     }
+    /** How far a card at this spot has unfolded while the kingdom opens. */
+    private float rise(float x, float y) { if (intro > 2.6f) return 1; return Math.max(0, Puppet.spring((intro - .25f - (float) Math.hypot(x - cx, y - cy) / 1500) * 1.5f)); }
+    /** A pennant cut into strips, each riding the same wave a little later. */
+    private void flag(Gfx g, Sprite f, float x, float y, float k, float seed) { int n = quality == 0 ? 3 : 8; float w = f.w / (float) n, q = f.unit * k; for (int j = 0; j < n; j++) { float dy = 4.6f * k * (j / (float) n) * Puppet.sin(time * 6.5f + seed - j * .62f); g.part(f, j * w, 0, w + .6f, f.h, x + (j * w - f.px) * q, y - f.py * q + dy, x + ((j + 1) * w + .6f - f.px) * q, y + (f.h - f.py) * q + dy, 1); } }
+    static int fade(int color, float a) { return (int) (clamp(a, 0, 1) * (color >>> 24)) << 24 | color & 0xffffff; }
     private static void ring(Gfx g, float x, float y, float a, float b, float w, int c) { float px = x + a, py = y; for (int i = 1; i <= 40; i++) { float q = TAU * i / 40, nx = x + a * (float) Math.cos(q), ny = y + b * (float) Math.sin(q); g.line(px, py, nx, ny, w, c); px = nx; py = ny; } }
     private void person(Gfx g, Walker w, float l, float t, float r, float b) {
         if (w.x < l - 80 || w.x > r + 80 || w.y < t - 40 || w.y > b + 130) return;
-        String row = w.work ? "_w" : w.back ? "_b" : "_f"; boolean still = !w.work && (w.wait > 0 || w.role == FIXED || w.role == FIGHT && battle != null && battle.phase == 2 && w.kind.startsWith("s")); int f = still ? 0 : (int) w.step % 6; Sprite s = s(w.kind + row + f); if (s == null) return;
-        if (still) { g.push(); g.move(w.x, w.y - w.bridge); g.scale(1, 1 + .018f * (float) Math.sin(time * 3 + w.speed)); g.sprite(s, 0, 0, .95f, 1, w.flip); g.pop(); } else g.sprite(s, w.x, w.y - w.bridge, .95f, 1, w.flip);
+        float up = rise(w.x, w.y); if (up <= .01f) return; float u = w.beat % 1; Puppet.Pose q = w.work && w.wait > 0 || w.work && w.role == FIXED ? dolls.strike(time, w.speed, u) : dolls.walk(time, w.speed, w.step, w.gait); q.stretch *= up;
+        g.push(); g.move(w.x, w.y); g.scale(1, .3f); g.circle(0, 0, w.kind.equals("knight") ? 40 : 19, 0x33402838); g.pop(); dolls.draw(g, w.kind, q, w.x, w.y - w.bridge, 1, w.face, 1);
     }
+    private static final int[] CONFETTI = {0xe2483d, 0xffc83a, 0x3f7fd6, 0x4fae4d, 0xffffff};
     private void particle(Gfx g, int i) {
         float u = ql[i] / qm[i]; int a = (int) (255 * Math.min(1, u * 1.6f));
-        if (qk[i] == 1) g.circle(qx[i], qy[i], qs[i] * (1.5f - u * .8f), (int) (a * .5f) << 24 | qc[i]);
-        else if (qk[i] == 2) { float d = qs[i] * .011f; g.line(qx[i], qy[i], qx[i] - qvx[i] * d, qy[i] - qvy[i] * d, qs[i] * .8f * u + 1, a << 24 | qc[i]); }
+        if (qk[i] == 1) g.sprite(s("puff"), qx[i], qy[i], qs[i] * (1.5f - u * .8f) / 24, a / 255f * .8f, i % 2 == 0);
+        else if (qk[i] == 2) { g.push(); g.move(qx[i], qy[i]); g.turn(i * 40 + time * 300); g.scale(1, Puppet.sin(time * 9 + i)); g.rect(-qs[i], -qs[i] * .7f, qs[i], qs[i] * .7f, a << 24 | CONFETTI[i % 5]); g.pop(); }
         else g.circle(qx[i], qy[i], qs[i], a << 24 | qc[i]);
     }
     private void water(Gfx g, float l, float t, float r, float b) {
@@ -316,11 +312,11 @@ final class World {
         for (int i = 0; i < 5 + quality * 2; i++) { float u = (time * .5f + i * .37f) % 1; g.circle(fallX + (float) Math.sin(i * 5.1) * 84, fallEnd + 14 - u * 40, 16 + u * 28, (int) (80 * (1 - u)) << 24 | 0xf4fbff); }
     }
     private void sky(Gfx g, float l, float t, float r, float b) {
-        for (int i = 0; i < fog.size(); i++) if (i >= k.territory - 1) { float[] f = fog.get(i); for (int j = 0; j < 3; j++) g.sprite(s("cloud" + (i + j) % 3), f[0] + (j - 1) * 190 + (float) Math.sin(time * .16 + i * 2 + j) * 26, f[1] + (j % 2) * 74 - 30, 1.35f, .93f, false); }
+        for (int i = 0; i < fog.size(); i++) if (i >= k.territory - 1) { float[] f = fog.get(i); for (int j = 0; j < 3; j++) g.sprite(s("cloud" + (i + j) % 3), f[0] + (j - 1) * 190 + (float) Math.sin(time * .16 + i * 2 + j) * 26, f[1] + (j % 2) * 60 - 24, 1.75f, 1, false); }
         if (quality == 0) return;
         for (int i = 0; i < 2 + quality; i++) { float x = (time * (15 + i * 3) + i * 1270) % (SIZE + 1400) - 700, y = 330 + i * 640 % 2700; g.shade(s("cloud" + i % 3), x, y + 260, 1.9f, .10f + .05f * rain); }
         for (int i = 0; i < 2; i++) { float x = (time * 74 + i * 2300) % (SIZE * 1.6f) - 500, y = 700 + i * 1150 + (float) Math.sin(time * .22 + i) * 260; if (night > .7f) break;
-            for (int j = 0; j < 5; j++) { float bx = x - Math.abs(j - 2) * 34 + j * 3, by = y + (j - 2) * 30 + (float) Math.sin(time * 1.7 + j) * 7, w = (float) Math.sin(time * 9 + j * 1.7) * 9; g.line(bx, by, bx - 12, by - 6 - w, 4, 0xe6f6f1e6); g.line(bx, by, bx + 3, by - 13 + w * .4f, 4, 0xe6ffffff); g.circle(bx + 40, by + 190, 6, 0x22102010); } }
+            for (int j = 0; j < 5; j++) { float bx = x - Math.abs(j - 2) * 46 + j * 3, by = y + (j - 2) * 38 + (float) Math.sin(time * 1.7 + j) * 7; g.sprite(s((int) (time * 6 + j * .7f) % 2 == 0 ? "bird0" : "bird1"), bx, by, 1, 1, false); g.circle(bx + 40, by + 190, 7, 0x22102010); } }
     }
     static int mix(int a, int b, float t) { int o = 0; for (int s = 0; s <= 24; s += 8) { int x = a >>> s & 255, y = b >>> s & 255; o |= (int) (x + (y - x) * t) << s; } return o; }
     private void light(Gfx g, float l, float t, float r, float b) {
@@ -340,7 +336,7 @@ final class World {
     /** Building under a map point, front-most first, or -1. */
     int pick(float x, float y) {
         int best = -1; float by = -1;
-        for (int i = 0; i < 6; i++) { float[] c = site.get(Progress.KEY[i]); Sprite s = s(Progress.KEY[i] + Progress.tier(k.levels[i])); float hw = i == 5 ? 215 : 150; if (Math.abs(x - c[0]) < hw && y > c[1] - Math.min(s.py * .85f, 330) && y < c[1] + 95 && c[1] > by) { by = c[1]; best = i; } }
+        for (int i = 0; i < 6; i++) { float[] c = site.get(Progress.KEY[i]); Sprite s = s(Progress.KEY[i] + Progress.tier(k.levels[i])); float hw = i == 5 ? 215 : 150; if (Math.abs(x - c[0]) < hw && y > c[1] - Math.min(s.up() * .85f, 330) && y < c[1] + 60 && c[1] > by) { by = c[1]; best = i; } }
         return best;
     }
 }

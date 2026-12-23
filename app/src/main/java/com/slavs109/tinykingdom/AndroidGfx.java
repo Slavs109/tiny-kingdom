@@ -51,11 +51,11 @@ final class AndroidGfx implements Gfx {
     }
     private void place(Sprite s, float x, float y, float k, boolean flip) { if (flip) to.set(-(x + s.px * k), y - s.py * k, -(x + s.px * k) + s.w * k, y + (s.h - s.py) * k); else to.set(x - s.px * k, y - s.py * k, x + (s.w - s.px) * k, y + (s.h - s.py) * k); }
     @Override public void sprite(Sprite s, float x, float y, float k, float alpha, boolean flip) {
-        if (s == null) return; Bitmap b = source(s, 0, 0, s.w, s.h); if (b == null) return; image.setAlpha(Math.round(alpha * 255));
+        if (s == null) return; Bitmap b = source(s, 0, 0, s.w, s.h); if (b == null) return; k *= s.unit; image.setAlpha(Math.round(alpha * 255));
         if (flip) { c.save(); c.scale(-1, 1); to.set(-x - s.px * k, y - s.py * k, -x + (s.w - s.px) * k, y + (s.h - s.py) * k); c.drawBitmap(b, from, to, image); c.restore(); }
         else { place(s, x, y, k, false); c.drawBitmap(b, from, to, image); }
     }
-    @Override public void shade(Sprite s, float x, float y, float k, float alpha) { if (s == null) return; Bitmap b = source(s, 0, 0, s.w, s.h); if (b == null) return; place(s, x, y, k, false); shade.setAlpha(Math.round(alpha * 255)); c.drawBitmap(b, from, to, shade); }
+    @Override public void shade(Sprite s, float x, float y, float k, float alpha) { if (s == null) return; Bitmap b = source(s, 0, 0, s.w, s.h); if (b == null) return; place(s, x, y, k * s.unit, false); shade.setAlpha(Math.round(alpha * 255)); c.drawBitmap(b, from, to, shade); }
     @Override public void part(Sprite s, float x, float y, float w, float h, float l, float t, float r, float b, float alpha) { if (s == null) return; Bitmap m = source(s, x, y, w, h); if (m == null) return; to.set(l, t, r, b); image.setAlpha(Math.round(alpha * 255)); c.drawBitmap(m, from, to, image); }
 
     @Override public void rect(float l, float t, float r, float b, int color) { fill.setColor(color); c.drawRect(l, t, r, b, fill); }

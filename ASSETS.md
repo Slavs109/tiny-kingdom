@@ -2,13 +2,13 @@
 
 | Asset | Source | Licence |
 | --- | --- | --- |
-| Buildings, landscape, people, props, icons, interface frames, logo, menu scene, launcher icon | Original. Modelled in `tools/art/*.py`, rendered with Blender. | Project-owned |
+| Buildings, landscape, paper puppets, stage, props, icons, interface frames, logo, launcher icon | Original. Drawn in code in `tools/art/*.py` with cairo and OpenCV. | Project-owned |
 | Music: `music_*`, `sting_*`, and `sfx_upgrade`, `sfx_achievement`, `sfx_recruit` | Original compositions in `tools/art/audio.py`, played with note samples from FluidR3 GM by Frank Wen, taken from [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) by Benjamin Gleitzman | Samples: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/). Packaging: MIT. Credited in the game's Credits screen. |
 | Ambience and all other `sfx_*` | Synthesised in `tools/art/audio.py` | Project-owned |
-| `title.ttf`: Grenze Gotisch Bold | [Omnibus-Type](https://github.com/Omnibus-Type/Grenze-Gotisch), via Fontsource | SIL OFL 1.1, text in `licenses/` |
-| `body.ttf`, `bold.ttf`: Alegreya Sans | [Huerta Tipográfica](https://github.com/huertatipografica/Alegreya-Sans), via Fontsource | SIL OFL 1.1, text in `licenses/` |
+| `title.ttf`: Lilita One | Juan Montoreano, via [Fontsource](https://fontsource.org/fonts/lilita-one) | SIL OFL 1.1, text in `licenses/` |
+| `body.ttf`, `bold.ttf`: Baloo 2 | Ek Type, via [Fontsource](https://fontsource.org/fonts/baloo-2) | SIL OFL 1.1, text in `licenses/` |
 
-Blender (GPL) is a build tool only; its licence does not extend to images rendered with it. No asset comes from another game.
+The look is a paper pop-up book, a genre shared by many games and picture books. No character, logo, name, sound or image comes from another game.
 
 ## Considered and not used
 

@@ -1,14 +1,14 @@
 # Tiny Kingdom
 
-A small medieval kingdom that lives in your pocket. Raise six trades from thatched huts to a royal seat, house and arm your soldiers, and win the vale one land at a time. Offline, no ads, no purchases, no permissions.
+A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, and win the vale one turn-based battle at a time. Offline, no ads, no purchases, no permissions.
 
 ![The kingdom](docs/screenshots/kingdom.jpg)
 
-The first four pictures are the game's own code run by the desktop preview, to show a late-game kingdom. Emulator captures and the version 1 screen are in [docs/TESTING.md](docs/TESTING.md).
+The pictures here are the game's own code run by the desktop preview, to show later parts of the game. Emulator captures and the version 1 screen are in [docs/TESTING.md](docs/TESTING.md).
 
-| Menu | Night | Conquest |
-| --- | --- | --- |
-| ![](docs/screenshots/menu.jpg) | ![](docs/screenshots/night.jpg) | ![](docs/screenshots/victory.jpg) |
+| Menu | Battle | Trade | Night |
+| --- | --- | --- | --- |
+| ![](docs/screenshots/menu.jpg) | ![](docs/screenshots/battle.jpg) | ![](docs/screenshots/trade.jpg) | ![](docs/screenshots/night.jpg) |
 
 ## How it is built
 
@@ -16,10 +16,15 @@ Native Java and the Android canvas. There is no game engine and no runtime depen
 
 | File | Role |
 | --- | --- |
-| `Kingdom` | The economy. Unchanged since version 1. |
+| `Kingdom` | Goods, workers, taxes, happiness, research, army. |
+| `Battle` | Turn-based battle rules. |
+| `Trade` | Market prices, caravans, the travelling merchant. |
 | `Progress` | Building designs, landmarks, quests, achievements, ornaments. |
-| `World` | The valley: camera, townsfolk, light, weather, battles. |
-| `Game` | Screens, interface, saves, touch. |
+| `World` | The valley: camera, townsfolk, light, weather. |
+| `Stage` | The paper theatre that plays battles. |
+| `Puppet` | Jointed paper people, animated in code. |
+| `Ui` | Buttons, panels, lists. |
+| `Game` | Screens, saves, touch. |
 | `Gfx`, `Platform` | The only two seams to the device. |
 | `MainActivity`, `GameView`, `AndroidGfx`, `Pages`, `Audio` | The Android side of those seams. |
 
@@ -33,13 +38,12 @@ Controls are drawn on one canvas and exposed as virtual views, so TalkBack and M
 
 ## Art and sound
 
-All art is modelled in code in `tools/art` and rendered with Blender. Rebuild it with:
+All art is drawn in code in `tools/art`. Rebuild it, in about three minutes, with:
 
 ```
-pip install bpy opencv-python-headless pillow numpy
+pip install cairocffi opencv-python-headless pillow numpy fonttools
 export ART_OUT=/some/folder           # needs fonts/title.ttf inside
-cd tools/art && python3 people.py && python3 props.py && python3 render_buildings.py && python3 terrain.py && python3 ui.py
-python3 pack.py ../../app/src/main/assets && python3 icon.py ../../app/src/main/res
+cd tools/art && python3 pack.py ../../app/src/main/assets ../../app/src/main/res
 ```
 
 `tools/art/audio.py` composes the score and synthesises the effects. Licences are in [ASSETS.md](ASSETS.md).

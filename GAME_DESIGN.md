@@ -1,12 +1,16 @@
 # Tiny Kingdom
-Core loop: collect resources, upgrade six buildings, recruit soldiers, conquer territories. Rules live in `Kingdom.java` and are unchanged from version 1: quadratic upgrade costs, housing capacity, eight-hour offline cap, deterministic conquest.
+Core loop: people make goods, goods raise buildings and soldiers, battles win lands, lands open new parts of the game. Rules live in `Kingdom`, `Battle` and `Trade`; nothing there knows about drawing.
 
-Additions around the loop: quests and achievements, both read from existing state; quests pay a little gold. Ornaments are a cosmetic use for gold. The battle scene is a replay of a result that is already decided and saved, so skipping it changes nothing.
+**Economy.** Gold, wood, stone, food and iron. Output is building level x workers x happiness, and each extra worker adds a little less. "Auto" shares the work evenly, so managing it is optional. Taxes trade gold for happiness, which moves work speed between 76% and 116%. Soldiers and people eat. Forge from 3 lands; it can never take more than 40% of the wood and stone coming in. Buildings need iron from level 8. School from 5 lands: six studies, three steps each. Eight-hour offline cap.
 
-Progress you can see: each building has five designs, at levels 1, 3, 6, 10 and 16, and gains one yard decoration per level up to 16. Beyond that only the level plaque changes. Lands 1 to 10 bring barracks, windmill, town hall, market, blacksmith, watchtowers, gate and walls, and clear the clouds from the edges of the map. Soldiers change at 4 and 10 lands.
+**Trade.** From 2 lands. Market prices drift every minute, move with what you buy and sell, and never pay for trading in circles. Caravans take 3 minutes to 2 hours to five towns; spearmen can escort them against bandits, who take part of the pay, never all. A merchant brings three swaps every ten minutes. Ornaments cost gold and add happiness.
 
-Controls: tap, drag, pinch. All touch targets are at least 38 dp and most are 44 dp or larger.
-Art: original, modelled in code and rendered from one camera and one sun. Audio: original score, ambience and effects.
-Saves: SharedPreferences `kingdom`. Every version 1 key is kept. New keys sit beside them. One replaced kingdom is kept under `backup_*`.
-Budgets: 30 MiB APK, 60 fps, 30 fps on Low, when idle for 20 s, or when the device falls behind.
+**Battle.** Turn-based. Spears beat horses, horses beat bows, bows beat spears. Each squad may attack, use its special, guard or rally; specials cost courage. A tap as the ring closes strengthens a blow or softens one. Every fifth land has a champion. Auto and Flee are always there. A lost battle costs no land, and three in ten of the fallen recover. The odds are shown before you march.
+
+Progress you can see: each building has five designs, at levels 1, 3, 6, 10 and 16. Lands 1 to 10 bring barracks, market, blacksmith, windmill, town hall, watchtowers, gate and walls. 20 quests, 18 achievements.
+
+Look: a paper pop-up book. Puppets are jointed paper pieces moved every frame, so there are no sprite frames to step through. Buildings fold up, panels unfold, battles play in a toy theatre. Original art only; no characters, names or marks from other games.
+Controls: tap, drag, pinch. Touch targets are at least 38 dp, except that tall panels shrink to fit a phone held sideways.
+Saves: SharedPreferences `kingdom`. Every key from versions 1 and 2 is kept and new keys sit beside them. One replaced kingdom is kept under `backup_*`.
+Budgets: 30 MiB APK. At least 60 fps on even beats of 60, 90 and 120 Hz screens, up to 120 on Ultra, 30 on Low, after 60 s without a touch, or when the device falls behind.
 Release: shared security and APK gates; review screenshots and play on a real phone before claiming visual quality.

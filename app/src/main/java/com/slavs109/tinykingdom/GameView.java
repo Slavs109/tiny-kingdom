@@ -24,12 +24,15 @@ final class GameView extends View implements Choreographer.FrameCallback {
     void insets(int l, int t, int r, int b) { insetL = l; insetT = t; insetR = r; insetB = b; invalidate(); }
     void run(boolean on) { if (on == running) return; running = on; lastFrame = 0; if (on) Choreographer.getInstance().postFrameCallback(this); else Choreographer.getInstance().removeFrameCallback(this); }
 
-    /** 60 fps in play; 30 on Low, when the device cannot keep up, or after 20 s without a touch. */
+    /**
+     * Draws on every n-th screen refresh, so motion is even on 60, 90 and 120 Hz screens alike: at least 60 fps in play,
+     * up to 120 on Ultra, and 30 on Low, when the device cannot keep up, or after a while without a touch.
+     */
     @Override public void doFrame(long now) {
-        if (!running) return; Choreographer.getInstance().postFrameCallback(this); long step = game.gfx == 0 || slow || !game.busy() ? 33_333_333L : 16_666_667L; long gone = now - lastFrame;
-        if (lastFrame != 0 && gone < step - 4_000_000L) return;
-        if (lastFrame != 0 && !slow) { if (gone > 27_000_000L && game.screen == Game.PLAY) { if (slowSince == 0) slowSince = now; else if (now - slowSince > 3_000_000_000L) slow = true; } else slowSince = 0; }
-        float dt = lastFrame == 0 ? .016f : Math.min(.05f, gone / 1e9f); lastFrame = now; game.update(dt); invalidate(); speak(now);
+        if (!running) return; Choreographer.getInstance().postFrameCallback(this); float hz = getDisplay() == null ? 60 : Math.max(30, getDisplay().getRefreshRate()), want = game.gfx == 0 || slow || !game.busy() ? 30 : game.gfx == 3 ? 120 : 60; long beat = (long) (1e9 / hz), gone = now - lastFrame; int every = Math.max(1, (int) (hz / want + .05f));
+        if (lastFrame != 0 && gone < beat * every - beat / 2) return;
+        if (lastFrame != 0 && !slow) { if (gone > 27_000_000L && every * beat < 25_000_000L && game.screen == Game.PLAY) { if (slowSince == 0) slowSince = now; else if (now - slowSince > 3_000_000_000L) slow = true; } else slowSince = 0; }
+        float dt = lastFrame == 0 ? .016f : Math.min(.05f, Math.max(1, Math.round((double) gone / beat)) * beat / 1e9f); lastFrame = now; game.update(dt); invalidate(); speak(now);
     }
     @Override protected void onDraw(Canvas canvas) { long s = System.nanoTime(); gfx.on(canvas); game.draw(gfx, getWidth(), getHeight(), scale(), insetL, insetT, insetR, insetB); busyNanos += System.nanoTime() - s; frames++; }
     /** Keeps the interface usable on very small windows by shrinking it slightly. */
