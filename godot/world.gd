@@ -96,7 +96,8 @@ func choose(point: Vector2):
 		if point.distance_to(citizens[i]) < 32:
 			selected = i
 			gift_button.disabled = false
-			status.text = names[i] + ": " + ["One day I shall own this town.", "Taxes are a creative form of theft.", "Lovely weather for a funeral.", "The pigeons know too much.", "No refunds, Your Majesty.", "I found a cursed spoon."][i] + " | " + str(town.people[i].activity) + " | Trust " + str(town.people[i].trust)
+			var profile: Dictionary = town.people[i]
+			status.text = names[i] + ": " + ["One day I shall own this town.", "Taxes are a creative form of theft.", "Lovely weather for a funeral.", "The pigeons know too much.", "No refunds, Your Majesty.", "I found a cursed spoon."][i] + " | " + str(town.people[i].activity) + " | Trust " + str(town.people[i].trust) + " | Partner: " + str(profile.get("partner","None")) + " | Happiness: " + str(profile.get("happiness",60))
 			return
 	destination = Vector2(clampf(point.x, 30, 930), clampf(point.y, 260, 500))
 func person(at: Vector2, coat: Color, royal: bool):
