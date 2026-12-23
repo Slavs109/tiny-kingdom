@@ -1,0 +1,88 @@
+Applications Graphics Acceleration Info:
+Uptime: 241742 Realtime: 241742
+
+** Graphics info for pid 4739 [com.slavs109.tinykingdom] **
+
+Stats since: 217554314216ns
+Total frames rendered: 307
+Janky frames: 305 (99.35%)
+Janky frames (legacy): 307 (100.00%)
+50th percentile: 150ms
+90th percentile: 150ms
+95th percentile: 150ms
+99th percentile: 350ms
+Number Missed Vsync: 302
+Number High input latency: 2
+Number Slow UI thread: 171
+Number Slow bitmap uploads: 4
+Number Slow issue draw commands: 305
+Number Frame deadline missed: 305
+Number Frame deadline missed (legacy): 307
+HISTOGRAM: 5ms=0 6ms=0 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 26ms=0 27ms=0 28ms=0 29ms=0 30ms=0 31ms=0 32ms=0 34ms=0 36ms=0 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=0 53ms=0 57ms=0 61ms=0 65ms=0 69ms=1 73ms=1 77ms=2 81ms=1 85ms=0 89ms=2 93ms=1 97ms=2 101ms=1 105ms=2 109ms=6 113ms=8 117ms=12 121ms=12 125ms=14 129ms=18 133ms=13 150ms=198 200ms=6 250ms=1 300ms=1 350ms=2 400ms=1 450ms=0 500ms=1 550ms=0 600ms=1 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
+GPU HISTOGRAM: 1ms=0 2ms=0 3ms=0 4ms=0 5ms=0 6ms=0 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=0 24ms=0 25ms=0 4950ms=307
+
+Pipeline=Skia (OpenGL)
+Memory policy:
+  Max surface area: 2592000
+  Max resource usage: 124.42MB (x48)
+  Background retention: 50% (altUiHidden = true)
+  GPU Context timeout: 10
+Contexts: 1 (stopped = 0)
+CPU Caches:
+  Glyph Cache: 77.84 KB (1 entry)
+  Glyph Count: 8 
+Total CPU memory usage:
+  79709 bytes, 77.84 KB (0.00 bytes is purgeable)
+GPU Caches:
+  Other:
+    Other: 5.56 KB (1 entry)
+  Image:
+    Texture: 0.00 bytes (5 entries)
+  Scratch:
+    Buffer Object: 142.00 KB (4 entries)
+    Texture: 2.00 MB (1 entry)
+Total GPU memory usage:
+  2248256 bytes, 2.14 MB (64.00 KB is purgeable)
+
+GraphicBufferAllocator buffers:
+        Handle |        Size |     W (Stride) x H | Layers |   Format |      Usage | Requestor
+0x73e6d9345dd0 |     unknown |  408 (   0) x  232 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d934f7f0 |     unknown | 2048 (   0) x 1090 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d9350a80 |     unknown | 2048 (   0) x 2263 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d93888e0 |     unknown | 2048 (   0) x 2297 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d9388b20 |     unknown |  612 (   0) x  397 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d9389ae0 |     unknown |  592 (   0) x  414 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d9389ed0 |     unknown | 2048 (   0) x 2152 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938a230 |     unknown | 1080 (   0) x 2400 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0x73e6d938ace0 |     unknown | 2048 (   0) x 1223 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938af20 |     unknown | 1080 (   0) x 2400 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0x73e6d938b5e0 |     unknown |  559 (   0) x  307 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938b820 |     unknown | 2048 (   0) x 2119 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938baf0 |     unknown | 1080 (   0) x 2400 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0x73e6d938c360 |     unknown |  541 (   0) x  455 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938c7e0 |     unknown |  437 (   0) x  247 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938ce10 |     unknown | 2048 (   0) x 2441 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938d050 |     unknown |  556 (   0) x  437 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938d560 |     unknown |  397 (   0) x  208 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938d950 |     unknown |  885 (   0) x 1006 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d938e1c0 |     unknown | 2048 (   0) x  611 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+0x73e6d9390530 |     unknown |  674 (   0) x  235 |      1 |        1 | 0x     100 | AHardwareBuffer pid [4739]
+Total allocated by GraphicBufferAllocator (estimate): 0.00 KB
+GoldfishAllocator::dumpDebugInfo is not implemented
+Profile data in ms:
+
+	com.slavs109.tinykingdom/com.slavs109.tinykingdom.MainActivity/android.view.ViewRootImpl@20865b2 (visibility=0)
+View hierarchy:
+
+  com.slavs109.tinykingdom/com.slavs109.tinykingdom.MainActivity/android.view.ViewRootImpl@20865b2
+  5 views, 67.38 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 5
+Total RenderNode     : 67.38 kB (used) / 85.07 kB (capacity)
+

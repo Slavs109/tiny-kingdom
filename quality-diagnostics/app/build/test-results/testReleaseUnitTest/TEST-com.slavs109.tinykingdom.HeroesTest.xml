@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.slavs109.tinykingdom.HeroesTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-23T19:40:50" hostname="runnervmee2he" time="0.003">
+  <properties/>
+  <testcase name="spellsNeedTheCrownAndStopAtTheTop" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="veteransLearnASecondSpecial" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="aLostTowerFloorCostsNothing" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="levelsCarryTheRestOver" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="battlesTeachEveryoneWhoFought" classname="com.slavs109.tinykingdom.HeroesTest" time="0.001"/>
+  <testcase name="gearCostsIronAndDustOrNothing" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="bossesCannotBeHeldForEver" classname="com.slavs109.tinykingdom.HeroesTest" time="0.001"/>
+  <testcase name="fireBitesAndGoesOut" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="aSpellIsOncePerRoundAndCostsMana" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="levelsMakeHeroesStrongerAndTeachSkills" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="shieldsTakeTheBlowFirst" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="creaturesComeWhenTheBondIsFull" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="theHeroIsNeverCountedAsASoldier" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="everyMoveSaysWhatItDoes" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="weakSquadsHitLess" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <testcase name="eggsComeFromGuardiansAndHatchOnce" classname="com.slavs109.tinykingdom.HeroesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

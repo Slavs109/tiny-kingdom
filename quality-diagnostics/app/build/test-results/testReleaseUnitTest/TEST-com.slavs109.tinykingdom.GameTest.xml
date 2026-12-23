@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.slavs109.tinykingdom.GameTest" tests="64" skipped="0" failures="0" errors="0" timestamp="2026-12-23T19:40:48" hostname="runnervmee2he" time="2.127">
+  <properties/>
+  <testcase name="theRealmStaysShutForSmallKingdoms" classname="com.slavs109.tinykingdom.GameTest" time="0.076"/>
+  <testcase name="clockMovedBackwardsNeverRemovesResources" classname="com.slavs109.tinykingdom.GameTest" time="0.015"/>
+  <testcase name="theFirstTwoLandsTeachTheFirstSpell" classname="com.slavs109.tinykingdom.GameTest" time="0.149"/>
+  <testcase name="newKingdomCanBeUndone" classname="com.slavs109.tinykingdom.GameTest" time="0.023"/>
+  <testcase name="twentyMinutesOfPlayStaysBounded" classname="com.slavs109.tinykingdom.GameTest" time="0.257"/>
+  <testcase name="theClockAndTheWoodsAreSaved" classname="com.slavs109.tinykingdom.GameTest" time="0.011"/>
+  <testcase name="backBringsTheHuntersHome" classname="com.slavs109.tinykingdom.GameTest" time="0.011"/>
+  <testcase name="settingsPersist" classname="com.slavs109.tinykingdom.GameTest" time="0.01"/>
+  <testcase name="aTornPageIsShownAndKept" classname="com.slavs109.tinykingdom.GameTest" time="0.013"/>
+  <testcase name="offlineGainsAreShownOnceAndCapped" classname="com.slavs109.tinykingdom.GameTest" time="0.009"/>
+  <testcase name="olderKingdomsKeepTheirPeople" classname="com.slavs109.tinykingdom.GameTest" time="0.013"/>
+  <testcase name="upgradeFromBuildPanelSurvivesRestart" classname="com.slavs109.tinykingdom.GameTest" time="0.012"/>
+  <testcase name="theFirstHouseIsBuiltByHand" classname="com.slavs109.tinykingdom.GameTest" time="0.03"/>
+  <testcase name="crownLevelsArePaidAndAnnouncedOnce" classname="com.slavs109.tinykingdom.GameTest" time="0.014"/>
+  <testcase name="spellsSpecialsAndCreaturesWorkByTouch" classname="com.slavs109.tinykingdom.GameTest" time="0.02"/>
+  <testcase name="battlePlaysOutByHand" classname="com.slavs109.tinykingdom.GameTest" time="0.03"/>
+  <testcase name="everyHeroSpellAndCreaturePlaysToTheEnd" classname="com.slavs109.tinykingdom.GameTest" time="0.318"/>
+  <testcase name="questPaysExactlyOnce" classname="com.slavs109.tinykingdom.GameTest" time="0.0"/>
+  <testcase name="losingShowsDefeatAndKeepsTheLand" classname="com.slavs109.tinykingdom.GameTest" time="0.006"/>
+  <testcase name="ornamentsCannotBeBoughtTwice" classname="com.slavs109.tinykingdom.GameTest" time="0.001"/>
+  <testcase name="tradeStaysShutUntilTheMarketIsBuilt" classname="com.slavs109.tinykingdom.GameTest" time="0.005"/>
+  <testcase name="pinchZoomsWithinLimits" classname="com.slavs109.tinykingdom.GameTest" time="0.004"/>
+  <testcase name="tradeAndCaravansSurviveRestart" classname="com.slavs109.tinykingdom.GameTest" time="0.02"/>
+  <testcase name="backAndTapsMoveATaleAlong" classname="com.slavs109.tinykingdom.GameTest" time="0.009"/>
+  <testcase name="failedPurchaseCostsNothing" classname="com.slavs109.tinykingdom.GameTest" time="0.005"/>
+  <testcase name="aHuntIsShotAndCarriedHome" classname="com.slavs109.tinykingdom.GameTest" time="0.011"/>
+  <testcase name="freshInstallOffersOnlyANewKingdom" classname="com.slavs109.tinykingdom.GameTest" time="0.013"/>
+  <testcase name="olderSavesMeetTheStoryInOrder" classname="com.slavs109.tinykingdom.GameTest" time="0.003"/>
+  <testcase name="gearIsWornFromTheBag" classname="com.slavs109.tinykingdom.GameTest" time="0.014"/>
+  <testcase name="theValleyShowsEveryGeneration" classname="com.slavs109.tinykingdom.GameTest" time="0.02"/>
+  <testcase name="aPeasantBecomesAKing" classname="com.slavs109.tinykingdom.GameTest" time="0.016"/>
+  <testcase name="theAlmanacIsOneTapAway" classname="com.slavs109.tinykingdom.GameTest" time="0.004"/>
+  <testcase name="anEmptyValleyFitsEveryScreen" classname="com.slavs109.tinykingdom.GameTest" time="0.092"/>
+  <testcase name="aMissionIsWalkedToItsEnd" classname="com.slavs109.tinykingdom.GameTest" time="0.019"/>
+  <testcase name="aRivalIsBeatenAndForgiven" classname="com.slavs109.tinykingdom.GameTest" time="0.011"/>
+  <testcase name="errandsRunWhileTheGameIsClosed" classname="com.slavs109.tinykingdom.GameTest" time="0.012"/>
+  <testcase name="workTaxesAndSchoolSurviveRestart" classname="com.slavs109.tinykingdom.GameTest" time="0.007"/>
+  <testcase name="villagersCanBeVisited" classname="com.slavs109.tinykingdom.GameTest" time="0.008"/>
+  <testcase name="warIsAskedForTwice" classname="com.slavs109.tinykingdom.GameTest" time="0.007"/>
+  <testcase name="everyLevelUpToSixteenLooksDifferent" classname="com.slavs109.tinykingdom.GameTest" time="0.0"/>
+  <testcase name="olderQuestProgressMovesToTheMatchingQuest" classname="com.slavs109.tinykingdom.GameTest" time="0.005"/>
+  <testcase name="visitorsComeAndGo" classname="com.slavs109.tinykingdom.GameTest" time="0.011"/>
+  <testcase name="theVillageLivesWithoutBeingTold" classname="com.slavs109.tinykingdom.GameTest" time="0.013"/>
+  <testcase name="savesFromVersionOneAreKept" classname="com.slavs109.tinykingdom.GameTest" time="0.003"/>
+  <testcase name="buildingWorkIsDrawnFromFirstStoneToLast" classname="com.slavs109.tinykingdom.GameTest" time="0.049"/>
+  <testcase name="olderSavesArriveWithEarnedLevels" classname="com.slavs109.tinykingdom.GameTest" time="0.006"/>
+  <testcase name="aGreatKingdomDrawsWithEveryPageShipped" classname="com.slavs109.tinykingdom.GameTest" time="0.013"/>
+  <testcase name="autoBattleFinishesAndIsSaved" classname="com.slavs109.tinykingdom.GameTest" time="0.004"/>
+  <testcase name="backClosesPanelThenReturnsToMenu" classname="com.slavs109.tinykingdom.GameTest" time="0.004"/>
+  <testcase name="theGateIsDefended" classname="com.slavs109.tinykingdom.GameTest" time="0.008"/>
+  <testcase name="dragPansAndDoesNotTap" classname="com.slavs109.tinykingdom.GameTest" time="0.004"/>
+  <testcase name="aSwappedKingdomKeepsItsOwnHeroes" classname="com.slavs109.tinykingdom.GameTest" time="0.005"/>
+  <testcase name="aLetterIsAnsweredAndRemembered" classname="com.slavs109.tinykingdom.GameTest" time="0.006"/>
+  <testcase name="aNewKingdomShowsWhatThereIsToFind" classname="com.slavs109.tinykingdom.GameTest" time="0.01"/>
+  <testcase name="controlsFitEveryScreen" classname="com.slavs109.tinykingdom.GameTest" time="0.1"/>
+  <testcase name="heroesAreChosenForgedAndKept" classname="com.slavs109.tinykingdom.GameTest" time="0.008"/>
+  <testcase name="theTowerNeverCostsLandOrSoldiers" classname="com.slavs109.tinykingdom.GameTest" time="0.012"/>
+  <testcase name="aRivalWhoBlocksTheRoadStillLetsTheStoryGoOn" classname="com.slavs109.tinykingdom.GameTest" time="0.009"/>
+  <testcase name="aTalePaysOnceAndReplaysForFree" classname="com.slavs109.tinykingdom.GameTest" time="0.007"/>
+  <testcase name="refusedConquestStartsNoBattle" classname="com.slavs109.tinykingdom.GameTest" time="0.003"/>
+  <testcase name="everySeasonAndSkyDraws" classname="com.slavs109.tinykingdom.GameTest" time="0.012"/>
+  <testcase name="theDailyGiftOpensOncePerDay" classname="com.slavs109.tinykingdom.GameTest" time="0.006"/>
+  <testcase name="everyVillageEventPlaysOut" classname="com.slavs109.tinykingdom.GameTest" time="0.511"/>
+  <testcase name="backLeavesABattleWithoutLosingAnyone" classname="com.slavs109.tinykingdom.GameTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

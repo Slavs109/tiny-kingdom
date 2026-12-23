@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="2" failures="0" time="46.514" timestamp="2026-12-23T07:09:40">
+    <testcase id="Failed conquest, recruit, conquer" name="Failed conquest, recruit, conquer" classname="Failed conquest, recruit, conquer" file=".maestro/military.yaml" time="35.126" timestamp="2026-12-23T07:09:40" status="SUCCESS"/>
+    <testcase id="Farm upgrade and persistence" name="Farm upgrade and persistence" classname="Farm upgrade and persistence" file=".maestro/kingdom.yaml" time="11.361" timestamp="2026-12-23T07:10:15" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

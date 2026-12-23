@@ -1,0 +1,1 @@
+12-23 20:55:12.857 14351 14351 I TinyKingdom: frames=468 meanDrawMicros=1729

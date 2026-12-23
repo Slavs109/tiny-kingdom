@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.slavs109.tinykingdom/.MainActivity }
+Status: ok
+LaunchState: WARM
+Activity: com.slavs109.tinykingdom/.MainActivity
+TotalTime: 522
+WaitTime: 551
+Complete

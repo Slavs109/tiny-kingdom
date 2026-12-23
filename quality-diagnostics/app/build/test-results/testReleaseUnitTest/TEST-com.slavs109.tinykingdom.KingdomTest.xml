@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.slavs109.tinykingdom.KingdomTest" tests="27" skipped="0" failures="0" errors="0" timestamp="2026-12-23T19:40:50" hostname="runnervmee2he" time="0.032">
+  <properties/>
+  <testcase name="merchantSwapsOncePerVisit" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="fleeingKeepsTheSurvivors" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="tradingInCirclesNeverPays" classname="com.slavs109.tinykingdom.KingdomTest" time="0.004"/>
+  <testcase name="everyLandCanBeWonAndEveryBattleEnds" classname="com.slavs109.tinykingdom.KingdomTest" time="0.006"/>
+  <testcase name="manyShortTicksMatchOneLongTick" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <testcase name="pricesMoveButStayInBounds" classname="com.slavs109.tinykingdom.KingdomTest" time="0.003"/>
+  <testcase name="nothingEverGoesNegative" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="researchCostsOnceAndStopsAtThree" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <testcase name="refusedMarchCostsNothing" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="banditsTakeSomeButNeverAll" classname="com.slavs109.tinykingdom.KingdomTest" time="0.006"/>
+  <testcase name="failedPurchasePreservesResources" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="upgrade" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <testcase name="caravansComeHomeWithPay" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <testcase name="taxesTradeGoldForHappiness" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="workersCanOnlyDoOneJob" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="grandBuildingsNeedIron" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <testcase name="unitsCounterEachOther" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="forgeMakesIronButNeverStarvesBuilders" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="refusedTradesChangeNothing" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="maximumLevelDoesNotCharge" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="firstConquest" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="recruitingNeedsLandBedsAndSupplies" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="timingGuardAndCourage" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <testcase name="sharedWorkUsesEveryone" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="production" classname="com.slavs109.tinykingdom.KingdomTest" time="0.0"/>
+  <testcase name="offlineCap" classname="com.slavs109.tinykingdom.KingdomTest" time="0.004"/>
+  <testcase name="defeatKeepsTheLandAndSomeSoldiers" classname="com.slavs109.tinykingdom.KingdomTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

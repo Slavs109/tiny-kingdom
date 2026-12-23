@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.slavs109.tinykingdom.LivesTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-23T19:40:50" hostname="runnervmee2he" time="0.147">
+  <properties/>
+  <testcase name="aLongAbsenceDoesNotSkipLives" classname="com.slavs109.tinykingdom.LivesTest" time="0.001"/>
+  <testcase name="giftsAreRememberedAndOncePerYear" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="aVillageIsSavedWhole" classname="com.slavs109.tinykingdom.LivesTest" time="0.005"/>
+  <testcase name="learnedDefencesBite" classname="com.slavs109.tinykingdom.LivesTest" time="0.002"/>
+  <testcase name="bramWorksHisWayUp" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="livesHoldTogether" classname="com.slavs109.tinykingdom.LivesTest" time="0.05"/>
+  <testcase name="turningBackKeepsTheLessons" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="youthsTakeAdviceOnce" classname="com.slavs109.tinykingdom.LivesTest" time="0.001"/>
+  <testcase name="everyRoadEndsAndTeaches" classname="com.slavs109.tinykingdom.LivesTest" time="0.005"/>
+  <testcase name="betterThingsComeLater" classname="com.slavs109.tinykingdom.LivesTest" time="0.002"/>
+  <testcase name="petsAreAdoptedFedAndStroked" classname="com.slavs109.tinykingdom.LivesTest" time="0.001"/>
+  <testcase name="aCaptainRemembersHowItEnded" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="stolenGoldComesBack" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="theFeatherWorksOnce" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="oneCaptainNeverChangesAnother" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="everyPetKnowsItsTrick" classname="com.slavs109.tinykingdom.LivesTest" time="0.001"/>
+  <testcase name="grudgesAreSavedAndLimited" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="aVillageLivesForCenturies" classname="com.slavs109.tinykingdom.LivesTest" time="0.068"/>
+  <testcase name="mastersHelpTheKingdomALittle" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="onePlacePerKindAndNothingWornIsMelted" classname="com.slavs109.tinykingdom.LivesTest" time="0.001"/>
+  <testcase name="closedRoadsAndBusyHeroesAreRefused" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="threeMerciesEndAGrudge" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="everyItemExplainsItselfAndHelps" classname="com.slavs109.tinykingdom.LivesTest" time="0.007"/>
+  <testcase name="errandsTakeTheirTimeAndPayOnce" classname="com.slavs109.tinykingdom.LivesTest" time="0.0"/>
+  <testcase name="woundsComeAlongAndRestHelps" classname="com.slavs109.tinykingdom.LivesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
