@@ -276,3 +276,23 @@ func migrate_v1():
 	c.town.rng.state=d.random[0]
 	c.director.rng.state=d.random[1]
 	return c
+
+func retire(slot:int) -> bool:
+	var source:=path(slot)
+	var dest:=folder.path_join("retired-%d-%d.sav"%[int(Time.get_unix_time_from_system()),slot])
+	for suffix in ["",".tmp",".bak"]:
+		if FileAccess.file_exists(dest+suffix):
+			return false
+	for suffix in [".tmp",".bak",""]:
+		if FileAccess.file_exists(source+suffix) and DirAccess.rename_absolute(source+suffix,dest+suffix)!=OK:
+			return false
+	return true
+
+func recover(file:String, slot:int) -> bool:
+	if slot not in range(3) or occupied(slot) or not file.is_valid_filename():
+		return false
+	var source:=folder.path_join(file)
+	for suffix in ["",".tmp",".bak"]:
+		if not read(source+suffix).is_empty():
+			return DirAccess.copy_absolute(source+suffix,path(slot))==OK
+	return false

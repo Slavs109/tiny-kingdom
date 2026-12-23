@@ -1,0 +1,61 @@
+extends RefCounted
+
+const CAST=preload("res://art/cast.webp")
+const WILD=preload("res://art/wild.webp")
+const FOLK=preload("res://art/folk.webp")
+const ITEMS=preload("res://art/items.webp")
+const HOMES=preload("res://art/homes.webp")
+const UI=preload("res://art/ui.webp")
+const PROPS=preload("res://art/props.webp")
+const TITLE=preload("res://fonts/title.ttf")
+const TEXT=preload("res://fonts/bold.ttf")
+const BUILDINGS={"Castle":0,"House":1,"Farm":2,"Mill":3,"Sawmill":4,"Quarry":5,"Forge":6,"Market":7,
+	"Tavern":8,"Church":9,"Mage tower":10,"Barracks":11,"Frame":12,"Mine":13,"Stables":14,"Town hall":15,
+	"Bakery":"bakery","Gate":"gatehouse","School":"school","Library":"library","Wall":"wall",
+	"Watchtower":"watchtower","Port":"fishery","Hospital":"apothecary","Bridge":"bridge","Warehouse":2}
+const JOBS={"Baker":4,"Innkeeper":5,"Smith":6,"Healer":7,"Merchant":8,"Scholar":9,"Farmer":10,"Lumberjack":11,
+	"Knight":12,"Wizard":14,"Child":34,"Miner":36,"Builder":37,"Settler":39}
+const COLORS=[Color.WHITE,Color("ffd2cb"),Color("d7f5ff"),Color("edccff")]
+const PARTS={"logo":[3,3,845,456],"panel":[1162,3,288,288],"ribbon":[3,1881,484,116],
+	"cloud":[590,1677,381,134],"flag":[1475,1949,117,79],"oak":[295,923,288,270],"pine":[1601,576,245,276],
+	"apple":[1390,923,259,248],"grass":[413,2041,124,71],"rocks":[3,2041,155,75],"arrow":[1491,2041,149,50],
+	"autumn":[944,576,355,337],"moon":[587,923,265,267],"crane":[574,3,221,446],"fence":[163,1949,305,87],
+	"fly":[541,2041,89,70],"wing":[634,2041,89,70],"boom":[1125,923,261,258],"puff":[1043,1949,94,81],
+	"flowers":[3,1949,156,88],"bush":[591,1949,148,85],"snow":[895,1949,144,83]}
+var cache:={}
+
+func cut(key:String, texture:Texture2D, rect:Rect2):
+	if not cache.has(key):
+		var tile:=AtlasTexture.new()
+		tile.atlas=texture
+		tile.region=rect
+		tile.filter_clip=true
+		cache[key]=tile
+	return cache[key]
+
+func part(key:String):
+	var a: Array=PARTS[key]
+	return cut(key,UI if key in ["logo","panel","ribbon"] else PROPS,Rect2(a[0],a[1],a[2],a[3]))
+
+func frame(code:int):
+	return cut(str(code),[CAST,WILD,FOLK,ITEMS,HOMES][code/16],Rect2(code%4*256+1,(code%16)/4*256+1,254,254))
+
+func house(kind:String):
+	var id=BUILDINGS[kind]
+	if id is int:
+		return frame(64+id)
+	if not cache.has(kind):
+		cache[kind]=load("res://art/"+id+".webp")
+	return cache[kind]
+
+func icon(id:int):
+	return frame(48+id)
+
+func backdrop(biome:String):
+	var name: String={"Forest":"forest","Snowlands":"snow","Mountains":"snow","Magic woods":"forest",
+		"Blight":"ink","Volcano":"ink","Islands":"coast","Desert":"coast","Swamp":"marsh"}.get(biome,"")
+	if not name:
+		return preload("res://art/valley.png")
+	if not cache.has(name):
+		cache[name]=load("res://art/bio_"+name+".webp")
+	return cache[name]

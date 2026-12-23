@@ -7,3 +7,6 @@ godot/audio/music_* sting_* sfx_upgrade sfx_achievement sfx_recruit,https://gith
 godot/audio/amb_* and other sfx_*,,Project original audio,Project-owned original audio,,,Synthesised in tools/art/audio.py
 godot/fonts/title.ttf,https://fontsource.org/fonts/lilita-one,Juan Montoreano,OFL-1.1,https://openfontlicense.org,Lilita One,Latin subset converted from WOFF2
 godot/fonts/body.ttf bold.ttf,https://fontsource.org/fonts/baloo-2,Ek Type,OFL-1.1,https://openfontlicense.org,Baloo 2,Latin subset converted from WOFF2
+godot/art/trees.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Atlas of paper props
+godot/art/lands.png and dream.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Original regional panorama atlases
+godot/audio/amb_rain.ogg sfx_step sfx_bark sfx_spell sfx_arrow sfx_thunder,tools/foley.py,Tiny Kingdom,Project-owned original audio,,,Synthesized in numpy and encoded in FFmpeg

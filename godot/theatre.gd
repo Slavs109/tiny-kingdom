@@ -1,0 +1,346 @@
+extends Node2D
+## World-space art and hit targets share one camera transform.
+var art=preload("res://art.gd").new()
+var c
+var elapsed:=0.0
+var camera:=Vector2(640,360)
+var magnify:=1.0
+var desired:=1.0
+var center:=Vector2(640,360)
+var cards: Array=[]
+var walk: Array=[]
+var hits: Array=[]
+var facing:={}
+var going:=false
+var dog_run:=false
+var low:=false
+var focus:=""
+var action_time:=0.0
+var action:=""
+var preview:=false
+var selected:=-1
+var limit:=1280.0
+var positions:={}
+var detail:=1.0
+var last_time:=0.0
+var light:=0.0
+
+func ground(at:Vector2) -> Vector2:
+	return (at-center)/magnify+camera
+
+func reset(game):
+	c=game
+	cards=[]
+	walk=[]
+	facing.clear()
+	camera=center
+	limit=1280
+	action_time=0
+	desired=1
+	magnify=1
+	light=0
+	hits.clear()
+	positions.clear()
+
+func aim(point: Vector2, time:float=0.0):
+	focus=""
+	action_time=time
+	if not c.battle.active:
+		c.player.pos.x=clampf(c.player.pos.x,40,limit-40)
+
+func tick(dt:float, destination:Vector2, frozen:bool):
+	elapsed+=dt
+	if c==null:
+		queue_redraw()
+		return
+	var fight: bool=c.battle.active
+	if not frozen and not fight:
+		var p: Dictionary=c.player
+		var foot: Vector2=p.pos
+		going=foot.distance_to(destination)>1
+		p.pos=foot.move_toward(destination,(370 if p.mount else 218)*dt)
+		if going:
+			look("ruler",destination.x-foot.x)
+		var seek: Vector2=p.pos+Vector2(91*signf(facing.get("ruler",1.0)),11)
+		if p.dante=="Playing":
+			seek=p.pos+Vector2(107*cos(elapsed*3),42*sin(elapsed*3))
+		elif c.town.hour==18 and cards:
+			seek=cards[0]+Vector2(46,3)
+		dog_run=p.dog.distance_to(seek)>5 and (p.dante!="Sleeping" or going)
+		if dog_run:
+			look("dog",seek.x-p.dog.x)
+			p.dog=p.dog.move_toward(seek,dt*(400 if p.mount else 264))
+		action_time=maxf(0,action_time-dt)
+		update_citizens(dt)
+	light=move_toward(light,0.54 if c.town.hour<6 or c.town.hour>=20 else (0.21 if c.town.hour in [6,18,19] else 0.0),dt*0.29)
+	magnify=lerpf(magnify,1.0 if fight else desired,1-exp(-6*dt))
+	var edge:=640/magnify
+	var target:=center
+	if not fight:
+		target.x=clampf(c.player.pos.x,edge,maxf(edge,limit-edge))
+		target.y=clampf(c.player.pos.y-80,360/magnify,720-360/magnify)
+	camera=camera.lerp(target,1-exp(-6*dt))
+	queue_redraw()
+
+func look(key, dx:float):
+	if absf(dx)>5:
+		facing[key]=signf(dx)
+
+func update_citizens(dt:float):
+	if c.world.place!=0:
+		return
+	var count:=mini(38 if not low else 14,c.town.people.size())
+	while cards.size()<count:
+		var n:=cards.size()
+		cards.append(Vector2(170+n%6*179,422+n%2*38))
+		walk.append(false)
+	for i in count:
+		var p: Dictionary=c.town.people[i]
+		var at: Vector2=cards[i]
+		var x:=148+i%6*180.0+sin(i*16.0)*25
+		var to:=Vector2(x,420+42*(i%2)+sin(i)*18)
+		match p.activity:
+			"Sleeping": to=Vector2(positions.get("House",Vector2(490,385)).x,390)
+			"Working":
+				var building: String={"Baker":"Bakery","Miner":"Mine","Smith":"Forge","Lumberjack":"Sawmill","Farmer":"Farm","Merchant":"Market"}.get(p.job,"")
+				if positions.has(building):
+					to=positions[building]+Vector2(35,45)
+				to.x+=52*sin(elapsed*0.32+i)
+			"Eating": to=Vector2(x,558)
+			"Socializing": to=Vector2(300+i%6*109,515+sin(i)*37)
+			"Playing": to.x+=90*sin(elapsed+i)
+		walk[i]=at.distance_to(to)>3
+		look(i,to.x-at.x)
+		cards[i]=at.move_toward(to,dt*(40+i%5*7))
+
+func sprite(tex, at:Vector2, size:Vector2, tilt:=0.0, tint:=Color.WHITE, flip:=1.0):
+	draw_set_transform(at,tilt,Vector2(flip,1))
+	draw_texture_rect(tex,Rect2(Vector2(-size.x/2,-size.y),size),false,tint)
+	draw_set_transform(Vector2.ZERO)
+
+func shade(at:Vector2,w:float):
+	draw_set_transform(at,0,Vector2(w,w*0.24))
+	draw_circle(Vector2.ZERO,1,Color(0.14,0.09,0.06,0.21),true,-1,true)
+	draw_set_transform(Vector2.ZERO)
+
+func puppet(code:int, at:Vector2, size:float, pose:String, key, tint:=Color.WHITE, swing:=0.0, hurt:=0.0):
+	var phase: float=elapsed*3+float(hash(key)%99)
+	var sy:=1+0.021*sin(phase)
+	var dx:=0.0
+	var lift:=0.0
+	var angle:=0.02*sin(phase)
+	var flip: float=facing.get(key,1.0)
+	match pose:
+		"Walking","Running","Playing","Riding":
+			var beat: float=phase*(5 if pose=="Running" else 3.3)
+			lift=absf(sin(beat))*size*0.095
+			angle=0.10*cos(beat)
+			sy+=0.06*sin(beat*2)
+		"Sleeping":
+			sy=0.8+0.03*cos(phase)
+			angle=0.45
+		"Working","Building","Gathering","Eating":
+			angle=0.13+0.15*sin(phase*2.4)
+			sy-=0.05*(1+sin(phase*2.4))
+		"Talking","Socializing","Studying":
+			angle=0.075*sin(phase*1.7)
+		"Celebrating":
+			lift=22*absf(sin(phase*2))
+		"Crying","Recovering":
+			sy*=0.85
+			dx=sin(phase*5)*2
+		"Blocking": sy=0.78
+		"Dodging": angle=phase*3
+		"Casting": lift=12+sin(phase)*6
+		"Fallen": angle=1.35
+	if swing>0:
+		var t:=1.0-swing/0.32
+		dx+=(-7 if t<0.27 else sin((t-0.27)*PI/0.73)*21)*flip
+		angle+=dx*0.012
+	if hurt>0:
+		dx-=hurt*60*flip
+		tint=Color(1.5,0.46,0.44)
+	shade(at,size*0.35)
+	sprite(art.frame(code),at+Vector2(dx,-lift),Vector2(size/sy,size*sy),angle,tint,flip)
+	if pose=="Sleeping":
+		word("z",at+Vector2(11,-size-4),24)
+	if pose in ["Working","Gathering","Building"] and sin(phase*2.4)>0.73:
+		sprite(art.part("puff"),at+Vector2(26,-7),Vector2(26,20))
+
+func word(s:String, point:Vector2, size:int):
+	var f=art.TITLE
+	draw_string_outline(f,point,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,6,Color("412237"))
+	draw_string(f,point,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color("fff3ce"))
+
+func _draw():
+	hits.clear()
+	var biome: String="Grasslands" if not c else c.world.regions[c.world.place].biome
+	var weather: String="Clear" if not c else c.town.weather
+	var season: String="Spring" if not c else c.town.season
+	var tint: Color={"Winter":Color("cbe5ff"),"Autumn":Color("ffcd9e"),"Summer":Color("fff4d2")}.get(season,Color.WHITE)
+	if biome=="Volcano":
+		tint=Color("ff8368")
+	if biome=="Magic woods":
+		tint=Color("e7baff")
+	var drift:=sin(elapsed*0.14)*6 if not c else -minf(110,(camera.x-640)*0.09)
+	draw_texture_rect(art.backdrop(biome),Rect2(-12+drift,-8,1410,740),false,tint)
+	for i in 3:
+		var x:=fposmod(elapsed*(6+i)+i*498+drift,1570)-130
+		sprite(art.part("cloud"),Vector2(x,120+i*38),Vector2(175,64),0,Color(1,1,1,0.65))
+	if not c:
+		puppet(0,Vector2(245,578),256,"Idle","ruler")
+		puppet(2,Vector2(408,592),142,"Playing","dog")
+		puppet(1,Vector2(992,580),249,"Idle","queen")
+		sprite(art.part("logo"),Vector2(645,316+sin(elapsed*1.7)*6),Vector2(495,267),sin(elapsed)*0.02)
+		return
+	var matrix:=Transform2D(0.0,Vector2.ONE*magnify,0.0,center-camera*magnify)
+	# World layers are drawn on the same canvas, with projection in stage coordinates.
+	if c.battle.active:
+		draw_fight()
+	else:
+		if c.world.place==0:
+			draw_town(matrix)
+		else:
+			draw_wild(matrix)
+		draw_ruler(matrix)
+		for i in 9:
+			var pos:=Vector2(i*172-25-(camera.x-640)*0.16,734+cos(i)*12)
+			sprite(art.part("snow" if season=="Winter" else "bush"),pos,Vector2(232,124),0.03*sin(elapsed+i))
+	weather_fx(weather)
+
+func draw_town(m:Transform2D):
+	var buildings: Array=c.town.buildings.keys()
+	for project in c.town.projects:
+		if project.kind not in buildings:
+			buildings.append(project.kind)
+	limit=maxf(1280,350+buildings.size()*210)
+	positions.clear()
+	for i in buildings.size():
+		var kind: String=buildings[i]
+		var at:=Vector2(310+i*215,398+cos(i*4.0)*12)
+		positions[kind]=at
+		var pt:=m*at
+		if pt.x< -200 or pt.x>1480:
+			continue
+		var rank: int=c.town.level(kind)
+		var building=art.house(kind)
+		var size: float=(189+mini(50,rank*10))*magnify
+		for task in c.town.projects:
+			if task.kind==kind:
+				building=art.house("Frame")
+				size*=1.0-0.48*task.remaining/task.hours
+				sprite(art.part("crane"),pt+Vector2(-60,-32),Vector2(86,177),sin(elapsed*2)*0.055)
+				word("%dh"%task.remaining,pt-Vector2(35,size+16),26)
+		shade(pt,size*0.45)
+		sprite(building,pt,Vector2.ONE*size)
+		if rank>1:
+			sprite(art.part("flag"),pt+Vector2(17,-size*0.78),Vector2(54+5*sin(elapsed*4),36),0.07*sin(elapsed*6))
+			word("+"+str(rank),pt+Vector2(46,-14),21)
+		hits.append([Rect2(pt-Vector2(size*0.46,size*0.84),Vector2(size*0.92,size*0.83)),"build",kind])
+	var tree: String="autumn" if c.town.season=="Autumn" else "oak"
+	for i in 3:
+		var pt:=m*Vector2([88,963,1150][i], [410,411,423][i])
+		var size: Vector2=Vector2.ONE*[194,124,163][i]*magnify
+		sprite(art.part([tree,"rocks","apple"][i]),pt,size,sin(elapsed*1.3+i)*0.028)
+		var label: String=["wood","stone","food"][i]
+		var icon_pt:=pt-Vector2(0,size.y*0.64+sin(elapsed*2+i)*4)
+		sprite(art.icon([2,3,1][i]),icon_pt,Vector2.ONE*50)
+		hits.append([Rect2(pt-Vector2(size.x/2,size.y),size),"gather",label])
+	for i in 7:
+		var pt:=m*Vector2(80+i*185,460+cos(i*7.2)*45)
+		sprite(art.part("grass"),pt,Vector2(57,32),sin(i+elapsed*3.0)*0.13)
+	if not low:
+		for i in 5:
+			var pos:=m*Vector2(90+i*251+42*sin(elapsed*0.6+i),474+sin(i*13.5)*48)
+			puppet([27,26,3,25,30][i],pos,[40,61,55,71,47][i]*magnify,"Walking",str(i)+"pet")
+	for i in mini(cards.size(),c.town.people.size()):
+		var pt: Vector2=m*cards[i]
+		if pt.x< -100 or pt.x>1380:
+			continue
+		var person: Dictionary=c.town.people[i]
+		if person.activity=="Sleeping" and i>1:
+			continue
+		var size:=float(68 if person.age<16 else 94)*magnify
+		var code: int=35 if person.age>65 else art.JOBS.get(person.job,10)
+		var pose: String="Walking" if walk[i] else person.activity
+		if selected==i:
+			pose="Talking"
+		puppet(code,pt,size,pose,i,art.COLORS[i%4])
+		hits.append([Rect2(pt-Vector2(size/2,size),Vector2.ONE*size),"person",i])
+	if not low:
+		for i in 5:
+			sprite(art.part("fly" if sin(elapsed*18+i)>0 else "wing"),Vector2(fposmod(254*i+elapsed*14,1280),350+90*sin(elapsed+i)),Vector2(27,22))
+
+func draw_ruler(m:Transform2D):
+	var p: Dictionary=c.player
+	var pt: Vector2=m*p.pos
+	var dog: Vector2=m*p.dog
+	if p.mount:
+		puppet(24,pt,134*magnify,"Riding","ruler")
+		pt.y-=60
+	puppet(c.court.state.portrait,pt,125*magnify,action if action_time>0 else ("Running" if going else "Idle"),"ruler",art.COLORS[p.color])
+	puppet(2,dog,85*magnify,"Running" if dog_run else p.dante,"dog")
+	hits.append([Rect2(dog-Vector2(43,85)*magnify,Vector2(86,92)*magnify),"dog",0])
+
+func draw_wild(m:Transform2D):
+	limit=1280
+	var r: Dictionary=c.world.regions[c.world.place]
+	for i in 5:
+		puppet([28,29,30,31,47][i],m*Vector2(145+i*225+cos(elapsed+i)*29,420+sin(i)*42),75,"Walking",i)
+	sprite(art.house("Mine" if r.depth<2 else "Castle"),m*Vector2(873,468),Vector2.ONE*245)
+	word(r.site,m*Vector2(804,246),30)
+	hits.append([Rect2(m*Vector2(751,236),Vector2.ONE*255*magnify),"site",0])
+
+func draw_fight():
+	var b=c.battle
+	for f in b.fighters:
+		if f.hp<=0 and f.fall<=0:
+			continue
+		var at: Vector2=f.at
+		var side:=1.0 if f.side==0 else -1.0
+		facing[f.id]=side
+		var size:=float(160 if f.role=="boss" else 90)
+		var pose: String="Walking" if f.moving else "Idle"
+		if f.role=="ruler":
+			size=122
+			if b.roll>1:
+				pose="Dodging"
+			elif b.order=="Hold":
+				pose="Blocking"
+		if f.swing>0 and f.type=="Magic":
+			pose="Casting"
+		if f.hp<=0:
+			pose="Fallen"
+		if f.name in ["Cavalry","Rider"]:
+			puppet(24,at,108,pose,f.id)
+			at.y-=40
+		if f.role=="keep":
+			sprite(art.house("Castle"),at,Vector2.ONE*174)
+		else:
+			puppet(f.art,at,size,pose,f.id,Color.WHITE if side>0 else Color("ffbba5"),f.swing,f.hurt)
+		var p:=at-Vector2(35,size+14)
+		draw_rect(Rect2(p,Vector2(70,9)),Color("412537"))
+		draw_rect(Rect2(p+Vector2(2,2),Vector2(66.0*f.hp/f.max,5)),Color("6ceabe" if side>0 else "ff5e3b"))
+	for m in b.missiles:
+		sprite(art.icon(14) if m.magic else art.part("arrow"),m.from,Vector2(44,44 if m.magic else 14))
+	for mark in b.marks:
+		var at: Vector2=mark.at-Vector2(0,80+(0.6-mark.life)*110)
+		sprite(art.part("boom"),at+Vector2(0,42),Vector2.ONE*mark.life*150)
+		word("-"+str(mark.amount),at,25)
+
+func weather_fx(weather:String):
+	draw_rect(Rect2(0,0,1280,720),Color(0.08,0.09,0.27,light))
+	if light>0.3:
+		sprite(art.part("moon"),Vector2(1030,193),Vector2.ONE*98)
+	if weather=="Fog":
+		draw_rect(Rect2(0,0,1280,720),Color(0.82,0.89,0.9,0.33))
+	if weather in ["Rain","Snow","Thunder"]:
+		var snow:=weather=="Snow"
+		for i in (47 if low else 128):
+			var pt:=Vector2(fposmod(i*145.3-elapsed*70,1280),fposmod(i*47.9+elapsed*(63 if snow else 500),720))
+			if snow:
+				draw_circle(pt,3,Color.WHITE)
+			else:
+				draw_line(pt,pt+Vector2(-3,18),Color(0.76,0.87,1,0.62),2)
+		if weather=="Thunder" and fmod(elapsed,9.0)<0.14:
+			draw_rect(Rect2(0,0,1280,720),Color(1,1,1,0.33))

@@ -103,7 +103,7 @@ func command(c, action:String) -> bool:
 					missiles.append({"from":Vector2(f.at.x-85,110),"to":f.id,"damage":35 if "Starfall" in c.player.skills else 18,"magic":true})
 					if "Wildfire" in c.player.skills:
 						f.burn=4
-			sound="achievement"
+			sound="spell"
 		"Dodge":
 			if roll>0:
 				return false
@@ -218,6 +218,7 @@ func step(c, dt:float):
 		if terrain=="Forest" and f.type=="Pierce":
 			power/=2
 		if f.reach>100:
+			sound="spell" if f.type=="Magic" else "arrow"
 			missiles.append({"from":f.at-Vector2(0,42),"to":near.id,"damage":maxi(1,power),"magic":f.type=="Magic"})
 		else:
 			wound(near,maxi(1,power))

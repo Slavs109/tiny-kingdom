@@ -6,3 +6,6 @@ Base 2a0d546. Read the Godot, Java and CI sources, compared the living-world and
 
 ## Shared campaign and simulation
 Seeded maps, citizen life cycles, daily economy, armies, real-time encounters, inheritance and campaign snapshots now run independently of rendering. Pinned 4.4.1 local smoke test and 36 campaign checks passed, including 14,400 hourly ticks through generation two (386,380 microseconds on this Cloud CPU), corrupted-primary fallback and a synthetic Java preferences import. The previous scene still uses the old split file API and must be switched to Campaign before launching this milestone. No Android performance claim.
+
+## Playable scene integration
+Replaced the split-save scene with a landscape stage and book interface. Title, village, creation, settings and combat were captured via Xvfb and reviewed. Initial screenshots exposed atlas gaps, a clipped company button and obscured companion. Headless startup exposed lingering Ogg playbacks on the dummy driver. Use real audio players for rendered captures and no playback on headless servers. Local prebuilt Android template produced 63,345,170 unsigned bytes with the intended application ID but targets API 34. The API 35 Gradle export and device tests remain open.
