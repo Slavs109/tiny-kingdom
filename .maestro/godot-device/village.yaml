@@ -1,0 +1,56 @@
+appId: com.slavs109.tinykingdom
+name: Play fetch, gather, upgrade farm and recruit on the offline compact device
+---
+- tapOn:
+    point: "50%,52%"
+- waitForAnimationToEnd:
+    timeout: 1500
+- tapOn:
+    point: "50%,67%"
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    point: "85%,7%"
+- waitForAnimationToEnd:
+    timeout: 1300
+- tapOn:
+    point: "34%,50%"
+- takeScreenshot: 04-dante
+- tapOn:
+    point: "83%,14%"
+- tapOn:
+    point: "8%,45%"
+- waitForAnimationToEnd:
+    timeout: 4500
+- takeScreenshot: 05-gather
+- tapOn:
+    point: "8%,92%"
+- waitForAnimationToEnd:
+    timeout: 1300
+- takeScreenshot: 06-builders
+- tapOn:
+    point: "74%,36%"
+- waitForAnimationToEnd:
+    timeout: 1300
+- tapOn:
+    point: "50%,50%"
+- tapOn:
+    point: "64%,7%"
+- tapOn:
+    point: "64%,7%"
+- tapOn:
+    point: "64%,7%"
+- waitForAnimationToEnd:
+    timeout: 5500
+- tapOn:
+    point: "36%,92%"
+- waitForAnimationToEnd:
+    timeout: 1300
+- tapOn:
+    point: "32%,40%"
+- waitForAnimationToEnd:
+    timeout: 1300
+- tapOn:
+    point: "70%,64%"
+- takeScreenshot: 07-army
+- pressKey: Home

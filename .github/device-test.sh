@@ -14,7 +14,7 @@ adb shell wm size 720x1280
 adb shell wm density 320
 adb shell cmd connectivity airplane-mode enable
 sleep 2
-for f in .maestro/kingdom.yaml .maestro/military.yaml; do
+for f in .maestro/legacy/kingdom.yaml .maestro/legacy/military.yaml; do
   maestro test "$f" --test-output-dir "$out/$(basename "$f" .yaml)"
 done
 adb exec-out screencap -p > "$out/compact-final.png"

@@ -1,0 +1,24 @@
+appId: com.slavs109.tinykingdom
+name: Godot world creation and initial road
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "android:id/content"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 12000
+- takeScreenshot: 01-title
+- tapOn:
+    point: "50%,52%"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 02-creation
+- tapOn:
+    point: "50%,67%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: "67%,78%"
+- takeScreenshot: 03-road

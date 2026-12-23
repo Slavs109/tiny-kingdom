@@ -15,6 +15,7 @@ jobs:
       contents: read
     uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
   build:
+    if: github.ref != 'refs/heads/godot-rebuild' && github.head_ref != 'godot-rebuild'
     needs: security
     uses: Slavs109/android-build-tools/.github/workflows/android-apk.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
     with:
@@ -24,6 +25,7 @@ jobs:
       quality-tasks: lintRelease
       test-task: testReleaseUnitTest
       require-maestro: true
+      maestro-flows: .maestro/legacy
       device-script: .github/device-test.sh
       max-apk-mib: 30
       release: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}

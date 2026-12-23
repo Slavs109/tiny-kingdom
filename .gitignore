@@ -8,3 +8,4 @@ dist/
 *.idsig
 local.properties
 export_credentials.cfg
+/quality-diagnostics/

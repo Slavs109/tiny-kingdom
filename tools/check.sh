@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../godot"
+engine="${G:-godot}"
+mkdir -p ../build
+log="../build/game-tests.log"
+: > "$log"
+run() {
+    timeout 120 "$engine" --headless "$@" 2>&1 | tee -a "$log"
+    if grep -E 'SCRIPT ERROR|ERROR:|Failed to load|Parse Error|Leaked instance' "$log"; then exit 1; fi
+}
+run --import
+for file in *.gd tests/*.gd; do run --check-only -s "$file"; done
+run -s tests/smoke.gd
+run -s tests/regression.gd
+run --quit-after 120

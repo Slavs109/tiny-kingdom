@@ -24,3 +24,11 @@ tasks.register<Sync>("packageVersionedApk") {
     }
     into(layout.buildDirectory.dir("distributions"))
 }
+
+// The reusable APK pipeline requires a Gradle task. The only product this
+// task stages is Godot's export, with no dependency on assembleRelease.
+tasks.register<Exec>("exportGodot") {
+    workingDir(rootProject.projectDir)
+    environment("G", System.getenv("RUNNER_TEMP") + "/tiny-engine/godot")
+    commandLine("bash", "tools/export.sh")
+}

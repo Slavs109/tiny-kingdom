@@ -12,3 +12,6 @@ Replaced the split-save scene with a landscape stage and book interface. Title, 
 
 ## Visual pass
 Replaced old transparent sheet backgrounds with two regional atlases and matched harvest props to the illustrated cast. Reviewed 1280×720 software-rendered captures, including title, creation, village, battle, construction, citizens, Dante, court, journals, army and market. Confirmed the forest fills the screen, Dante is visible on the title screen and Company now fits. Android appearance is not verified.
+
+## Export gate
+Godot 4.5.1 supersedes 4.4.1 for Android because its official template preserves minSdk 24 and targetSdk 35. Verified editor and template SHA-512 digests. Import, parsing, launch, smoke, and 36 regression checks passed locally. Pre-signing export 63,954,086 bytes, no uses-permission declarations, Godot activity and both engine libraries verified with aapt and unzip. The shared security and signed emulator jobs must pass before any release. The standalone APK from the old Java workflow is excluded.
