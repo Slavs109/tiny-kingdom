@@ -9,20 +9,32 @@ Core loop: people make goods, goods raise buildings and soldiers, battles win la
 
 **Heroes.** Seven, met through the story, at five lands, or by a kind answer. One leads the army as a squad of its own. Everyone who has joined learns from battles, those at home half as much. Three skills each, at levels 1, 5 and 12. Weapons and armour are forged from iron and stardust. Troops earn veteran ranks, and a second special at rank 3.
 
+**Bram.** The player is a peasant who digs up a book. He becomes a squire at 3 lands, a knight at 6, a lord at 10 and king at 15, with a new look, a new name and a scene each time. Kingdoms from before version 5 keep their king.
+
+**Missions.** Fifteen roads for one to three heroes and no army: three fights, wounds carried along, a choice at each of two rests, a sure find at the end. Each walk makes the road harder and better paid. Losing costs nothing and keeps the experience. Errands send heroes who are not leading away for 10 minutes, an hour or eight hours, also while the game is closed.
+
+**Gear.** Eight weapons, eight armours and ten artifacts in five rarities, one of each per hero, each with its own trick. Forging raises the hero's rank in that slot and stays when the item changes. The bag holds sixty; spares melt into stardust.
+
+**Pets.** Dog, cat, rabbit, hedgehog, fox and owl. One travels along and does its one trick every other round. The dog is there from the start.
+
+**Rivals.** From 3 lands, brigand captains who get away remember how it ended: they beat you, you ran, or they lost to fire, ice, arrows, blades, creatures or spells. That one memory decides their taunt, their nickname, what they wear on their head, what they have learned to withstand and what they now dread. They turn up in later battles or can be challenged. Beaten, they can be sent packing, which returns stolen gold, or let go; three mercies end the grudge and they move into the village. Each captain is changed only by their own meetings with the player. There are no ranks or strongholds among them, and what happens to one never alters another. That is deliberate: Warner Bros. holds US patent 10,926,179 on the Nemesis System. This is a design choice, not legal advice; get a professional opinion before selling the game.
+
+**Village lives.** A village year is ten minutes of play, and at most three pass while the game is closed. Villagers are born, start school at 6 once there is one, take up a trade at 15, make friends, fall out, compete, fall in love, marry, have children, become masters, grow old and die, always gently. Each keeps a short diary and talks about it. The player can visit with a basket once a year and advise the young on a trade. Masters add up to a tenth to farm, wood, stone and gold. Eight to thirty people, depending on the houses; new ones move in when the village thins out.
+
 **Magic.** Six spells, learned as the crown rises (levels 2, 3, 4, 6, 9, 13) and studied with stardust. One spell a round, paid in mana, and it does not use a turn. Effects: burning, frozen or stunned (misses one turn; champions shake off repeats), weakened, shielded, roused.
 
 **Creatures.** Griffin, dragon, yeti, unicorn, leviathan and phoenix each guard a land. Beaten, they leave an egg to hatch and feed. The one that travels with the army can be called when its bond is full, which rounds and perfect taps fill. They live in the valley and grow with their level.
 
 **Levels.** Building, battles, quests, tales, studies and trade raise the crown, which pays gold and stardust. The Paper Tower (from 4 lands) is an endless ladder of staged battles that costs no food or soldiers. One gift a day in a cycle of seven; a missed day never resets it. Nothing is sold: stardust only comes from playing. Older saves start at the levels their victories would have earned.
 
-**Story.** 66 tales in `assets/story.txt`, a plain text script whose rules are at the top of the file. A main story of 19 chapters follows the lands won, from the missing last page to Mother Inkblot's real name. Nine townsfolk have three-part tales tied to their building or trade. Twenty visitors call at the square every few minutes of play. Tales with a choice change goods, happiness or a later scene; at least one answer is always free. Six torn pages each give a small lasting bonus. Everything can be skipped, and replayed from the chronicle without paying twice. A star over somebody's head means a tale is ready.
+**Story.** 70 tales in `assets/story.txt`, a plain text script whose rules are at the top of the file. A main story of 19 chapters follows the lands won, from the missing last page to Mother Inkblot's real name. Four scenes follow Bram's rise. Nine townsfolk have three-part tales tied to their building or trade. Twenty visitors call at the square every few minutes of play. Tales with a choice change goods, happiness or a later scene; at least one answer is always free. Six torn pages each give a small lasting bonus. Everything can be skipped, and replayed from the chronicle without paying twice. A star over somebody's head means a tale is ready.
 
 **Countries.** Battles move every five lands: hills, marsh, snow, forest, coast, the Ink Country, each with its champion.
 
-Progress you can see: each building has five designs, at levels 1, 3, 6, 10 and 16. Lands 1 to 12 bring sixteen landmarks, from the barracks to the library. Named people move in as their tales are told. Animals, balloons, butterflies and chatter fill the valley. 35 quests, 30 achievements.
+Progress you can see: each building has five designs, at levels 1, 3, 6, 10 and 16. Lands 1 to 12 bring sixteen landmarks, from the barracks to the library. Named people move in as their tales are told. Animals, balloons, butterflies and chatter fill the valley. 40 quests, 32 achievements.
 
 Look: a paper pop-up book. Figures wave, dance, laugh, yawn, bow, look about and hop while they wait. Puppets are jointed paper pieces moved every frame, so there are no sprite frames to step through. Buildings fold up, panels unfold, battles play in a toy theatre. Original art only; no characters, names or marks from other games.
 Controls: tap, drag, pinch. Touch targets are at least 38 dp, except that tall panels shrink to fit a phone held sideways.
-Saves: SharedPreferences `kingdom`. Every key from versions 1 to 3 is kept and new keys sit beside them. One replaced kingdom is kept under `backup_*`.
+Saves: SharedPreferences `kingdom`. Every key from versions 1 to 4 is kept and new keys sit beside them. One replaced kingdom is kept under `backup_*`.
 Budgets: 60 MiB APK. At least 60 fps on even beats of 60, 90 and 120 Hz screens, up to 120 on Ultra, 30 on Low, after 60 s without a touch, or when the device falls behind.
 Release: shared security and APK gates; review screenshots and play on a real phone before claiming visual quality.

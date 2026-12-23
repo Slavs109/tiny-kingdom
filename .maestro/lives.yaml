@@ -1,0 +1,62 @@
+appId: com.slavs109.tinykingdom
+name: Walk a mission to its first rest, and visit a villager
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New Kingdom"
+    timeout: 90000
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "People"
+    timeout: 60000
+- tapOn: "People"
+- extendedWaitUntil:
+    visible: "Lives"
+    timeout: 15000
+- tapOn: "Lives"
+- extendedWaitUntil:
+    visible: "Year 1, .*"
+    timeout: 10000
+- takeScreenshot: 40-lives
+- tapOn:
+    text: ".*, (farmer|woodcutter|smith|baker|fisher), .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Bring a basket for .* food"
+    timeout: 10000
+- takeScreenshot: 41-villager
+- tapOn: "Bring a basket for .* food"
+- extendedWaitUntil:
+    visible: "Visited this year"
+    timeout: 10000
+- tapOn: "Everyone"
+- tapOn: "Close"
+- tapOn: "Adventure"
+- extendedWaitUntil:
+    visible: "The Turnip Thief, level 1"
+    timeout: 15000
+- takeScreenshot: 42-missions
+- tapOn: "Rivals"
+- takeScreenshot: 43-rivals
+- tapOn: "Missions"
+- tapOn: "The Turnip Thief, level 1"
+- extendedWaitUntil:
+    visible: "Set out"
+    timeout: 15000
+- takeScreenshot: 44-party
+- tapOn: "Set out"
+- extendedWaitUntil:
+    visible: "Attack"
+    timeout: 60000
+- takeScreenshot: 45-road-fight
+- tapOn: "Auto battle"
+# Bram usually wins the first fight; if he does not, he comes home early and keeps what he learned
+- extendedWaitUntil:
+    visible: "The Turnip Thief: 1 of 3|Home"
+    timeout: 180000
+- takeScreenshot: 46-rest

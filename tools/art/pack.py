@@ -32,6 +32,7 @@ for k, d in puppets.K.items():
     for n, c in own.items():
         im = pad(c.image(), 9); px, py = c.ox*puppets.S+9, c.oy*puppets.S+9; folk.append((n, *crop(im, px, py), 1/puppets.S))
         if not n.endswith('.blink'): folk.append((n+'.b', *crop(backing(im, 6), px, py), 1/puppets.S))
+for n, c in puppets.wear().items(): im = pad(c.image(), 9); px, py = c.ox*puppets.S+9, c.oy*puppets.S+9; folk.append((n, *crop(im, px, py), 1/puppets.S)); folk.append((n+'.b', *crop(backing(im, 6), px, py), 1/puppets.S))
 for k in puppets.BEASTS:
     for a, c in puppets.beast(k)[0].items(): im = pad(c.image(), 9); px, py = c.ox*puppets.S+9, c.oy*puppets.S+9; folk.append((f'{k}.{a}', *crop(im, px, py), 1/puppets.S)); folk.append((f'{k}.{a}.b', *crop(backing(im, 6), px, py), 1/puppets.S))
 page('magic', [(n, *crop(*myth.fx(n)), 1/2.0) for n in myth.FX]); mp = []
@@ -41,10 +42,19 @@ for k in myth.MYTH:
         im = pad(c.image(), 9); px, py = c.ox*myth.Z+9, c.oy*myth.Z+9; mp.append((f'{k}.{a}', *crop(im, px, py), 1/myth.Z)); mp.append((f'{k}.{a}.b', *crop(backing(im, 6), px, py), 1/myth.Z))
     mp.append(('egg_'+k, *crop(*myth.eggs(k)), 1/2.0))
 page('myth', mp)
-cast = ('rowan', 'steed', 'iris', 'pip', 'lark', 'quill', 'wren', 'vesper', 'snip', 'smudge', 'moth', 'blot', 'baron', 'witch', 'brigand', 'slinger', 'rider', 'boar'); page('folk', [f for f in folk if f[0].split('.')[0] not in cast]); page('cast', [f for f in folk if f[0].split('.')[0] in cast])
+VILL = tuple(f'{a}{b}{i}' for a in ('folk', 'old') for b in 'mf' for i in range(4)); PALS = ('dog', 'cat', 'fox', 'rabbit', 'hedgehog', 'owl')
+page('people', [f for f in folk if f[0].split('.')[0] in VILL]); folk = [f for f in folk if f[0].split('.')[0] not in VILL]
+cast = ('captain0', 'captain1', 'captain2')+tuple('w_'+q for q in ('bandage', 'arrow', 'soot', 'icicle', 'plaster', 'stars'))+('fox', 'rabbit', 'hedgehog', 'owl', 'rowan', 'steed', 'iris', 'pip', 'lark', 'quill', 'wren', 'vesper', 'snip', 'smudge', 'moth', 'blot', 'baron', 'witch', 'brigand', 'slinger', 'rider', 'boar'); page('folk', [f for f in folk if f[0].split('.')[0] not in cast]); page('cast', [f for f in folk if f[0].split('.')[0] in cast])
 ui = [('i_'+k, *crop(kitui.I(f), 61, 61), 1) for k, f in kitui.ICONS.items()]+[(k, im, im.shape[1]/2, im.shape[0]/2, .5) for k, im in ((k, kitui.F(*v)) for k, v in kitui.FRAMES.items())]
 for k in puppets.K:
     im = puppets.pose(k, 0, .4, -.3); m = puppets.K[k].get('mount'); y0 = 520-40-(68 if m else 0)-196; im = im[y0-12:y0+148, 218-80:218+80].copy(); q = np.zeros((160, 160), np.uint8); cv2.rectangle(q, (12, 12), (147, 147), 255, -1); cv2.rectangle(q, (0, 0), (159, 159), 255, 24); im[..., 3] = np.minimum(im[..., 3], cv2.GaussianBlur(q, (0, 0), 1)); ui.append(('face_'+k, im, 80, 80, .5))
+for k in PALS:
+    q, h = puppets.beast(k); mb, lg = q['mbody'], q['mleg']; o = np.zeros((420, 420, 4), np.uint8); X, Y = 200, 330
+    J = {'dog': (-15, 9), 'cat': (-10, 7), 'fox': (-14, 8), 'rabbit': (-10, 6), 'hedgehog': (-12, 8), 'owl': (-6, 6)}[k]
+    for back in (1, 0):
+        for c, x, y in ((lg, J[0], -h), (lg, J[1], -h), (mb, 0, 0)):
+            im = pad(c.image(), 9); im = backing(im, 6) if back else im; px, py = int(X+x*puppets.S-c.ox*puppets.S-9), int(Y+y*puppets.S-c.oy*puppets.S-9); H, W = im.shape[:2]; o[py:py+H, px:px+W] = over(o[py:py+H, px:px+W], im)
+    ys, xs = np.where(o[..., 3] > 0); z = max(np.ptp(xs), np.ptp(ys))+16; cx, cy = (xs.min()+xs.max())//2, (ys.min()+ys.max())//2; o = pad(o, 60); im = cv2.resize(o[cy+60-z//2:cy+60+z//2, cx+60-z//2:cx+60+z//2], (160, 160), interpolation=cv2.INTER_AREA); ui.append(('face_'+k, im.copy(), 80, 80, .5))
 for k in myth.MYTH:
     im = myth.still(k); ys, xs = np.where(im[..., 3] > 0); x1 = xs.max(); y0 = ys.min(); im = im[max(0, y0-6):y0+184, x1-184:x1+6]; im = cv2.resize(pad(im, 1)[:190, :190], (160, 160), interpolation=cv2.INTER_AREA).copy(); q = np.zeros((160, 160), np.uint8); cv2.rectangle(q, (12, 12), (147, 147), 255, -1); cv2.rectangle(q, (0, 0), (159, 159), 255, 24); im[..., 3] = np.minimum(im[..., 3], cv2.GaussianBlur(q, (0, 0), 1)); ui.append(('face_'+k, im, 80, 80, .5))
 lg, a, b = crop(kitui.logo(), 500, 320); ui.append(('logo', cv2.resize(lg, None, fx=.9, fy=.9, interpolation=cv2.INTER_AREA), lg.shape[1]*.45, lg.shape[0]*.45, 1)); ui.append(('sun', *crop(kitui.sun(), 165, 165), 1)); page('ui', ui, q=92)

@@ -10,8 +10,9 @@ interface Platform {
     long now();
     long getLong(String key, long fallback);
     int getInt(String key, int fallback);
+    String getText(String key, String fallback);
     boolean has(String key);
-    /** Writes all pairs together. Values are Long or Integer; null removes the key. */
+    /** Writes all pairs together. Values are Long, Integer or String; null removes the key. */
     void put(Object... pairs);
 
     void sound(String name, float volume);

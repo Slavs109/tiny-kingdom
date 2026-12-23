@@ -57,8 +57,9 @@ public class MainActivity extends Activity implements Platform {
     @Override public long now() { return System.currentTimeMillis(); }
     @Override public long getLong(String key, long f) { return prefs.getLong(key, f); }
     @Override public int getInt(String key, int f) { return prefs.getInt(key, f); }
+    @Override public String getText(String key, String f) { return prefs.getString(key, f); }
     @Override public boolean has(String key) { return prefs.contains(key); }
-    @Override public void put(Object... kv) { SharedPreferences.Editor e = prefs.edit(); for (int i = 0; i < kv.length; i += 2) { String key = (String) kv[i]; Object v = kv[i + 1]; if (v == null) e.remove(key); else if (v instanceof Long) e.putLong(key, (Long) v); else e.putInt(key, (Integer) v); } e.apply(); }
+    @Override public void put(Object... kv) { SharedPreferences.Editor e = prefs.edit(); for (int i = 0; i < kv.length; i += 2) { String key = (String) kv[i]; Object v = kv[i + 1]; if (v == null) e.remove(key); else if (v instanceof Long) e.putLong(key, (Long) v); else if (v instanceof String) e.putString(key, (String) v); else e.putInt(key, (Integer) v); } e.apply(); }
     @Override public void sound(String name, float v) { audio.play(name, v); }
     @Override public void loop(int channel, String name, float v) { audio.loop(channel, name, v); }
     @Override public void haptic(int s) { view.performHapticFeedback(s >= 3 && Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : s == 2 && Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY); }

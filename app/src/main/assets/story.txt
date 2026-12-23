@@ -3,7 +3,7 @@
 # +who x  walks on      -who  walks off     *who mood     %prop x  sets a prop    !effect
 # who: words            : narration         [flag] or [!flag] in front of a line shows it only then
 # ? choice = effects    1> lines after the first choice   2> after the second    $ effects at the end
-~ king King Bram
+~ king Bram
 ~ pip Pip the page
 ~ quill Quill
 ~ wren Wren
@@ -32,22 +32,25 @@
 ~ brigand Brigand
 ~ spear1 Sergeant Holt
 
-== m1 | main | Once Upon a Fold | library_in | land 1
-%bigbook 50
+== m1 | main | Once Upon a Fold | town | land 1
 : Long ago, someone folded a sheet of paper, and it became a hill.
 : They folded another, and it became a house. They kept on folding, and it became the Vale of Folio.
-+quill 30
-quill: There. The book is open. Good morning, Vale!
-+king 72
-king: Morning, Quill. Is my kingdom in there?
-quill: What is left of it, sire. One hut, one field, and a great many brigands.
-quill: And there is something else. Look at the very last page.
+: And in the Vale there was a turnip patch, and in the turnip patch there was a peasant.
++king 40
+king: Come on, you stubborn thing. Out you come!
+!sound:build
+%bigbook 62
 *king shake
-king: There isn't one! Somebody has torn it out!
-+pip 12
-pip: Sire! Sire! Brigands on the south road! They took the milestone! And my lunch!
-king: Your lunch? This is war.
-quill: Every story needs its ending, sire. Win back the vale, land by land, and we may yet find ours.
+king: That is not a turnip.
++quill 84
+quill: My book! Forty years I have looked for that book! Whoever opens it looks after the Vale, it says so on the cover. You opened it.
+king: I thought it was a turnip!
+quill: The Vale has one hut, one field, and a great many brigands. It has had no king for a hundred years. It has you, sire.
+king: I'm not a sire. I'm a Bram.
+quill: Then start as a Bram, and work up. But look. Somebody has torn out the very last page.
++pip 14
+pip: Mister! Mister! Brigands on the south road! They took the milestone! And my lunch!
+king: Your lunch? Right. Where's my fork?
 pip: Can I come? I'm a page. You're missing a page!
 *king cheer
 king: Then it's settled. Come along, Pip. We have a kingdom to unfold.
@@ -77,10 +80,10 @@ $ mood+6 gold+30x
 == m3 | main | The Scout at the Inn | inn | land 3
 +bard 16
 +king 44
-bard: Oh, the king of the vale had a hat made of gold... and his socks, they were tuppence, and terribly old...
+bard: Oh, the squire of the vale had a hat made of straw... and his turnips, they tasted of nothing at all...
 king: I can hear you, you know.
 +wren 80
-wren: Majesty. I'm Wren. I read tracks the way your chronicler reads books.
+wren: Squire. I'm Wren. I read tracks the way your chronicler reads books.
 wren: The Baron's men are not stealing for silver. They are looking for torn paper.
 *king shake
 king: The missing page!
@@ -400,6 +403,73 @@ king: I've always rather wondered who kept turning the pages.
 king: Thank you. Same time tomorrow?
 $ mood+20
 
+== rise1 | king | A Borrowed Sword | town | land 3
++king 34
++smith 72
+smith: You're the turnip lad who beat the brigands. With a FORK.
+king: It was a good fork.
+smith: Here. It's my old practice sword. The point is more of a suggestion, but it's better than cutlery.
++pip 12
+pip: A sword! You're a squire now! Squire Bram!
+king: Do I get a horse?
+smith: You get a sword.
+*king cheer
+$ mood+3 iron+10
+
+== rise2 | king | Kneel, Please | town | land 6
++quill 24
++king 52
++pip 78
+quill: Six lands. The book is quite clear. A person with six lands must be knighted, and I have borrowed a cushion.
+king: Who does the knighting?
+quill: A king, usually. We haven't one. I had thought the duck.
+pip: The duck's busy. I'll do it! Kneel, please. I can't reach.
+? Kneel for Pip = mood+4 flag:pipknight
+? Kneel for the duck = mood+4 flag:duckknight
+1> pip: I name you SIR Bram! Get up! Was that right? Did I do it right?
+1> king: Best knighting I ever had.
+2> : The duck considers him for a long time. Then it sits on his head.
+2> quill: I shall write that down as a yes.
+*king cheer
+$ mood+2
+
+== rise3 | king | The Long Table | hall | land 10
+%throne 80
++king 44
++quill 20
+quill: Ten lands, Sir Bram. That makes you a lord. There is a chair that goes with it.
+king: I don't like it. It's cold, and you can't see the turnips from it.
++woman 66
+woman: Then don't sit in it, my lord. We've brought a table. It fits everybody, if the children go underneath.
+[pipknight] +pip 92
+[pipknight] pip: I knighted him, you know. That was me.
+[duckknight] : Under the table, a duck is being treated with great respect.
+? Sit at the end = mood+5
+? Sit in the middle = mood+5
+1> woman: That's where the draught is, my lord.
+1> king: I know. That's why.
+2> woman: Budge up, then. Pass the bread.
+$ food+20x
+
+== rise4 | king | The Crown in the Oven | hall | land 15
++baker 22
++king 50
++quill 78
+baker: It's ready! Mind, it's hot.
+king: You baked it?
+baker: We'd no gold, so I made it in gingerbread, and the smith painted it. If you're ever stuck in a siege, you can eat the points.
+quill: A hundred years without a king. I had a speech. I seem to have something in my eye.
+king: I only opened a book, Quill.
+quill: A great many people would have put it back in the ground.
++pip 8
+pip: King Bram! It's KING BRAM! Can I still call you Bram?
+king: You'd better.
+!confetti
+*king cheer
+*pip cheer
+*baker cheer
+$ mood+10 gold+50x
+
 == farm1 | farmer | The Turnip, Part One | town | l0 3
 %pumpkins 84
 +farmer 66
@@ -508,7 +578,7 @@ $ stone+40x
 +builder 26
 +king 44
 builder: It sneezed! The whole hill sneezed!
-: A great stone eye opens in the grass. It looks at the king. It looks at the little houses.
+: A great stone eye opens in the grass. It looks at Bram. It looks at the little houses.
 : Then it shifts over, very carefully, to make a bit more room.
 king: Good morning. I hope we haven't been a bother.
 : The hill thinks about this for some time. Then it goes back to sleep, and it is smiling.
@@ -754,7 +824,7 @@ $ mood+10 gold+80x
 fisher: I caught a fish that talks, sire. It wants to go home. But my family wants supper.
 ? Buy the fish = gold-10x mood+4
 ? Supper is supper = food+20x mood-2
-1> : The fish says thank you, and tells the king a very rude joke.
+1> : The fish says thank you, and tells Bram a very rude joke.
 2> fisher: Fair enough. It did say you'd say that.
 
 == g2 | guest | The Umbrella Seller | town | land 1
@@ -774,7 +844,7 @@ woman: That is my hen!
 granny: It is MY hen, dearie, it has my eyes.
 ? Ask the hen = mood+4
 ? A hen each = food-10x mood+3
-1> : The hen walks past them both, climbs into the king's lap and goes to sleep. The case is closed.
+1> : The hen walks past them both, climbs into his lap and goes to sleep. The case is closed.
 2> woman: Well! Now nobody can be cross.
 2> granny: I could manage it.
 
@@ -851,7 +921,7 @@ villager: I carry this stone to the far mountain, sire. My father did, and his f
 pip: This came for "The Occupant, Vale of Folio". It says you've won a goat.
 ? Claim the goat = food+25x mood+2
 ? Return to sender = mood+3
-1> : The goat eats the letter, the envelope and one of the king's better socks.
+1> : The goat eats the letter, the envelope and one of the better socks.
 2> : Three days later, a second letter arrives. It is from the goat. It is very understanding.
 
 == g12 | guest | The Deserters | forest | land 5
@@ -873,7 +943,7 @@ trader: Psst. Iron, sire. Cheap. Do not ask where it is from. It is from the smi
 ? Buy it = gold-30x iron+25
 ? Ask why = mood+3 iron+10
 1> trader: A pleasure. This never happened. It did happen, but quietly.
-2> : She is saving for a birthday present. It is for the king. Everyone agrees to forget this conversation.
+2> : She is saving for a birthday present. It is for Bram. Everyone agrees to forget this conversation.
 
 == g14 | guest | The Dragon | snow | land 7
 !shake
@@ -949,5 +1019,5 @@ spear1: Forty years I've stood at this gate, sire. I'd like to know what's on th
 pip: Sire, this is odd. It's a newspaper, and it's from tomorrow.
 ? Read the front page = gold+40x
 ? Read the last page = mood+6
-1> : KING SELLS TURNIPS AT PERFECT MOMENT. So the king sells his turnips, and it is.
-2> : It is the funny pages. They are very funny. The king laughs all of today, and then again tomorrow.
+1> : BRAM SELLS TURNIPS AT PERFECT MOMENT. So Bram sells his turnips, and it is.
+2> : It is the funny pages. They are very funny. Bram laughs all of today, and then again tomorrow.

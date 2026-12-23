@@ -11,7 +11,7 @@ final class Puppet {
     private static final class Rig { final Sprite[] front = new Sprite[10], back = new Sprite[10]; boolean mounted; int grip; }
 
     /** Angles in radians; positive swings forward, the way the figure faces. */
-    static final class Pose { float legs, arm = .35f, arm2 = -.2f, wrist, tilt, lean, lift, stretch = 1, thrust, roll, shift; boolean blink; }
+    static final class Pose { float legs, arm = .35f, arm2 = -.2f, wrist, tilt, lean, lift, stretch = 1, thrust, roll, shift, big = 1; boolean blink; String wear; }
 
     private final World world; private final Map<String, Rig> rigs = new HashMap<>(); final Pose pose = new Pose();
     Puppet(World w) { world = w; }
@@ -19,10 +19,10 @@ final class Puppet {
     private Rig rig(String kind) {
         Rig r = rigs.get(kind); if (r != null) return r; r = new Rig(); for (int i = 0; i < 8; i++) { r.front[i] = world.s(kind + "." + PART[i]); r.back[i] = world.s(kind + "." + PART[i] + ".b"); }
         String m = kind.equals("knight") ? "horse" : kind.equals("rowan") ? "steed" : kind.equals("rider") ? "boar" : null; if (m != null) { r.mounted = true; r.front[MBODY] = world.s(m + ".mbody"); r.back[MBODY] = world.s(m + ".mbody.b"); r.front[MLEG] = world.s(m + ".mleg"); r.back[MLEG] = world.s(m + ".mleg.b"); }
-        r.grip = kind.startsWith("spear") || " king witch moth baker fisher iris ".contains(" " + kind + " ") ? POLE : " archer slinger wren ".contains(" " + kind + " ") ? BOW : " woman trader pip lark quill vesper granny bard ".contains(" " + kind + " ") ? CARRY : SWING; rigs.put(kind, r); return r;
+        r.grip = kind.startsWith("spear") || " king bram0 witch moth baker fisher iris ".contains(" " + kind + " ") ? POLE : " archer slinger wren captain1 ".contains(" " + kind + " ") ? BOW : " woman trader pip lark quill vesper granny bard ".contains(" " + kind + " ") || kind.startsWith("old") ? CARRY : SWING; rigs.put(kind, r); return r;
     }
     Pose rest(float time, float seed) {
-        Pose p = pose; p.legs = 0; p.arm = .35f + .05f * sin(time * 1.9f + seed); p.arm2 = -.18f - .05f * sin(time * 1.7f + seed); p.wrist = 0; p.tilt = .035f * sin(time * 1.3f + seed * 2); p.lean = 0; p.lift = 0; p.thrust = 0; p.roll = 0; p.shift = 0;
+        Pose p = pose; p.legs = 0; p.arm = .35f + .05f * sin(time * 1.9f + seed); p.arm2 = -.18f - .05f * sin(time * 1.7f + seed); p.wrist = 0; p.tilt = .035f * sin(time * 1.3f + seed * 2); p.lean = 0; p.lift = 0; p.thrust = 0; p.roll = 0; p.shift = 0; p.wear = null; p.big = 1;
         p.stretch = 1 + .014f * sin(time * 2.4f + seed); p.blink = (time * .37f + seed * .618f) % 1 < .035f; return p;
     }
     /** gait 0 to 1 blends from standing into the stride, so nobody starts or stops with a jolt. */
@@ -75,22 +75,25 @@ final class Puppet {
 
     /** face runs from -1 (left) to 1 (right); passing through zero shows the card edge-on. */
     static float size(String kind) { return kind.equals("lark") ? .78f : kind.equals("pip") ? .86f : kind.equals("blot") ? .84f : 1; }
+    /** How Bram looks today: he starts as a peasant and is drawn wherever the story says king. */
+    String you = "king";
     void draw(Gfx g, String kind, Pose p, float x, float y, float scale, float face, float alpha) {
+        if (kind.equals("king")) kind = you;
         scale *= size(kind);
         Rig r = rig(kind); if (r.front[BODY] == null) return; float f = Math.abs(face) < .07f ? (face < 0 ? -.07f : .07f) : face; g.push(); g.move(x + p.shift * scale, y - p.lift * scale); g.scale(f * scale, scale * p.stretch); if (p.lean != 0) g.turn(p.lean * 57.3f); if (p.roll % 360 != 0) { g.move(0, -48); g.turn(p.roll); g.move(0, 48); } all(g, r, r.back, p, alpha); all(g, r, r.front, p, alpha); g.pop();
     }
     private void all(Gfx g, Rig r, Sprite[] s, Pose p, float a) {
         float up = 0; if (r.mounted) { up = -34; float q = p.legs * 1.15f; joint(g, s[MLEG], -28, -34, q, a); joint(g, s[MLEG], 24, -34, -q, a); joint(g, s[MBODY], 0, -52, 0, a); joint(g, s[MLEG], -38, -34, -q, a); joint(g, s[MLEG], 32, -34, q, a); }
         joint(g, s[ARM2], 9, -52 + up, p.arm2, a); if (s[SHIELD] != null) joint(g, s[SHIELD], 14 + 14 * Math.max(0, sin(p.arm2)), -36 + up - 12 * Math.max(0, sin(p.arm2)), 0, a);
-        float leg = r.mounted ? .5f : p.legs; joint(g, s[LEG], 6, -26 + up, r.mounted ? leg : -leg, a); joint(g, s[LEG], -6, -26 + up, leg, a); joint(g, s[BODY], 0, -27 + up, 0, a); joint(g, p.blink && s == r.front ? s[BLINK] : s[HEAD], 0, -58 + up, p.tilt, a);
+        float leg = r.mounted ? .5f : p.legs; joint(g, s[LEG], 6, -26 + up, r.mounted ? leg : -leg, a); joint(g, s[LEG], -6, -26 + up, leg, a); joint(g, s[BODY], 0, -27 + up, 0, a); if (p.big != 1) { g.push(); g.move(0, -58 + up); g.scale(p.big, p.big); joint(g, p.blink && s == r.front ? s[BLINK] : s[HEAD], 0, 0, p.tilt, a); g.pop(); } else joint(g, p.blink && s == r.front ? s[BLINK] : s[HEAD], 0, -58 + up, p.tilt, a); if (p.wear != null) joint(g, world.s(s == r.front ? p.wear : p.wear + ".b"), 0, -58 + up, p.tilt, a);
         float arm = p.arm, tool; switch (r.grip) { case POLE: arm = .55f + p.thrust * .75f; tool = -.10f - Math.max(0, p.thrust) * 1.42f + Math.min(0, p.thrust) * .5f; if (p.arm > 2) { arm = p.arm; tool = -.2f; } break; case BOW: arm = p.thrust != 0 ? 1.45f : p.arm + .35f; tool = p.thrust != 0 ? .02f : -.35f; break; case CARRY: tool = 0; break; default: tool = arm - 1.05f - p.wrist; }
         if (s[TOOL] != null) joint(g, s[TOOL], -9 + 21 * sin(arm), -52 + up + 21 * (float) Math.cos(arm), tool, a); joint(g, s[ARM], -9, -52 + up, arm, a);
     }
     /** Animals: hip height, then the hips of the hind and fore legs. */
     private static final Map<String, float[]> BEAST = new HashMap<>();
-    static { BEAST.put("sheep", new float[] {16, -15, 9}); BEAST.put("cow", new float[] {20, -25, 15}); BEAST.put("pig", new float[] {11, -16, 14}); BEAST.put("hen", new float[] {9, -3, 4}); BEAST.put("duck", new float[] {9, -3, 4}); BEAST.put("dog", new float[] {13, -15, 9}); BEAST.put("cat", new float[] {11, -10, 7}); BEAST.put("deer", new float[] {26, -17, 9}); }
+    static { BEAST.put("sheep", new float[] {16, -15, 9}); BEAST.put("cow", new float[] {20, -25, 15}); BEAST.put("pig", new float[] {11, -16, 14}); BEAST.put("hen", new float[] {9, -3, 4}); BEAST.put("duck", new float[] {9, -3, 4}); BEAST.put("dog", new float[] {13, -15, 9}); BEAST.put("cat", new float[] {11, -10, 7}); BEAST.put("deer", new float[] {26, -17, 9}); BEAST.put("fox", new float[] {12, -14, 8}); BEAST.put("rabbit", new float[] {8, -10, 6}); BEAST.put("hedgehog", new float[] {6, -12, 8}); BEAST.put("owl", new float[] {6, -6, 6}); }
     void beast(Gfx g, String kind, float time, float seed, float x, float y, float step, float gait, float face, float scale, boolean afloat) {
-        float[] b = BEAST.get(kind); float q = .5f * sin(step) * gait, f = Math.abs(face) < .07f ? (face < 0 ? -.07f : .07f) : face, dip = afloat ? 1.5f * sin(time * 1.8f + seed) + 8 : -1.6f * Math.abs(sin(step)) * gait; boolean two = kind.equals("hen") || kind.equals("duck"); g.push(); g.move(x, y + dip); g.scale(f * scale, scale * (1 + .015f * sin(time * 2.2f + seed)));
+        float[] b = BEAST.get(kind); float q = .5f * sin(step) * gait, f = Math.abs(face) < .07f ? (face < 0 ? -.07f : .07f) : face, dip = afloat ? 1.5f * sin(time * 1.8f + seed) + 8 : -1.6f * Math.abs(sin(step)) * gait; boolean two = kind.equals("hen") || kind.equals("duck") || kind.equals("owl"); if (kind.equals("rabbit") || kind.equals("owl")) dip = -9 * Math.max(0, sin(step * 1.4f)) * gait; g.push(); g.move(x, y + dip); g.scale(f * scale, scale * (1 + .015f * sin(time * 2.2f + seed)));
         for (int i = 0; i < 2; i++) { String e = i == 0 ? ".b" : ""; Sprite leg = world.s(kind + ".mleg" + e); if (!afloat) { joint(g, leg, b[2], -b[0], two ? -q : q, 1); joint(g, leg, b[1], -b[0], -q, 1); if (!two) { joint(g, leg, b[2] - 7, -b[0], -q, 1); joint(g, leg, b[1] + 7, -b[0], q, 1); } } float peck = kind.equals("hen") && gait < .1f && (time * .5f + seed) % 1 < .3f ? -.35f * Math.abs(sin(time * 9)) : 0; joint(g, world.s(kind + ".mbody" + e), 0, 0, peck, 1); }
         g.pop();
     }

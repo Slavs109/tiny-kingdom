@@ -30,6 +30,9 @@ public final class Kingdom {
     int pages;
     /** Heroes, spells and creatures. */
     final Heroes h = new Heroes();
+    /** The people of the village and their lives. */
+    final Folk folk = new Folk();
+    final Missions road = new Missions();
     boolean page(int n) { return (pages >> n - 1 & 1) == 1; }
     private final double[] part = new double[5];
 
@@ -53,7 +56,7 @@ public final class Kingdom {
 
     // ---- happiness
     double moodGoal() {
-        double g = 58 + (tax == 0 ? 18 : tax == 2 ? -26 : 0) + 4 * ornaments + (territory >= 4 ? 4 : 0) + (page(5) ? 5 : 0) + Math.min(10, levels[5]) - Math.max(0, troops() * 1.0 / Math.max(1, capacity()) - .8) * 40;
+        double g = 58 + (tax == 0 ? 18 : tax == 2 ? -26 : 0) + 4 * ornaments + (territory >= 4 ? 4 : 0) + (page(5) ? 5 : 0) + h.friends() + Math.min(10, levels[5]) - Math.max(0, troops() * 1.0 / Math.max(1, capacity()) - .8) * 40;
         return Math.max(0, Math.min(100, food > 0 ? g : g - 40));
     }
     /** From 0.76 when miserable to 1.16 when delighted; exactly 1 at 60. */
@@ -63,10 +66,10 @@ public final class Kingdom {
     static final double FORGE_SHARE = .4;
     /** Net change per second of gold, wood, stone, food and iron. */
     double[] rates() {
-        double s = spirit(); double[] r = new double[5];
-        r[FOOD] = 1.5 * levels[0] * effort(jobs[0]) * s * (1 + .2 * tech[CROPS] + (page(2) ? .1 : 0)) - people() * .02 - upkeep();
-        r[WOOD] = levels[1] * effort(jobs[1]) * s; r[STONE] = levels[2] * effort(jobs[2]) * s;
-        r[GOLD] = levels[3] * effort(jobs[3]) * s + taxIncome();
+        double s = spirit(), a = 1 + folk.craft(0), b = 1 + folk.craft(1), c = 1 + folk.craft(2), d = 1 + folk.craft(3); double[] r = new double[5];
+        r[FOOD] = 1.5 * a * levels[0] * effort(jobs[0]) * s * (1 + .2 * tech[CROPS] + (page(2) ? .1 : 0)) - people() * .02 - upkeep();
+        r[WOOD] = b * levels[1] * effort(jobs[1]) * s; r[STONE] = c * levels[2] * effort(jobs[2]) * s;
+        r[GOLD] = d * levels[3] * effort(jobs[3]) * s + taxIncome();
         if (forgeOpen()) { double q = Math.min(.5 * forge * effort(jobs[FORGE]) * s, FORGE_SHARE * Math.min(r[WOOD], r[STONE])); r[IRON] = q; r[WOOD] -= q; r[STONE] -= q; }
         return r;
     }
@@ -74,7 +77,7 @@ public final class Kingdom {
     double upkeep() { return soldiers * UPKEEP[0] + archers * UPKEEP[1] + knights * UPKEEP[2]; }
 
     public void tick(long seconds) {
-        long t = Math.max(0, Math.min(OFFLINE_CAP, seconds));
+        long t = Math.max(0, Math.min(OFFLINE_CAP, seconds)); folk.tick(t, this);
         while (t > 0) {
             long d = Math.min(30, t); t -= d; if (autoJobs) shareJobs(); double[] r = rates();
             for (int i = 0; i < 5; i++) { part[i] += r[i] * d; long n = (long) Math.floor(part[i]); if (get(i) + n < 0) { n = -get(i); part[i] = 0; } else part[i] -= n; add(i, n); }
@@ -111,21 +114,29 @@ public final class Kingdom {
     long marchFood() { return 8L * troops(); }
     boolean canMarch() { return territory < 100 && troops() > 0 && food >= marchFood(); }
     /** Pays for the march and returns the battle to be fought. */
-    Battle march() { if (!canMarch()) return null; food -= marchFood(); return new Battle(this); }
+    Battle march() { if (!canMarch()) return null; food -= marchFood(); Battle b = new Battle(this); java.util.Random r = new java.util.Random(territory * 31L + food + gold); if (territory >= 3) { Rivals.Rival s = h.rivals.stalker(r); if (s != null) { s.level = Math.max(s.level, territory - 2); b.ambush(s); } } return b; }
+    /** Seeks out a captain: your leading hero and troops against them and what is left of their band. */
+    Battle duel(Rivals.Rival r) { if (troops() == 0 || r.gone) return null; int was = territory; territory = Math.max(1, Math.min(99, r.level)); Battle b = new Battle(this); territory = was; Battle.Squad[] f = Battle.foes(Math.max(1, Math.min(99, r.level))); Battle.Squad c = Battle.captain(r, f, .6), g = f[f.length - 1]; b.them = new Battle.Squad[] {c, new Battle.Squad(g.kind, Math.max(1, g.men / 2), g.name, g.look, g.hpEach, g.atk)}; b.rival = r; b.captain = c; b.duel = true; return b; }
+    /** What a fight leaves between you and a captain. Called once, from settle. */
+    private void grudge(Battle b) {
+        java.util.Random r = new java.util.Random(territory * 77L + gold); if (b.rival != null) { if (b.won()) h.rivals.lost(b.rival, b.last, h.hero); else if (b.fled) h.rivals.youFled(b.rival); else h.rivals.beatYou(b.rival, this, h.hero); return; }
+        if (b.floor > 0 || b.mission >= 0 || territory < 3) return; if (h.rivals.all.isEmpty() || !b.won() || r.nextInt(100) < 25) { Rivals.Rival n = h.rivals.create(r, territory); if (n == null) return; b.escaped = n; if (!b.won()) { if (b.fled) h.rivals.youFled(n); else h.rivals.beatYou(n, this, h.hero); } }
+    }
     /** A fight on the next floor of the tower: no food, no losses. */
     Battle trial() { return territory < Heroes.TOWER_LAND || troops() == 0 ? null : new Battle(this, h.tower + 1); }
     /** Experience for everyone who fought. Heroes who stayed home learn half as much. */
     int learn(Battle b) {
-        int land = b.land, gain = (20 + 12 * land) * (b.them[0].boss ? 3 : 2) / 2; if (!b.won()) gain /= 4; int up = 0; for (int i = 0; i < 7; i++) if (h.has(i)) { int n = h.learn(i, i == h.hero ? gain : gain / 2); if (i == h.hero) up = n; }
+        int land = b.land, gain = (20 + 12 * land) * (b.them[0].boss ? 3 : 2) / 2; if (!b.won()) gain /= 4; gain = (int) Math.round(gain * (1 + b.extra(6))); int up = 0; for (int i = 0; i < 7; i++) if (h.has(i)) { int n = h.learn(i, i == h.hero ? gain : gain / 2); if (i == h.hero) up = n; }
         for (int u = 0; u < 3; u++) if (b.before[u] > 0) h.drill(u, gain / 3); if (b.pet >= 0) h.grow(b.pet, b.called ? gain / 2 : gain / 4); h.dust += b.dust = b.won() ? (2 + land / 3) * (b.them[0].boss ? 2 : 1) : 0; b.gained = gain; b.crownXp = b.won() ? 20 + 10 * land : 5; return up;
     }
     /** Applies a finished battle once. Returns gold, iron, wood and food won. */
     long[] settle(Battle b) {
-        if (b.settled) return new long[4]; b.settled = true; b.levels = learn(b);
+        if (b.settled) return new long[4]; b.settled = true; b.levels = learn(b); h.walked(10); grudge(b);
+        java.util.Random luck = new java.util.Random(b.land * 1009L + gold * 31L + b.round); if (b.won() && (b.duel || b.floor > 0 && b.floor % 5 == 0 || b.them[0].boss || b.land > 2 && luck.nextDouble() < .22 * (1 + b.extra(7)))) { b.find = Gear.find(luck, b.land, b.extra(7) + (b.duel ? .6 : b.them[0].boss ? .3 : 0)); h.dust += h.gear.add(b.find); }
         if (b.floor > 0) { if (!b.won()) return new long[4]; long[] prize = {Heroes.floorGold(b.floor), 0, 0, 0}; gold += prize[0]; h.dust += Heroes.floorDust(b.floor); b.dust += Heroes.floorDust(b.floor); h.tower = Math.max(h.tower, b.floor); return prize; }
         for (int u = 0; u < 3; u++) { int left = b.survivors(u) + b.recovered(u); muster(u, left - count(u)); }
-        if (!b.won()) { mood = Math.max(0, mood - 12); return new long[4]; }
-        long[] loot = {(territory + 1) * 100L, 8L * territory, 40L * territory, 40L * territory};
+        if (!b.won()) { mood = Math.max(0, mood - 12); return new long[4]; } if (b.duel) { long g = Math.round(60L * b.land * (1 + b.extra(0))); gold += g; mood = Math.min(100, mood + 4); return new long[] {g, 0, 0, 0}; }
+        long[] loot = {Math.round((territory + 1) * 100L * (1 + b.extra(0))), 8L * territory, 40L * territory, 40L * territory};
         territory++; gold += loot[0]; iron += loot[1]; wood += loot[2]; food += loot[3]; mood = Math.min(100, mood + 8); return loot;
     }
 }

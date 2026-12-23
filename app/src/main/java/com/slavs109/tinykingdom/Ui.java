@@ -23,7 +23,7 @@ abstract class Ui {
         for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (X[j + 1] - X[j] > .01f && Y[i + 1] - Y[i] > .01f) g.part(s, U[j], V[i], U[j + 1] - U[j], V[i + 1] - V[i], X[j], Y[i], X[j + 1], Y[i + 1], a);
     }
     void icon(Gfx g, String name, float x, float y, float size) { Sprite s = world.s("i_" + name); if (s == null) return; float q = size * 1.12f / Math.max(s.w, s.h); g.part(s, 0, 0, s.w, s.h, x - s.w * q / 2, y - s.h * q / 2, x + s.w * q / 2, y + s.h * q / 2, 1); }
-    void face(Gfx g, String who, float x, float y, float size) { nine(g, "slot", x - size / 2, y - size / 2, x + size / 2, y + size / 2, 12, 1); Sprite s = world.s("face_" + who); float q = size - 5; g.part(s, 0, 0, s.w, s.h, x - q / 2, y - q / 2, x + q / 2, y + q / 2, 1); }
+    void face(Gfx g, String who, float x, float y, float size) { nine(g, "slot", x - size / 2, y - size / 2, x + size / 2, y + size / 2, 12, 1); Sprite s = world.s("face_" + (who.equals("king") ? world.dolls.you : who)); if (s == null) return; float q = size - 5; g.part(s, 0, 0, s.w, s.h, x - q / 2, y - q / 2, x + q / 2, y + q / 2, 1); }
     boolean button(Gfx g, String id, String label, String color, float l, float t, float r, float b, String aria, Runnable a) {
         boolean down = id.equals(pressed); float s = down ? .94f : 1, x = (l + r) / 2, y = (t + b) / 2; g.push(); g.move(x, y); g.scale(s, s); if (down) g.turn(-1.2f); g.move(-x, -y); nine(g, "btn_" + color, l, t, r, b, 14, 1);
         float sz = Math.min(19, (b - t) * .44f); while (sz > 10 && g.width(label, sz, Gfx.TITLE) > r - l - 15) sz -= .5f; g.text(label, x, y + sz * .33f - 1.5f, sz, CREAM, Gfx.CENTER, Gfx.TITLE, 0xd046303c); g.pop(); hit(id, aria == null ? label : aria, l, t, r, b, a); return down;

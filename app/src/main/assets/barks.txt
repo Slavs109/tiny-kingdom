@@ -2,7 +2,7 @@
 villager day Lovely morning for a stroll!
 villager night Is that owl looking at me?
 villager any I'd wave, but my arms are pinned.
-villager happy Best king we've ever had!
+villager happy Best turnip man we've ever had!
 villager sad Everything costs more these days.
 villager hungry My tummy is rumbling...
 villager rain Paper and rain. Brilliant.
@@ -33,7 +33,9 @@ trader day Rugs! Spoons! Slightly used cheese!
 trader happy Business is blooming!
 king day I do like it here.
 king night Has anyone seen my slippers?
-king rain The crown is going rusty.
+king rain My turnips will like this.
+king any I still check the turnips first.
+king happy Not bad, for a turnip patch.
 king any Pip? Where's Pip?
 builder any Is that straight? Tilt your head.
 builder day One more brick...

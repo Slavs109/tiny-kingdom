@@ -6,18 +6,18 @@ import java.util.Random;
 
 /** The paper theatre: plays a Battle turn by turn. Tap as the ring closes to strike harder or block. */
 final class Stage {
-    static final int OPEN = 0, CHOOSE = 1, AIM = 2, ACT = 3, FOE = 4, BOW = 5, DONE = 6, MAGIC = 7, CALL = 8, SIT = 9, TICK = 10;
+    static final int OPEN = 0, CHOOSE = 1, AIM = 2, ACT = 3, FOE = 4, BOW = 5, DONE = 6, MAGIC = 7, CALL = 8, SIT = 9, TICK = 10, TRICK = 11;
     static final float LEN = 1.45f, HIT = .78f, LATE = .11f;
     /** AIM holds an order for a squad, or CAST + n for a spell. */
     private static final int CAST = 100;
 
     final Battle b; private final World world; private final Platform os; private final Ui ui; private final Puppet dolls; private final Random rnd = new Random(3);
-    int phase = OPEN, who, cmd, target; float t, time; boolean auto, fast; private float tap = -1, curtain = 1, shake, noteT, hold, punch, slow, flashT, cut; private double timing = 1; private boolean struck, sitting, launched; private int foeAim = -1, menu, noteColor, flashColor, spell; private String note = "", cutName = "", cutFace = "", cutSub = ""; private Heroes.Move act;
+    int phase = OPEN, who, cmd, target; float t, time; boolean auto, fast; private float tap = -1, curtain = 1, shake, noteT, hold, punch, slow, flashT, cut; private double timing = 1; private boolean struck, sitting, launched; private int foeAim = -1, menu, noteColor, flashColor, spell; private String taunt = ""; private int tricked; private String note = "", cutName = "", cutFace = "", cutSub = ""; private Heroes.Move act;
     private List<Battle.Blow> blows;
     private final float[] flash = new float[8], shownHp = new float[8], icy = new float[8];
-    float vw = 400, vh = 800; private float ground, unit = 1;
+    private final String place; float vw = 400, vh = 800; private float ground, unit = 1;
 
-    Stage(Battle b, World world, Platform os, Ui ui) { this.b = b; this.world = world; this.os = os; this.ui = ui; dolls = world.dolls; prepare(os, world, country(b.land)); os.ready("magic"); os.ready("myth"); java.util.Arrays.fill(shownHp, 1); }
+    Stage(Battle b, World world, Platform os, Ui ui) { this.b = b; this.world = world; this.os = os; this.ui = ui; dolls = world.dolls; place = b.mission >= 0 ? Missions.place(b.mission) : country(b.land); prepare(os, world, place); os.ready("magic"); os.ready("myth"); if (b.rival != null) taunt = Rivals.taunt(b.rival); java.util.Arrays.fill(shownHp, 1); }
     private void sound(String s, float v) { os.sound(s, v * world.sfx); }
 
     // ------------------------------------------------------------------ flow
@@ -27,11 +27,11 @@ final class Stage {
         for (int i = 0; i < 8; i++) { flash[i] = Math.max(0, flash[i] - dt * 2.4f); Battle.Squad s = squad(i); if (s != null) { float v = (float) (s.hp / s.full()); shownHp[i] += (v - shownHp[i]) * Math.min(1, dt * 7); icy[i] += ((s.alive() && s.stun > 0 ? 1 : 0) - icy[i]) * Math.min(1, dt * 6); embers(i, s, dt); } }
         curtain += ((phase == DONE || phase == BOW && t > 2.1f ? 1 : 0) - curtain) * Math.min(1, dt * 4.5f);
         switch (phase) {
-            case OPEN: if (t > 1.5f) turn(0); break;
+            case OPEN: if (t > (taunt.isEmpty() ? 1.5f : 4.2f)) opening(); break;
             case CHOOSE: if (auto && t > .16f) { if (b.canCall()) { call(); break; } int w = b.wish(); if (w >= 0) { cast(w, -1); break; } int[] o = b.suggest(who); command(o[0], o[1]); } break;
             case ACT: case FOE: case MAGIC: case CALL: if (!launched && t > hit() * .55f) { launched = true; launch(); } if (!struck && t >= hit() + (timed() ? LATE : 0)) land(); if (t >= len()) next(); break;
             case SIT: if (t > .8f) next(); break;
-            case TICK: if (t > .75f) after(); break;
+            case TICK: if (t > .75f) after(); break; case TRICK: if (!struck && t > .45f) { struck = true; for (Battle.Blow q : fetch) show(q, .8f); if (b.pal() == 0) sound("wood", .5f); else sound("coin", .5f); } if (t > 1.0f) { if (b.over()) finish(); else turn(0); } break;
             case BOW: if (b.won() && (int) ((t - dt) * 7) != (int) (t * 7) && t < 2.2f) confetti(rnd.nextFloat() * vw, vh * .15f, 6); if (t > 2.8f) { phase = DONE; t = 0; } break;
             default:
         }
@@ -39,15 +39,18 @@ final class Stage {
     private float hit() { return phase == CALL ? 1.25f : phase == MAGIC ? .85f : HIT; }
     private float len() { return phase == CALL ? 2.4f : phase == MAGIC ? 1.7f : LEN + (act != null && act.aim != Heroes.ONE && phase == ACT ? .2f : 0); }
     private void go(int p) { phase = p; t = 0; tap = -1; timing = 1; struck = launched = false; blows = null; act = null; }
+    private List<Battle.Blow> fetch = new ArrayList<>();
+    /** The pet has its moment before the first order of a round. */
+    private void opening() { if (tricked != b.round) { tricked = b.round; List<Battle.Blow> f = b.trick(); if (f != null) { fetch = f; go(TRICK); say(Heroes.PAL_NAME[b.pal()] + ": " + new String[] {"Woof!", "Look what I found", "Mlem", "Prickle!", "Boo!", "Hoo!"}[b.pal()], 0xffffe9a8); return; } } turn(0); }
     private void turn(int i) { while (i < b.us.length && !b.us[i].alive()) i++; if (b.over()) { finish(); return; } if (i >= b.us.length) { foe(0); return; } who = i; sitting = true; if (b.skips(b.us[i])) { go(SIT); say(b.us[i].name + (b.us[i].hero < 0 ? " cannot move!" : " can't move!"), 0xffbfe6ff); return; } sitting = false; menu = 0; go(CHOOSE); }
     private void foe(int i) {
         while (i < b.them.length && !b.them[i].alive()) i++; if (b.over()) { finish(); return; }
         if (i >= b.them.length) { List<Battle.Blow> burn = b.nextRound(); go(TICK); for (Battle.Blow q : burn) show(q, .7f); if (!burn.isEmpty()) { sound("wood", .6f); return; } after(); return; }
         who = i; if (b.skips(b.them[i])) { go(SIT); sitting = false; phase = SIT; say(b.them[i].name + " can't move!", 0xffbfe6ff); foeAim = -2; return; } foeAim = b.foeTarget(i); go(FOE); if (b.sweeps(i)) { act = Battle.curse(b.them[i]); cutIn(b.them[i].look, b.them[i].name, "A blow for everyone!", .75f); }
     }
-    private void after() { if (b.over()) { finish(); return; } say("Round " + b.round, 0xffffffff); turn(0); }
+    private void after() { if (b.over()) { finish(); return; } say("Round " + b.round, 0xffffffff); opening(); }
     private void next() { if (phase == MAGIC || phase == CALL) { if (b.over()) finish(); else { go(CHOOSE); menu = 0; } } else if (phase == ACT || phase == SIT && sitting) turn(who + 1); else foe(who + 1); }
-    private void finish() { go(BOW); say(b.won() ? b.floor > 0 ? "Floor " + b.floor + " cleared!" : "Victory!" : b.fled ? "Retreat!" : "Defeated...", b.won() ? 0xffffdc6b : 0xffd8d8ff); if (b.won()) sound("achievement", .7f); else sound("defeat", .8f); }
+    private void finish() { go(BOW); say(b.won() ? b.mission >= 0 ? "Onward!" : b.floor > 0 ? "Floor " + b.floor + " cleared!" : "Victory!" : b.fled ? "Retreat!" : "Defeated...", b.won() ? 0xffffdc6b : 0xffd8d8ff); if (b.won()) sound("achievement", .7f); else sound("defeat", .8f); }
     private int foesLeft() { int n = 0; for (Battle.Squad s : b.them) if (s.alive()) n++; return n; }
     void command(int c, int aim) {
         if (phase != CHOOSE || !b.can(who, c)) return; if (c == Battle.SPECIAL) c = Battle.MORE; cmd = c; if (b.needsTarget(who, c) && aim < 0 && foesLeft() > 1) { phase = AIM; t = 0; return; } aim(aim < 0 ? b.firstFoe() : aim);
@@ -63,7 +66,7 @@ final class Stage {
     private void cutIn(String look, String name, String sub, float seconds) { cut = seconds; cutTotal = seconds; cutFace = look; cutName = name; cutSub = sub; sound("recruit", .6f); os.haptic(1); } private float cutTotal = 1;
     boolean timed() { return phase == FOE || phase == ACT && (cmd == Battle.ATTACK || act != null && act.power > 0); }
     /** A tap anywhere while a blow is on its way. */
-    void tap() { if (cut > 0 || !timed() || tap >= 0 || struck || t <= .22f) return; tap = t; float e = Math.abs(t - HIT); boolean foe = phase == FOE; if (e < .085f) { timing = foe ? .65 : 1.3; say(foe ? "Perfect block!" : "Perfect!", 0xffffdc6b); sound("coin", .8f); } else if (e < .19f) { timing = foe ? .82 : 1.15; say(foe ? "Blocked!" : "Good!", 0xffb9f0a0); sound("tap", .8f); } else say("Too soon", 0xffd8d8ff); os.haptic(1); }
+    void tap() { if (cut > 0 || !timed() || tap >= 0 || struck || t <= .22f) { if (phase == OPEN && t > .8f && !taunt.isEmpty()) t = 9; return; } tap = t; float e = Math.abs(t - HIT); boolean foe = phase == FOE; if (e < .085f) { timing = foe ? .65 : 1.3; say(foe ? "Perfect block!" : "Perfect!", 0xffffdc6b); sound("coin", .8f); } else if (e < .19f) { timing = foe ? .82 : 1.15; say(foe ? "Blocked!" : "Good!", 0xffb9f0a0); sound("tap", .8f); } else say("Too soon", 0xffd8d8ff); os.haptic(1); }
     void flee() { if (phase == CHOOSE || phase == AIM) { b.fled = true; finish(); } }
     /** Ends the show at once; the rules play out the rest. */
     void skip() { b.finish(); phase = DONE; }
@@ -90,8 +93,8 @@ final class Stage {
     private void show(Battle.Blow q, float k) {
         int n = at(q.on); if (n < 0) return; float X = x(n), Y = y(n) - 52 * unit * size(n);
         if (q.heal) { if (q.damage > 0) pop(null, "+" + q.damage, X, Y - 20, 0, -34, 1.1f, 22).tint = 0xffb9f0a0; for (int i = 0; i < 6; i++) add(i % 2 == 0 ? "heart" : "spark", X + rnd(-26, 26), Y + rnd(0, 40), 0, rnd(-90, -40), 0, rnd(.7f, 1.2f), .55f, .3f, 0, 1).delay = i * .05f; if (q.mark.equals("back")) { pop(null, "Back again!", X, Y - 46, 0, -20, 1.2f, 17); burst("holy", X, Y, 1); } return; }
-        flash[n] = 1; if (q.damage == 0) pop(null, "Shielded", X, Y - 20, 0, -26, .9f, 16); else pop("boom", "" + q.damage, X, Y, 0, -18, .75f, k * (1 + (q.edge > 1 ? .25f : 0) + (q.crit ? .45f : 0))); if (q.crit) pop(null, "Critical!", X, Y - 58, 0, -30, 1.0f, 19).tint = 0xffffdc6b; else if (q.edge > 1) pop(null, "Strong!", X, Y - 44, 0, -26, .9f, 15); else if (q.edge < 1) pop(null, "Weak", X, Y - 40, 0, -20, .9f, 13);
-        if (!q.mark.isEmpty() && k == 1) { String w = q.mark.equals("burn") ? "Burning!" : q.mark.equals("weak") ? "Weakened!" : q.mark.equals("frozen") ? "Frozen!" : "Stunned!"; Bit c = pop(null, w, X, Y + 34, 0, -12, 1.2f, 15); c.tint = q.mark.equals("burn") ? 0xffffb27a : q.mark.equals("frozen") ? 0xffbfe6ff : 0xffe4c8ff; c.delay = .25f; }
+        flash[n] = 1; if (q.damage == 0) pop(null, "Shielded", X, Y - 20, 0, -26, .9f, 16); else pop("boom", "" + q.damage, X, Y, 0, -18, .75f, k * (1 + (q.edge > 1 ? .25f : 0) + (q.crit ? .45f : 0))); if (q.crit) pop(null, "Critical!", X, Y - 58, 0, -30, 1.0f, 19).tint = 0xffffdc6b; else if (q.edge > 1) pop(null, "Strong!", X, Y - 44, 0, -26, .9f, 15); else if (q.edge < 1) pop(null, "Weak", X, Y - 40, 0, -20, .9f, 13); if (!q.say.isEmpty()) pop(null, q.say, X, Y - 74, 0, -16, 1.2f, 16).tint = q.say.startsWith("N") ? 0xffffdc6b : 0xffd8d8ff;
+        if (q.mark.equals("storm")) { burst("bolt", X, Y, 1); return; } if (!q.mark.isEmpty() && k == 1) { String w = q.mark.equals("burn") ? "Burning!" : q.mark.equals("weak") ? "Weakened!" : q.mark.equals("frozen") ? "Frozen!" : "Stunned!"; Bit c = pop(null, w, X, Y + 34, 0, -12, 1.2f, 15); c.tint = q.mark.equals("burn") ? 0xffffb27a : q.mark.equals("frozen") ? 0xffbfe6ff : 0xffe4c8ff; c.delay = .25f; }
         if (k < 1) for (int i = 0; i < 5; i++) add("flame", X + rnd(-22, 22), Y + 36, 0, rnd(-120, -60), 0, .6f, .6f, .2f, 0, 1); confetti(X, Y, q.crit ? 12 : 6); for (int m = 0; m < Math.min(3, q.fell); m++) if (!Puppet.mythical(q.on.look)) { Bit c = add("@" + q.on.look, X + (m - 1) * 16, y(n), n >= 4 ? 52 : -52, -140, 330, 1, size(n), size(n), n >= 4 ? 230 : -230, 1); c.flip = n < 4; }
     }
     /** The look of each kind of magic as it lands. */
@@ -147,8 +150,8 @@ final class Stage {
     // ------------------------------------------------------------------ drawing, in dp
     void draw(Gfx g, float w, float h, float top, float bottom) {
         vw = w; vh = h; boolean wide = w > h; ground = wide ? h * .40f : Math.min(h * .48f, h - ui.inB - 420); unit = wide ? .66f : World.clamp(w / 411, .8f, 1.5f) * .66f; float k = shake > 0 ? Puppet.sin(time * 60) * shake * 4 : 0, z = 1 + .05f * punch * punch + (phase == CALL ? .05f * Puppet.ease(t / .6f) * (1 - Puppet.ease((t - 1.9f) / .4f)) : 0), fx = w * (phase == FOE ? .35f : .62f), fy = ground + 40;
-        g.push(); g.move(fx + k, fy + k * .4f); g.scale(z, z); g.move(-fx, -fy); scene(g, w, h, ground, time, world, country(b.land), phase == MAGIC || phase == CALL ? .55f * Puppet.ease(t * 3) * (1 - Puppet.ease((t - len() + .35f) * 3)) : 0); drawBits(g, true); int[] ord = {0, 4, 1, 5, 2, 6, 3, 7}; int actor = phase == ACT ? who : phase == FOE ? 4 + who : -1; for (int n : ord) if (n != actor) group(g, n); if (actor >= 0) group(g, actor);
-        if (phase == CALL) creature(g); for (int n : ord) { status(g, n); meter(g, n); } drawBits(g, false); aimRing(g); g.pop(); if (flashT > 0) g.rect(0, 0, w, h, World.fade(0xff000000 | flashColor, flashT * flashT * .36f)); curtains(g, world, w, h, curtain, time); hud(g, top, bottom); if (cut > 0) cutScene(g, w, h);
+        g.push(); g.move(fx + k, fy + k * .4f); g.scale(z, z); g.move(-fx, -fy); scene(g, w, h, ground, time, world, place, phase == MAGIC || phase == CALL ? .55f * Puppet.ease(t * 3) * (1 - Puppet.ease((t - len() + .35f) * 3)) : 0); drawBits(g, true); int[] ord = {0, 4, 1, 5, 2, 6, 3, 7}; int actor = phase == ACT ? who : phase == FOE ? 4 + who : -1; for (int n : ord) if (n != actor) group(g, n); if (actor >= 0) group(g, actor);
+        pal(g); if (phase == CALL) creature(g); if (phase == OPEN && !taunt.isEmpty() && t > 1.1f) bubble(g); for (int n : ord) { status(g, n); meter(g, n); } drawBits(g, false); aimRing(g); g.pop(); if (flashT > 0) g.rect(0, 0, w, h, World.fade(0xff000000 | flashColor, flashT * flashT * .36f)); curtains(g, world, w, h, curtain, time); hud(g, top, bottom); if (cut > 0) cutScene(g, w, h);
     }
     /** A strip of card slides across with a portrait and the name of the move. */
     private void cutScene(Gfx g, float w, float h) {
@@ -186,6 +189,15 @@ final class Stage {
         Sprite s = world.s("curtain"); float cw = w * .5f + 14, edge = Math.min(34, w * .06f), x = -cw + edge + (cw - edge + 6) * Puppet.ease(c), sway = Puppet.sin(time * 1.3f) * 2; g.part(s, 0, 0, s.w, s.h, x, -12, x + cw + sway, h + 14, 1); g.push(); g.move(w, 0); g.scale(-1, 1); g.part(s, 0, 0, s.w, s.h, x, -12, x + cw + sway, h + 14, 1); g.pop();
     }
 
+    /** The pet waits by the hero, and bounds out for its trick. */
+    private void pal(Gfx g) {
+        if (!b.pals() || phase == DONE) return; int n = heroAt(); if (!b.us[n].alive() && phase != TRICK) return; float X = x(n) - 40 * unit, Y = y(n) + 7, u = phase == TRICK ? World.clamp(t / 1.0f, 0, 1) : 0, out = Puppet.ease(u * 2.2f) * (1 - Puppet.ease((u - .55f) * 2.2f)); if (phase == OPEN) X -= vw * .5f * (1 - Puppet.ease((t - .4f) / .9f)); boolean far = b.pal() == 0 || b.pal() == 4; float tx = far ? vw * .60f : X + 50 * unit, hop = phase == TRICK ? 26 * Math.abs(Puppet.sin(u * 9.4f)) : phase == BOW && b.won() ? 14 * Math.abs(Puppet.sin(time * 7)) : 0; X += (tx - X) * out; oval(g, X, Y + 1, 18 * unit, 5 * unit, 0x2a402838); dolls.beast(g, Heroes.PAL[b.pal()], time, 2, X, Y - hop, time * 13, phase == TRICK || phase == OPEN && t < 1.3f ? 1 : 0, u > .5f && far ? -1 : 1, unit * 1.15f, false);
+    }
+    /** What the captain has to say about last time. */
+    private void bubble(Gfx g) {
+        int n = -1; for (int i = 0; i < b.them.length; i++) if (b.them[i] == b.captain) n = 4 + i; if (n < 0) return; float z = Puppet.spring(Math.min(1, (t - 1.1f) * 2)), bw = Math.min(vw * .72f, 300), size = 16; String[] rows = Theatre.wrap(g, taunt, size, bw - 28); float bh = rows.length * 20 + 38, X = x(n), Y = y(n) - 118 * unit * size(n), l = World.clamp(X - bw * .75f, 26, vw - bw - 26), tp = Math.max(80, Y - bh - 8); if (vw > vh) { l = Math.max(26, X - bw - 64 * unit); tp = Math.max(14, Y - 6); X -= 34 * unit; Y += 20; }
+        g.push(); g.move(X, Y); g.scale(z, z); g.move(-X, -Y); float tail = World.clamp(X, l + 24, l + bw - 24); g.line(tail, tp + bh - 6, X, Y + 8, 15, Ui.EDGE); g.round(l - 2.4f, tp - 2.4f, l + bw + 2.4f, tp + bh + 2.4f, 16, Ui.EDGE); g.round(l, tp, l + bw, tp + bh, 14, 0xfffffdf6); g.line(tail, tp + bh - 8, X, Y + 6, 10, 0xfffffdf6); String name = b.rival.name(); g.text(name, l + 15, tp + 21, ui.fit(g, name, 15.5f, bw - 30, Gfx.TITLE), 0xffb04a5f, Gfx.LEFT, Gfx.TITLE, 0); for (int i = 0; i < rows.length; i++) g.text(rows[i], l + 15, tp + 41 + i * 20, size, Ui.INK, Gfx.LEFT, Gfx.BOLD, 0); g.pop(); ui.read(name + ": " + taunt, l, tp, l + bw, tp + bh);
+    }
     private void group(Gfx g, int n) {
         Battle.Squad s = squad(n); if (s == null || !s.alive() && !(struck && t < hit() + LATE + .05f)) return; boolean ours = n < 4, acting = (phase == ACT && ours || phase == FOE && !ours) && n % 4 == who; float X = x(n), Y = y(n), dir = ours ? 1 : -1, z = unit * size(n); int show = s.boss || s.hero >= 0 ? 1 : s.start <= 4 ? s.men : Math.max(1, (int) Math.ceil(4.0 * s.men / s.start)); show = Math.min(show, s.kind == Battle.HORSE && s.hero < 0 ? 2 : 4);
         if (phase == OPEN) X += -dir * (vw * .55f) * (1 - Puppet.ease((t - .12f * (n % 4)) / .95f));
@@ -201,7 +213,7 @@ final class Stage {
             else if (melee) { boolean back = t > HIT + .30f; if (t < HIT * .30f || t < HIT * .62f && !(act != null)) p = dolls.walk(time, seed, t * 17, 1); else if (back) { p = dolls.walk(time, seed, t * 17, World.clamp((len() - t) * 9, 0, 1)); face = -dir * World.clamp(t < len() - .13f ? (t - HIT - .30f) * 12 - 1 : (len() - t) * 15 - 1, -1, 1); } else if (all) { p = dolls.whirl(time, seed, u); face = dir * (float) Math.cos((t - HIT * .3f) * 26); } else if (act != null && s.kind != Battle.HORSE) p = dolls.leap(time, seed, u); else p = dolls.strike(time, seed, World.clamp((t - HIT * .62f) / (HIT * .38f + .28f), 0, 1)); }
             else if (shoot) { p = dolls.rest(time, seed); float q = World.clamp(t / HIT, 0, 1.4f); p.thrust = q < .62f ? .01f + q : .4f; p.arm2 = q < .62f ? 1.2f - q * 1.1f : 1.3f; p.lean = q < .62f ? -.1f * q : .06f; if (act != null) p.lift = 26 * Puppet.sin(World.clamp(q / 1.1f, 0, 1) * 3.1416f); }
             else if (spell || acting && cmd == Battle.RALLY) p = dolls.cast(time, seed, World.clamp(t / HIT * .55f, 0, 1.25f)); else if (phase == MAGIC && ours && s.hero >= 0) p = dolls.cast(time, seed, World.clamp(t / hit() * .55f, 0, 1.25f)); else if (flash[n] > 0) { p = dolls.hurt(time, seed, 1 - flash[n]); gx -= dir * 12 * flash[n]; } else if (s.guard) p = dolls.block(still, seed); else if (phase == CALL && !ours && !struck) p = dolls.cower(time, seed); else if (s.weak > 0) { p = dolls.rest(still, seed); p.tilt -= .2f; p.lean = .08f; p.stretch *= .96f; } else if (pick) { p = dolls.rest(time, seed); p.lift = 3 * Math.abs(Puppet.sin(time * 5)); } else p = dolls.rest(still, seed);
-            dolls.draw(g, s.look, p, gx, gy, z, face, 1);
+            if (s == b.captain && b.rival.mark >= 0) p.wear = Rivals.WEAR[b.rival.mark]; dolls.draw(g, s.look, p, gx, gy, z, face, 1);
         }
         if (shoot && t > HIT * .62f && t < HIT + .03f) { float q = (t - HIT * .62f) / (HIT * .38f); boolean many = act != null && act.aim == Heroes.FOES; Battle.Squad[] line = ours ? b.them : b.us; for (int i = 0; i < line.length; i++) { int at = (ours ? 4 : 0) + i; if (!line[i].alive() || !many && at != aimed) continue; for (int a = 0; a < 3; a++) { float qq = World.clamp(q * 1.12f - a * .06f, 0, 1), sx = X + dir * 24 * z, sy = Y - 46 * z, ex = x(at), ey = y(at) - 46 * unit * size(at), H = many ? 130 : 46, px = sx + (ex - sx) * qq, py = sy + (ey - sy) * qq - H * 4 * qq * (1 - qq) * .8f - a * 7, slope = (ey - sy) - H * 3.2f * (1 - 2 * qq); g.push(); g.move(px, py); g.turn((float) Math.toDegrees(Math.atan2(slope, ex - sx))); if (act != null && act.fx.equals("fire")) { g.push(); g.turn(90); g.sprite(world.s("flame"), 0, 0, .55f, 1, false); g.pop(); } g.sprite(world.s("arrow"), 0, 0, .62f, 1, false); g.pop(); } } }
     }
@@ -223,7 +235,7 @@ final class Stage {
 
     private void hud(Gfx g, float top, float bottom) {
         float w = vw, h = vh; boolean wide = w > h; Sprite v = world.s("valance"); if (!wide) { float vh_ = 74 + top; g.part(v, 0, 0, v.w, v.h, -8, -vh_ * .30f, w + 8, vh_ * .82f, 1); }
-        if (phase == OPEN || phase == BOW || phase == DONE) { if (phase != DONE && t > .15f) { String s = phase == OPEN ? b.floor > 0 ? "The Paper Tower, floor " + b.floor : "Battle for land " + (b.land + 1) : note; float z = Puppet.spring(Math.min(1, (t - .15f) * 2)); g.push(); g.move(w / 2, h * .34f); g.scale(z, z); ui.ribbon(g, s, 0, 0); g.pop(); ui.read(s, w / 2 - 100, h * .34f - 20, w / 2 + 100, h * .34f + 20); } return; }
+        if (phase == OPEN || phase == BOW || phase == DONE) { if (phase != DONE && t > .15f && (phase != OPEN || taunt.isEmpty() || t < 1.1f)) { String s = phase == OPEN ? b.mission >= 0 ? Missions.name(b.mission) + ", " + (b.step + 1) + " of " + Missions.STEPS : b.duel ? b.rival.name() : b.floor > 0 ? "The Paper Tower, floor " + b.floor : "Battle for land " + (b.land + 1) : note; float z = Puppet.spring(Math.min(1, (t - .15f) * 2)); g.push(); g.move(w / 2, h * .34f); g.scale(z, z); ui.ribbon(g, s, 0, 0); g.pop(); ui.read(s, w / 2 - 100, h * .34f - 20, w / 2 + 100, h * .34f + 20); } return; }
         float ty = top + (wide ? 18 : 74); g.round(w / 2 - 42, ty - 14, w / 2 + 42, ty + 9, 11, 0xffffffff); g.round(w / 2 - 40, ty - 12, w / 2 + 40, ty + 7, 9, Ui.EDGE); g.text("Round " + b.round, w / 2, ty + 2.6f, 14, Ui.CREAM, Gfx.CENTER, Gfx.TITLE, 0);
         if (noteT > 0) { float z = Puppet.spring(Math.min(1, (1.1f - noteT) * 4)); g.push(); g.move(w / 2, ground - (wide ? 118 : 172)); g.scale(z, z); g.text(note, 0, 0, ui.fit(g, note, 28, w - 40, Gfx.TITLE), World.fade(noteColor, Math.min(1, noteT * 4)), Gfx.CENTER, Gfx.TITLE, World.fade(Ui.EDGE, Math.min(1, noteT * 4))); g.pop(); }
         float ph = wide ? 92 : 176, L = Math.max(ui.inL + 10, w / 2 - (wide ? 350 : 195)), R = w - Math.max(ui.inR + 10, w / 2 - (wide ? 350 : 195)), B = h - bottom - 10, T = B - ph; ui.nine(g, "panel", L, T, R, B, 26, 1);
@@ -231,7 +243,7 @@ final class Stage {
         float sy = T - 11; int full = b.maxMana(); float sw = Battle.MAX_SPIRIT * 17 + 12; g.round(L + 6, sy - 15, L + 10 + sw, sy + 13, 13, 0xffffffff); g.round(L + 8, sy - 13, L + 8 + sw, sy + 11, 11, Ui.EDGE); for (int i = 0; i < Battle.MAX_SPIRIT; i++) { float X = L + 23 + i * 17; if (i < b.spirit) ui.icon(g, "star", X, sy - 1, 17); else g.circle(X, sy - 1, 4, 0x50ffffff); } ui.read("Courage " + b.spirit + " of " + Battle.MAX_SPIRIT, L + 8, sy - 15, L + 8 + sw, sy + 13);
         float ml = L + 16 + sw; g.round(ml - 2, sy - 15, ml + 52, sy + 13, 13, 0xffffffff); g.round(ml, sy - 13, ml + 50, sy + 11, 11, 0xff4a3d78); ui.icon(g, "mana", ml + 13, sy - 1, 18); g.text(b.mana + "/" + full, ml + 24, sy + 4, 13, Ui.CREAM, Gfx.LEFT, Gfx.TITLE, 0); ui.read("Mana " + b.mana + " of " + full, ml, sy - 15, ml + 52, sy + 13);
         float bx = R - 6; ui.button(g, "auto_battle", "Auto", auto ? "green" : "blue", bx - 60, sy - 24, bx, sy + 15, auto ? "Auto battle, on" : "Auto battle", () -> auto = !auto); bx -= 64; ui.button(g, "battle_speed", fast ? "x2" : "x1", fast ? "amber" : "blue", bx - 40, sy - 24, bx, sy + 15, fast ? "Double speed, on" : "Double speed", () -> { fast = !fast; os.put("battle_fast", fast ? 1 : 0); }); bx -= 44; ui.button(g, "flee", "Flee", "gray", bx - 52, sy - 24, bx, sy + 15, "Retreat from battle", this::flee);
-        boolean mine = phase == CHOOSE || phase == AIM; if (!mine) { String s = phase == FOE ? (auto ? b.them[who].name + (b.them[who].boss ? " attacks!" : " attack!") : "Tap when the ring closes to block!") : phase == MAGIC || phase == CALL ? act == null ? "" : act.gives : phase == TICK ? "The fire bites" : phase == SIT ? note : timed() && !auto ? "Tap when the ring closes to hit harder!" : b.us[Math.min(who, b.us.length - 1)].name + "!"; g.text(s, w / 2, (T + B) / 2 + 6, ui.fit(g, s, 19, R - L - 40, Gfx.TITLE), Ui.INK, Gfx.CENTER, Gfx.TITLE, 0); ui.read(s, L, T, R, B); return; }
+        boolean mine = phase == CHOOSE || phase == AIM; if (!mine) { String s = phase == FOE ? (auto ? b.them[who].name + (b.them[who].boss ? " attacks!" : " attack!") : "Tap when the ring closes to block!") : phase == MAGIC || phase == CALL ? act == null ? "" : act.gives : phase == TICK ? "The round ends" : phase == TRICK ? Heroes.PAL_NAME[b.pal()] + " " + Heroes.PAL_TRICK[b.pal()].toLowerCase(java.util.Locale.ROOT) : phase == SIT ? note : timed() && !auto ? "Tap when the ring closes to hit harder!" : b.us[Math.min(who, b.us.length - 1)].name + "!"; g.text(s, w / 2, (T + B) / 2 + 6, ui.fit(g, s, 19, R - L - 40, Gfx.TITLE), Ui.INK, Gfx.CENTER, Gfx.TITLE, 0); ui.read(s, L, T, R, B); return; }
         Battle.Squad s = b.us[who]; if (phase == AIM) { aimPanel(g, s, w, T, B, wide); return; }
         if (menu > 0) { choices(g, L, T, R, B, wide); return; }
         String who_ = (s.hero >= 0 ? s.name : s.men + " " + s.name) + ", your orders?"; if (wide) { g.text(who_, L + 22, T + 26, 16, Ui.INK, Gfx.LEFT, Gfx.TITLE, 0); } else { ui.face(g, s.look, L + 38, T + 37, 44); g.text(who_, L + 70, T + 34, ui.fit(g, who_, 18, R - L - 90, Gfx.TITLE), Ui.INK, Gfx.LEFT, Gfx.TITLE, 0); g.text(new String[] {"Strong against horses", "Strong against spears", "Strong against bows"}[s.kind], L + 70, T + 52, 13.5f, Ui.INK2, Gfx.LEFT, Gfx.BOLD, 0); }

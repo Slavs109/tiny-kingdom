@@ -31,7 +31,7 @@ public class StoryTest {
                 default: assertEquals(at, ':', l.op); speech = true; assertTrue(at, l.text.length() <= 190); } if (l.pick > 0) assertTrue(at + " answers a choice", choices >= l.pick); }
             assertTrue(t.id + " says something", speech); assertTrue(t.id + " choices", choices == 0 || choices == 2); if (t.guest()) assertEquals(t.id + " offers a choice", 2, choices);
         }
-        assertEquals(19, chapters); assertEquals(27, folk); assertEquals(20, guests);
+        assertEquals(19, chapters); assertEquals(31, folk); assertEquals(20, guests);
     }
     @Test public void theWholeStoryCanBeHeard() {
         for (int way = 1; way <= 2; way++) { Story s = new Story(read("story.txt")); Kingdom k = rich(1); Progress p = new Progress(); int last = -1; for (int land = 1; land <= 100; land++) { k.territory = land; k.knights = 10; p.trips = 12; for (Story.Tale t; (t = s.chapter(k, p)) != null; ) { assertTrue(s.finish(t, choice(t) ? way : 0, k, 5)); assertFalse("pays once", s.finish(t, 0, k, 5)); } for (Story.Tale t : s.tales) if (!t.guest() && !t.main() && !s.seen(t.id) && s.ready(t, k, p)) s.finish(t, choice(t) ? way : 0, k, 5); } for (Story.Tale t : s.tales) if (!t.guest()) assertTrue("never told: " + t.id, s.seen(t.id)); assertEquals("all six pages", 63, k.pages); assertTrue(k.mood <= 100); }

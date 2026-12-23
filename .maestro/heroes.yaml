@@ -1,5 +1,5 @@
 appId: com.slavs109.tinykingdom
-name: Heroes, creatures, magic, the tower and the daily gift, kept after a restart
+name: Heroes, pets, creatures, magic, the bag and the daily gift, kept after a restart
 ---
 - launchApp:
     clearState: true
@@ -16,9 +16,18 @@ name: Heroes, creatures, magic, the tower and the daily gift, kept after a resta
     timeout: 60000
 - tapOn: "Heroes"
 - extendedWaitUntil:
-    visible: "King Bram, level 1"
+    visible: "Bram, level 1"
     timeout: 15000
 - takeScreenshot: 30-heroes
+- tapOn: "Open the bag"
+- extendedWaitUntil:
+    visible: "Artifacts"
+    timeout: 10000
+- takeScreenshot: 34b-bag
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Wren, not met yet"
+    timeout: 10000
 - tapOn: "Wren, not met yet"
 - extendedWaitUntil:
     visible: "Twin arrows.*"
@@ -34,10 +43,12 @@ name: Heroes, creatures, magic, the tower and the daily gift, kept after a resta
     visible: "Ember, Burns one foe, at crown level 2"
     timeout: 10000
 - takeScreenshot: 33-magic
-- tapOn: "Tower"
-- waitForAnimationToEnd:
-    timeout: 2000
-- takeScreenshot: 34-tower
+- tapOn: "Pets"
+- extendedWaitUntil:
+    visible: "Button travels with you"
+    timeout: 10000
+- tapOn: "Stroke Button"
+- takeScreenshot: 34-pets
 - tapOn: "Close"
 - tapOn: "Crown level 1, gift ready"
 - extendedWaitUntil:

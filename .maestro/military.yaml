@@ -46,14 +46,14 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 - tapOn: "Attack"
 # One foe squad needs no aiming: the blow lands and the hero is asked next
 - extendedWaitUntil:
-    visible: "King Bram, your orders.*"
+    visible: "Bram, your orders.*"
     timeout: 20000
 - tapOn: "Special moves"
 - extendedWaitUntil:
-    visible: "Royal decree.*"
+    visible: "Follow me!.*"
     timeout: 10000
 - takeScreenshot: 08b-specials
-- tapOn: "Royal decree.*"
+- tapOn: "Follow me!.*"
 - tapOn: "Auto battle"
 - extendedWaitUntil:
     visible: "Territory conquered"
