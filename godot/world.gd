@@ -5,15 +5,47 @@ var names := ["Mara", "Osric", "Bram", "Ada", "Silas", "Rowan"]
 var citizens: Array[Vector2] = []
 var elapsed := 0.0
 var status: Label
+var town = preload("res://town.gd").new()
+var clock := 0.0
+var selected := -1
+var hud: Label
+var gift_button: Button
+var pet_position := Vector2(514,370)
 func _ready():
+	town.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
 	status = Label.new()
 	status.position = Vector2(20, 15)
 	status.text = "Tiny Kingdom | Tap the path to walk, or a villager to talk"
 	add_child(status)
+	hud = Label.new()
+	hud.position = Vector2(20,42)
+	add_child(hud)
+	gift_button = Button.new()
+	gift_button.text = "Give 10 gold"
+	gift_button.position = Vector2(760,12)
+	gift_button.disabled = true
+	gift_button.pressed.connect(give_gift)
+	add_child(gift_button)
+	update_hud()
 func _process(delta):
 	elapsed += delta
+	clock += delta
+	if clock >= 5.0:
+		clock -= 5.0
+		town.advance()
+		town.save_game()
+		update_hud()
+	for i in range(citizens.size()):
+		var target := Vector2(90+i*150, 350)
+		match town.people[i].activity:
+			"Sleeping": target.y = 280
+			"Working": target.y = 305
+			"Eating": target.y = 400
+			"Socializing": target = Vector2(420+i*24,450)
+		citizens[i] = citizens[i].move_toward(target, 35*delta)
+	pet_position = pet_position.move_toward(ruler+Vector2(34,10), 115*delta)
 	ruler = ruler.move_toward(destination, 140 * delta)
 	queue_redraw()
 func _unhandled_input(event):
@@ -24,7 +56,9 @@ func _unhandled_input(event):
 func choose(point: Vector2):
 	for i in range(citizens.size()):
 		if point.distance_to(citizens[i]) < 32:
-			status.text = names[i] + ": " + ["One day I shall own this town.", "Taxes are a creative form of theft.", "Lovely weather for a funeral.", "The pigeons know too much.", "No refunds, Your Majesty.", "I found a cursed spoon."][i]
+			selected = i
+			gift_button.disabled = false
+			status.text = names[i] + ": " + ["One day I shall own this town.", "Taxes are a creative form of theft.", "Lovely weather for a funeral.", "The pigeons know too much.", "No refunds, Your Majesty.", "I found a cursed spoon."][i] + " | " + str(town.people[i].activity) + " | Trust " + str(town.people[i].trust)
 			return
 	destination = Vector2(clampf(point.x, 30, 930), clampf(point.y, 260, 500))
 func person(at: Vector2, coat: Color, royal: bool):
@@ -54,9 +88,19 @@ func _draw():
 		draw_rect(Rect2(x+15,177,25,24),Color("#f5d878"))
 		person(citizens[i],Color.from_hsv(float(i)/6,0.45,0.75),false)
 	person(ruler,Color("#9d403e"),true)
-	var dog = ruler + Vector2(34,10)
+	var dog = pet_position
 	draw_circle(dog,13,Color("#302a25"))
 	draw_circle(dog+Vector2(6,0),8,Color("#f4e6bd"))
 	draw_circle(dog+Vector2(13,-5),8,Color("#302a25"))
 	draw_circle(dog+Vector2(10,-13),4,Color("#302a25"))
 	draw_circle(dog+Vector2(17,-13),4,Color("#302a25"))
+
+func update_hud():
+	hud.text = "Day %d  %02d:00  |  Gold %d  |  Food %d" % [town.day+1,town.hour,town.gold,town.food]
+func give_gift():
+	if town.gift(selected):
+		status.text = names[selected] + " remembers your generosity."
+		town.save_game()
+	else:
+		status.text = "Not enough gold."
+	update_hud()
