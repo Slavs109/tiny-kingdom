@@ -6,6 +6,7 @@ var citizens: Array[Vector2] = []
 var elapsed := 0.0
 var status: Label
 var town = preload("res://town.gd").new()
+var heroes = preload("res://heroes.gd").new()
 var clock := 0.0
 var selected := -1
 var hud: Label
@@ -13,6 +14,7 @@ var gift_button: Button
 var pet_position := Vector2(514,370)
 func _ready():
 	town.load_game()
+	heroes.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
 	status = Label.new()
@@ -33,6 +35,11 @@ func _ready():
 	economy.position = Vector2(760,48)
 	economy.pressed.connect(open_economy)
 	add_child(economy)
+	var company := Button.new()
+	company.text = "Heroes"
+	company.position = Vector2(760,84)
+	company.pressed.connect(open_heroes)
+	add_child(company)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -148,3 +155,51 @@ func open_economy():
 	close.pressed.connect(panel.hide)
 	panel.popup_hide.connect(panel.queue_free)
 	panel.popup_centered(Vector2i(550,350))
+
+func open_heroes():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	var heading := Label.new()
+	heading.text = "Royal company | Recruit for 30 gold"
+	rows.add_child(heading)
+	for kind in heroes.CLASSES:
+		var button := Button.new()
+		button.text = "Recruit "+kind
+		rows.add_child(button)
+		button.pressed.connect(func():
+			finish_hero_action(heroes.recruit(kind,town),panel))
+	for i in range(heroes.roster.size()):
+		var h: Dictionary = heroes.roster[i]
+		var label := Label.new()
+		label.text = "%s | Lv %d | XP %d | Skill points %d | %s" % [h.name,h.level,h.xp,h.points,h.weapon]
+		rows.add_child(label)
+		var train := Button.new()
+		train.text = "Train "+h.name+" (10 gold)"
+		rows.add_child(train)
+		train.pressed.connect(func(): finish_hero_action(heroes.train(i,town),panel))
+		var equip := Button.new()
+		equip.text = "Forge weapon (20 gold, 5 wood, 5 stone)"
+		rows.add_child(equip)
+		equip.pressed.connect(func(): finish_hero_action(heroes.equip(i,town),panel))
+		for skill in heroes.CLASSES[h["class"]]:
+			var learn := Button.new()
+			learn.text = ("Learn " if not skill in h.skills else "Learned ")+skill
+			learn.disabled = skill in h.skills
+			rows.add_child(learn)
+			learn.pressed.connect(func(): finish_hero_action(heroes.learn(i,skill),panel))
+	var close := Button.new()
+	close.text = "Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(650,430))
+func finish_hero_action(success: bool,panel: PopupPanel):
+	status.text = "Royal company updated." if success else "Requirements not met."
+	town.save_game()
+	update_hud()
+	panel.hide()
