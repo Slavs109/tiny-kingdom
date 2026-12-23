@@ -1,0 +1,11 @@
+appId: com.slavs109.tinykingdom
+name: Enter the kingdom for the performance soak
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue Kingdom"
+    timeout: 90000
+- tapOn: "Continue Kingdom"
+- extendedWaitUntil:
+    visible: "Build"
+    timeout: 30000

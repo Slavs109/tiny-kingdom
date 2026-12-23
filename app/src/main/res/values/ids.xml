@@ -1,13 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <item type="id" name="farm"/>
-    <item type="id" name="lumber_mill"/>
-    <item type="id" name="quarry"/>
-    <item type="id" name="mine"/>
-    <item type="id" name="house"/>
-    <item type="id" name="castle"/>
-    <item type="id" name="recruit"/>
-    <item type="id" name="conquer"/>
-    <item type="id" name="stats"/>
-    <item type="id" name="message"/>
+    <item type="id" name="game" />
 </resources>

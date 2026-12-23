@@ -1,0 +1,73 @@
+appId: com.slavs109.tinykingdom
+name: Heroes, pets, creatures, magic, the bag and the daily gift, kept after a restart
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New Kingdom"
+    timeout: 90000
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "Build"
+    timeout: 60000
+- tapOn: "Heroes"
+- extendedWaitUntil:
+    visible: "Bram, level 1"
+    timeout: 15000
+- takeScreenshot: 30-heroes
+- tapOn: "Open the bag"
+- extendedWaitUntil:
+    visible: "Artifacts"
+    timeout: 10000
+- takeScreenshot: 34b-bag
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Wren, not met yet"
+    timeout: 10000
+- tapOn: "Wren, not met yet"
+- extendedWaitUntil:
+    visible: "Twin arrows.*"
+    timeout: 10000
+- takeScreenshot: 31-hero-locked
+- tapOn: "Creatures"
+- extendedWaitUntil:
+    visible: "An unknown creature, guards land 4"
+    timeout: 10000
+- takeScreenshot: 32-creatures
+- tapOn: "Magic"
+- extendedWaitUntil:
+    visible: "Ember, Burns one foe, at crown level 2"
+    timeout: 10000
+- takeScreenshot: 33-magic
+- tapOn: "Pets"
+- extendedWaitUntil:
+    visible: "Button travels with you"
+    timeout: 10000
+- tapOn: "Stroke Button"
+- takeScreenshot: 34-pets
+- tapOn: "Close"
+- tapOn: "Crown level 1, gift ready"
+- extendedWaitUntil:
+    visible: "Open today's gift"
+    timeout: 15000
+- tapOn: "Open today's gift"
+- takeScreenshot: 35-daily-gift
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Crown level 1"
+    timeout: 15000
+- pressKey: Home
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue Kingdom"
+    timeout: 90000
+- tapOn: "Continue Kingdom"
+# The gift stays opened
+- extendedWaitUntil:
+    visible: "Crown level 1"
+    timeout: 30000

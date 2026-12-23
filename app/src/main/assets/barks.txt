@@ -1,0 +1,78 @@
+# who when words. when: any day night rain hungry happy sad war
+villager day Lovely morning for a stroll!
+villager night Is that owl looking at me?
+villager any I'd wave, but my arms are pinned.
+villager happy Best turnip man we've ever had!
+villager sad Everything costs more these days.
+villager hungry My tummy is rumbling...
+villager rain Paper and rain. Brilliant.
+villager any Did you see the milestone's missing?
+woman day Fresh washing! Mind the puddles!
+woman any Somebody left a hen in my kitchen.
+woman happy The children are singing again.
+woman hungry The bread shelf is empty, sire.
+woman night Shutters closed, everyone!
+farmer day Grow, you lovely things, grow!
+farmer rain Now THAT'S proper weather!
+farmer any My turnip looked at me funny.
+farmer hungry We need more hands in the fields!
+farmer night Even the scarecrow's gone home.
+lumberjack any Timber! ...No? Nobody?
+lumberjack day This one's got good rings.
+lumberjack rain Wet wood. Heavy wood.
+lumberjack any I hug one for every one I fell.
+miner any Shiny! Shiny! ...Oh, it's a spoon.
+miner any Mind your head. I didn't.
+miner day Didn't know the sun was out!
+miner happy I found a big one, sire!
+smith any Strike while it's hot!
+smith any If it squeaks, oil it.
+smith rain Best place to be in the rain. By a fire.
+trader any Buy low, sell high, eat well.
+trader day Rugs! Spoons! Slightly used cheese!
+trader happy Business is blooming!
+king day I do like it here.
+king night Has anyone seen my slippers?
+king rain My turnips will like this.
+king any I still check the turnips first.
+king happy Not bad, for a turnip patch.
+king any Pip? Where's Pip?
+builder any Is that straight? Tilt your head.
+builder day One more brick...
+spear0 any Halt! Who goes... oh, hello Mum.
+spear0 night It's too quiet. I like it.
+spear0 war Is it true they have boars?
+spear1 any Left, right, left... other left.
+spear1 war Ready when you are, sire.
+spear2 any This helmet itches.
+spear2 war For the vale!
+archer any Hit it! ...I was aiming at the other one.
+archer war One arrow, one apple.
+archer night I can see in the dark. Mostly.
+knight any Easy, girl. It's only a duck.
+knight war Point me at the enemy!
+baker day Hot buns! HOT buns!
+baker hungry The flour's nearly gone!
+baker any Rolls for breakfast. Rolls for supper.
+bard any La la laaa... what rhymes with moat?
+bard night A lullaby, for the lampposts.
+bard happy This one's about you, sire!
+fisher any You should've seen the one that got away.
+fisher rain The fish like it. I don't.
+granny any Eat something, dearie.
+granny night The mushrooms glow if you're polite.
+quill any Shh. I'm on a good bit.
+quill rain Not near the books!
+pip any I'm helping!
+pip day Can I hold the flag?
+pip night I'm not tired! *yawn*
+wren any Three tracks. One limps. It's a cat.
+wren war They're close, sire.
+vesper any Bram, have you eaten?
+vesper day I forgot how green it is here.
+lark any My museum has a button now!
+lark day Catch me!
+blot any Blup!
+blot night Blup... zzz.
+witch any I drew that duck, you know.
+witch day Hm. It needs more yellow.

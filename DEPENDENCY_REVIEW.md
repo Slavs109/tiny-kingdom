@@ -1,2 +1,4 @@
 # Resource review
-Consulted shared free-game-tools and resource catalog. Keep native Java and Canvas for this small existing game; Godot migration would add complexity and risk save compatibility. No new runtime dependencies or external assets adopted. Existing AGP and JUnit versions require CI verification; no paid services.
+Consulted the shared free-game-tools list and resource catalog. The game stays on native Java and the Android canvas: every requirement was met without an engine, and a Godot migration would add size and put saves at risk. No runtime dependency was added.
+
+Build-time only: cairocffi, OpenCV, NumPy, Pillow, fontTools, FFmpeg. Adopted assets: two OFL fonts and the CC BY 3.0 FluidR3 GM samples. See ASSETS.md.

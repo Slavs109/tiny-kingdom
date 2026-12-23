@@ -1,47 +1,165 @@
 appId: com.slavs109.tinykingdom
-name: Failed conquest, recruit, conquer
+name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "TINY KINGDOM"
+    visible: "New Kingdom"
     timeout: 90000
-- scrollUntilVisible:
-    element: "Conquer territory"
-    direction: DOWN
-    centerElement: true
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "Conquer"
     timeout: 30000
-- tapOn: "Conquer territory"
-- scrollUntilVisible:
-    element: "Need more soldiers and food"
-    direction: UP
-    centerElement: true
+- runFlow: common/found.yaml
+- tapOn: "Conquer"
+- extendedWaitUntil:
+    visible: "March to battle"
+    timeout: 15000
+- takeScreenshot: 06-conquest
+- tapOn: "March to battle"
+- assertVisible: "March to battle"
+- tapOn: "Close"
+- tapOn: "Army"
+- extendedWaitUntil:
+    visible: "Recruit spearman"
+    timeout: 15000
+# The farm may still be filling the barn: a refused recruit costs nothing
+- repeat:
+    times: 40
+    while:
+      notVisible: "Army 3 of 10 beds"
+    commands:
+      - tapOn: "Recruit spearman"
+- extendedWaitUntil:
+    visible: "Army 3 of 10 beds"
+    timeout: 15000
+- takeScreenshot: 07-barracks
+- tapOn: "Close"
+- tapOn: "Conquer"
+- extendedWaitUntil:
+    visible: "March to battle"
+    timeout: 15000
+- tapOn: "March to battle"
+- extendedWaitUntil:
+    visible: "Attack"
+    timeout: 60000
+- takeScreenshot: 08-battle
+- tapOn: "Attack"
+# One foe squad needs no aiming: the blow lands and the hero is asked next
+- extendedWaitUntil:
+    visible: "Bram, your orders.*"
+    timeout: 20000
+- tapOn: "Special moves"
+- extendedWaitUntil:
+    visible: "Follow me!.*"
+    timeout: 10000
+- takeScreenshot: 08b-specials
+- tapOn: "Follow me!.*"
+- tapOn: "Auto battle"
+- extendedWaitUntil:
+    visible: "Territory conquered"
+    timeout: 120000
+- takeScreenshot: 08c-victory
+- tapOn: "Onward"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- takeScreenshot: 08d-chapter-two
+- tapOn: "Skip story"
+# Two chapters and a victory raise the crown, which teaches the first spell
+- extendedWaitUntil:
+    visible: "Crown Level 2!.*Ember.*"
     timeout: 30000
-- assertVisible: "Need more soldiers and food"
-- scrollUntilVisible:
-    element: "Recruit soldier"
-    direction: DOWN
-    centerElement: true
-    timeout: 30000
-- tapOn: "Recruit soldier"
-- tapOn: "Recruit soldier"
-- tapOn: "Recruit soldier"
-- scrollUntilVisible:
-    element: "Conquer territory"
-    direction: DOWN
-    centerElement: true
-    timeout: 30000
-- tapOn: "Conquer territory"
-- scrollUntilVisible:
-    element: "Territory conquered"
-    direction: UP
-    centerElement: true
-    timeout: 30000
-- assertVisible: "Territory conquered"
-- takeScreenshot: 03-conquered
+- takeScreenshot: 08e-crown-level
+- tapOn: "Splendid"
+- extendedWaitUntil:
+    visible: "Trade"
+    timeout: 15000
+# The second land opens the market
+- tapOn: "Trade"
+- extendedWaitUntil:
+    visible: "Sell 10 wood"
+    timeout: 15000
+- tapOn: "Sell 10 wood"
+- takeScreenshot: 16-market
+- tapOn: "Caravans"
+- extendedWaitUntil:
+    visible: "Send caravan to Foldhaven"
+    timeout: 15000
+- takeScreenshot: 17-caravans
+- tapOn: "Merchant"
+- takeScreenshot: 18-merchant
+- tapOn: "Close"
+- tapOn: "People"
+- extendedWaitUntil:
+    visible: "Fewer Farmers"
+    timeout: 15000
+- repeat:
+    times: 12
+    while:
+      notVisible: "Farmers 2"
+    commands:
+      - tapOn: "Fewer Farmers"
+- extendedWaitUntil:
+    visible: "Farmers 2"
+    timeout: 15000
+- takeScreenshot: 19-people
+- tapOn: "Taxes"
+- extendedWaitUntil:
+    visible: "Tax Fair, selected"
+    timeout: 15000
+- takeScreenshot: 20-taxes
+- tapOn: "Close"
 - pressKey: Home
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "(?s).*Lands 2.*"
+    visible: "Continue Kingdom"
+    timeout: 90000
+- tapOn: "Continue Kingdom"
+- extendedWaitUntil:
+    visible: "Lands 2, Happiness.*"
     timeout: 30000
+- tapOn: "People"
+- extendedWaitUntil:
+    visible: "Farmers 2"
+    timeout: 15000
+- tapOn: "Close"
+# The second land has two squads: cast a spell at one of them
+- tapOn: "Army"
+- extendedWaitUntil:
+    visible: "Recruit spearman"
+    timeout: 15000
+- tapOn: "Recruit spearman"
+- tapOn: "Close"
+- tapOn: "Conquer"
+- extendedWaitUntil:
+    visible: "March to battle"
+    timeout: 15000
+- tapOn: "March to battle"
+- extendedWaitUntil:
+    visible: "Magic"
+    timeout: 60000
+- tapOn: "Magic"
+- extendedWaitUntil:
+    visible: "Ember.*"
+    timeout: 10000
+- tapOn: "Ember.*"
+- extendedWaitUntil:
+    visible: "Target Brigands"
+    timeout: 10000
+- tapOn: "Target Brigands"
+- takeScreenshot: 26-spell
+- extendedWaitUntil:
+    visible: "Mana 2 of 4"
+    timeout: 20000
+- takeScreenshot: 27-after-spell
+- tapOn: "Auto battle"
+- extendedWaitUntil:
+    visible: "Territory conquered"
+    timeout: 180000
+- takeScreenshot: 28-summary

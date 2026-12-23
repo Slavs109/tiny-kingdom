@@ -1,0 +1,64 @@
+appId: com.slavs109.tinykingdom
+name: From a bare field, build a house and a farm by hand
+---
+- extendedWaitUntil:
+    visible: "Chop wood"
+    timeout: 60000
+- repeat:
+    times: 6
+    commands:
+      - tapOn: "Chop wood"
+- repeat:
+    times: 4
+    commands:
+      - tapOn: "Dig stone"
+- tapOn: "Build"
+- extendedWaitUntil:
+    visible: "Build House"
+    timeout: 20000
+- tapOn: "Build House"
+- extendedWaitUntil:
+    visible: "House Lv 1"
+    timeout: 20000
+- tapOn: "Close"
+- repeat:
+    times: 9
+    commands:
+      - tapOn: "Chop wood"
+- repeat:
+    times: 4
+    commands:
+      - tapOn: "Dig stone"
+- tapOn: "Build"
+- extendedWaitUntil:
+    visible: "Build Farm"
+    timeout: 20000
+- tapOn: "Build Farm"
+- extendedWaitUntil:
+    visible: "Farm Lv 1"
+    timeout: 20000
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Quest: A roof, ready"
+    timeout: 90000
+- tapOn: "Quest: A roof, ready"
+- extendedWaitUntil:
+    visible: "Splendid"
+    timeout: 20000
+- tapOn: "Splendid"
+- extendedWaitUntil:
+    visible: "Quest: Smoke from the chimney, ready"
+    timeout: 90000
+- tapOn: "Quest: Smoke from the chimney, ready"
+- extendedWaitUntil:
+    visible: "Splendid"
+    timeout: 20000
+- tapOn: "Splendid"
+- extendedWaitUntil:
+    visible: "Quest: Something to eat, ready"
+    timeout: 90000
+- tapOn: "Quest: Something to eat, ready"
+- extendedWaitUntil:
+    visible: "Splendid"
+    timeout: 20000
+- tapOn: "Splendid"

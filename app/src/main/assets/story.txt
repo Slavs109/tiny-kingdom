@@ -1,0 +1,1023 @@
+# The storylines of Tiny Kingdom. Parsed by Story.java; checked line by line in StoryTest.
+# == id | group | title | backdrop | needs
+# +who x  walks on      -who  walks off     *who mood     %prop x  sets a prop    !effect
+# who: words            : narration         [flag] or [!flag] in front of a line shows it only then
+# ? choice = effects    1> lines after the first choice   2> after the second    $ effects at the end
+~ king Bram
+~ pip Pip the page
+~ quill Quill
+~ wren Wren
+~ vesper Princess Vesper
+~ granny Granny Tansy
+~ baron Baron Crease
+~ witch Mother Inkblot
+~ snip Sir Snip
+~ smudge Captain Smudge
+~ moth The Moth Queen
+~ blot Blotling
+~ farmer Barley
+~ lumberjack Hob
+~ builder Pim
+~ miner Dobbin
+~ woman Marigold
+~ smith Ember
+~ trader Samir
+~ bard Fennick
+~ baker Crumb
+~ knight Sir Rowan
+~ fisher Old Tam
+~ lark Lark
+~ archer Robin
+~ villager Villager
+~ brigand Brigand
+~ spear1 Sergeant Holt
+
+== m1 | main | Once Upon a Fold | town | land 1
+: Long ago, someone folded a sheet of paper, and it became a hill.
+: They folded another, and it became a house. They kept on folding, and it became the Vale of Folio.
+: And in the Vale there was a turnip patch, and in the turnip patch there was a peasant.
++king 40
+king: Come on, you stubborn thing. Out you come!
+!sound:build
+%bigbook 62
+*king shake
+king: That is not a turnip.
++quill 84
+quill: My book! Forty years I have looked for that book! Whoever opens it looks after the Vale, it says so on the cover. You opened it.
+king: I thought it was a turnip!
+quill: There is no Vale, sire. No houses, no fields, nobody to wave at. It has all been weeds for a hundred years. It has you, and a great many brigands.
+king: I'm not a sire. I'm a Bram.
+quill: Then start as a Bram, and work up. But look. Somebody has torn out the very last page.
++pip 14
+pip: Mister! Mister! Brigands on the south road! They took the milestone! And my lunch!
+king: Your lunch? Right. Where's my fork?
+pip: Can I come? I'm a page. You're missing a page!
+*king cheer
+king: Then it's settled. Come along, Pip. We have a kingdom to unfold.
+$ mood+4
+
+== m2 | main | The Flat Village | town | land 2
++king 40
++pip 22
+pip: Sire, there's meant to be a village here. Millbrook. Twelve houses and a duck.
+%page 70
+pip: It's... flat. Somebody has folded the whole village up, like a letter!
+*king sad
+king: Is anyone hurt?
++woman 88
+woman: Only our pride, sire. We were folded very neatly.
+woman: A tall man in a tall hat did it. He said flat villages are easier to stack.
+: Pinned to the fold is a stiff black card. BARON CREASE. ESTATES BOUGHT, FOLDED AND FILED.
+king: Pip, take that corner. On three we unfold it.
+!sound:build
+!confetti
+*pip cheer
+*woman cheer
+pip: It popped right back up! Even the duck!
+king: Then what is folded can be unfolded. Remember that, Pip.
+$ mood+6 gold+30x
+
+== m3 | main | The Scout at the Inn | inn | land 3
++bard 16
++king 44
+bard: Oh, the squire of the vale had a hat made of straw... and his turnips, they tasted of nothing at all...
+king: I can hear you, you know.
++wren 80
+wren: Squire. I'm Wren. I read tracks the way your chronicler reads books.
+wren: The Baron's men are not stealing for silver. They are looking for torn paper.
+*king shake
+king: The missing page!
+wren: Pages, sire. It was torn into six. I can help you find them, if you'll have me.
+? Pay her well = gold-40x flag:wrenpaid
+? Promise her a feast = flag:wrenfeast
+1> wren: Generous! I'd have done it for the soup. But thank you.
+2> wren: A feast? With pudding? Sire, you have a scout.
+king: Six pages. Then we start tomorrow.
+bard: Can I put this in a song?
+wren: No.
+$ soldiers+1 mood+3
+
+== m4 | main | Ink in the Well | town | land 4
+!night
++pip 24
++king 44
+pip: The baker's sign says nothing. It used to say BREAD. Now it's just a sign.
+king: And the gravestones. And the signposts. All the words are gone.
+%inkpool 72
+!sound:error
++blot 74
+blot: ...blup?
+*king shake
+pip: It's a monster! Made of ink! A very... small one.
+blot: Blup. Blup blup.
+: The little creature holds out a paw. It has written HELO on the wall, and seems proud of it.
+? Take it home = flag:blotkind mood+4
+? Chase it away = flag:blotchased
+1> pip: Can we call him Blup?
+1> blot: Blup!
+1> king: I suppose we already do.
+2> blot: ...
+2> -blot
+2> pip: It left its letters behind, sire. It was giving them back.
+king: Somebody spilled a great deal of ink to make that. I should like to know who.
+
+== m5 | main | The Baron's Offer | hall | land 5
+%throne 22
++king 26
++baron 74
+baron: Charming little castle. Does it fold?
+king: It does not.
+baron: Everything folds, dear boy. I'll be brief. I wish to buy your vale. All of it. I have a drawer ready.
++pip 8
+pip: A drawer?!
+baron: A tidy world is a flat world. No draughts, no dust, no ducks. What do you say?
+? No, thank you = mood+3 flag:polite
+? Fold your own hat = mood+6 flag:rude
+1> baron: Manners! How rare. I shall fold you last.
+2> *baron shake
+2> baron: This hat cost more than your bridge!
+2> pip: It's crooked now.
+baron: Then we shall meet on the field. I am bringing my large horse.
+-baron
+king: Pip. Tell the smith to work late.
+$ iron+20
+
+== m6 | main | A Face on the Paper | forest | land 6
++king 36
++wren 16
+wren: He ran so fast he left this behind.
+%page 64
+king: The first torn page! It's a drawing. A girl with a crown and a letter...
+*king sad
+king: That is Vesper. That is my sister.
++pip 86
+pip: You have a sister?
+king: She walked out one night, ten years ago, and nobody could tell me where. I thought she was tired of us.
+wren: Somebody drew her after that, sire. Look. There are ten candles on the cake.
+king: Then she is alive. Somewhere past the Baron, somewhere in the pages, she had a birthday.
+: The torn page glows, and everyone who sees it stands a little taller.
+$ page+1 mood+5
+
+== m7 | main | What Quill Left Out | library_in | land 8
++quill 30
++king 60
++pip 82
+pip: I put the shelves in order. There's a gap, between Hollow Hill and Ink Street. A whole book is gone.
+*quill shake
+quill: Is there? How odd. Moths, perhaps.
+king: Quill. You have never once blamed moths.
+quill: ...Her name was struck out before you were born, sire. We call her Mother Inkblot now.
+quill: She spills because she was spilled. That is all I can say.
+king: It is not all you know, though.
+quill: No, sire.
+%page 48
+: He slides a second torn page across the table. He has had it all along.
+? Trust him = flag:trustquill mood+2
+? Demand the truth = flag:pressquill
+1> quill: Thank you, sire. I will earn that. I will tell you all of it, soon.
+2> quill: I am an old coward with good handwriting, sire. Give me a little time to be braver.
+$ page+2
+
+== m8 | main | The Mushroom House | forest | land 9
+%mushrooms 88
++granny 70
+granny: Wipe your feet, dearie. You too, tall one with the crown.
++king 36
++pip 16
+king: Madam, we are looking for a witch.
+granny: Everyone who says that wants my sister. Tea?
+*pip shake
+pip: Mother Inkblot is your SISTER?
+granny: She was Iris, once. Iris the Illuminator. She drew the first flower in this vale, and the first duck.
+granny: Then somebody decided the story read better without her.
+[blotkind] +blot 52
+[blotkind] blot: Blup?
+[blotkind] granny: Oh! One of her doodles. She used to draw those when she was lonely. You have been kind to it. She'll have noticed.
+granny: Take this page. It fell in my soup. And if you must fight her, dearie, fight her gently.
+$ page+3 food+30x
+
+== m9 | main | The Spilled Queen | marsh | land 10
+!night
++king 24
++wren 10
+%inkpool 74
+!sound:error
+!shake
++witch 74
+witch: So this is the little king who unfolds things.
+witch: Do you know what it is to be crossed out? One line. That is all it takes.
+king: Iris...
+*witch shake
+witch: DON'T. Nobody has said that name in a hundred years. You don't get to be the first.
+witch: I was drawn on page one. I will be the one who writes THE END. And when I do, it will be very, very dark.
+wren: Sire, the reeds are turning black.
+king: I don't want to fight you.
+witch: Then you should have been a better story.
+-witch
+
+== m10 | main | A Letter, Slightly Damp | marsh | land 11
++wren 20
++king 42
+wren: She's gone, sire. She melted into the water. But the water left us something.
+%page 66
+king: The fourth page. And there's a letter stuck to the back.
+: Dear Bram. I am well. I am not lost, I am busy. Do not trust the ending. Also, do you still have my blue scarf?
+*king cheer
+king: It's Vesper! Only Vesper would ask about the scarf!
+wren: The seal is snowflake wax. That's from the high passes. Sir Snip keeps those.
+king: Do I still have the scarf?
++pip 82
+pip: You use it to polish the crown, sire.
+king: Wash it. Quickly.
+$ page+4 mood+6
+
+== m11 | main | Sir Snip's Bargain | snow | land 15
++snip 72
+snip: Halt. I am Sir Snip. I cut things out. Snowflakes. Dolls. Kings.
++king 34
++pip 14
+pip: Did you cut out the snowflakes? They're lovely.
+*snip shake
+snip: ...Nobody ever says that.
+snip: But I gave my word to guard the tower. Beat me, or riddle me. What gets bigger, the more you cut away?
+? A hole = flag:riddle gold+20x
+? A debt = mood+2
+1> snip: Correct! I still have to fight you, you understand. But I shall do it with respect.
+2> snip: That is also true, and rather sad. Draw your sword, sire.
+king: Is my sister in that tower?
+snip: She has the best room. She asked for a desk.
+
+== m12 | main | The Princess in the Tower | snow | land 16
++king 28
++vesper 70
+vesper: You brought the scarf!
+*king cheer
+*vesper cheer
+king: Ten years, Ves! We thought you were a prisoner!
+vesper: Only of my own handwriting. I found Iris's name, Bram. Under a hundred years of ink, in Quill's own library.
+vesper: So I went to find her. I have been trying to write her back in. But her page is torn, and she won't sit still for it.
++pip 12
+pip: So the witch isn't the villain?
+vesper: She is very angry and quite dangerous, Pip. She's just not the VILLAIN.
+%page 50
+vesper: Here. Page five. I kept it under my pillow. Now, who is feeding you? You look thin for a king.
+$ page+5 mood+8
+
+== m13 | main | The Queen Who Eats Stories | forest | land 20
+!night
++moth 74
+moth: Mmm. I smell a plot. Is it thick? I do like them thick.
++vesper 14
++king 32
+vesper: That's the Moth Queen. She has eaten three libraries and a cookbook.
++baron 92
+*baron sad
+baron: Help! Good sire! She has eaten my drawer! She has started on my HAT!
+[rude] king: Told you to fold it.
+king: Baron. You flattened eleven villages.
+baron: And I regret nine of them!
+? Save him anyway = flag:spared mood+5
+? Leave him to it = flag:unspared gold+30x
+1> baron: You... would? Nobody has ever unfolded me before.
+1> -baron
+2> baron: Fair. Beastly, but fair. I'll just run, then.
+2> -baron
+moth: How sweet. A twist. I shall save you for dessert.
+
+== m14 | main | The Harbour at the Margin | coast | land 25
++smudge 72
+smudge: Ahoy! Captain Smudge! I sail right up to the edge o' the page, and I don't fall off!
++king 36
++wren 16
+wren: He has the sixth piece, sire. He's using it as a sail.
+smudge: This? Won it in a dice game, off a sad lady made o' ink. She cried on me boots. They're still black.
+[spared] +baron 90
+[spared] baron: Allow me. Captain, that sail is folded incorrectly. It offends me. I shall trade you a drawer of the finest linen.
+[spared] smudge: Linen, eh?
+[!spared] smudge: Ye'll have to fight me for it. It's a good sail.
+king: Captain, that sail is the end of our story.
+smudge: Then best it's worth the fightin' for! Arrr!
+wren: Did he just say "arrr"?
+smudge: It's in me contract.
+
+== m15 | main | The Name Under the Line | library_in | land 26
+%desk 74
++quill 66
++king 34
++vesper 14
+quill: I have to say this standing up.
+quill: It was me. A hundred years ago, with this pen. I drew the line through her name.
+*king shake
+quill: She wanted the story to go on forever. I wanted it neat. An ending, a moral, a nice margin.
+quill: She said, you can't just cross me out. And I did. And the ink never dried.
+? Forgive him = flag:forgiven mood+4
+? He must tell her himself = flag:atone
+1> king: You were wrong, Quill. And you're still ours.
+1> *quill sad
+1> quill: Then I'll carry the inkpot, sire. It's the least I can do.
+2> king: It isn't me you owe that to.
+2> quill: No, sire. I'll come with you. I'll bring the pen.
+%page 50
+vesper: That's all six. Bram, we have the last page.
+: The six scraps shiver, and join. The page is blank. It is waiting for somebody.
+$ page+6
+
+== m16 | main | The Ink Country | ink | land 30
+!night
++king 26
++vesper 12
+[blotkind] +blot 40
+%inkpool 84
+!shake
++witch 72
+witch: You brought me the last page. How thoughtful. I'll finish it now.
+[blotkind] blot: Blup!
+[blotkind] *witch shake
+[blotkind] witch: You kept him? I drew him on the worst day of my life, and you... knitted him a hat?
+vesper: Iris, we want to write you back in.
+witch: You want a tidy ending, like the last ones did. Well, here is mine. One big, black, beautiful blot.
+king: Then we'll stand here until you're done being angry.
+witch: That might take a while, little king.
+*king cheer
+king: We brought sandwiches.
+
+== m17 | main | The Last Page | ink | land 31
++king 26
++quill 12
++witch 72
+*witch sad
+witch: Well? You won. Cross me out. Use a ruler this time.
+quill: Iris. I'm the one who did it. I was wrong, and I've been wrong every day since.
+witch: ...You kept the pen.
+quill: I never wrote another good line with it.
+%page 48
+king: There's one page left. It ought to be your choice as much as mine.
+? Write her name = flag:iris mood+10 gold+60x
+? Leave it blank, together = flag:blank mood+8 gold+80x
+1> : The king writes four letters. I. R. I. S. All over the vale, the ink runs out of the wells and back into the words.
+1> !confetti
+1> !day
+1> witch: It's a bit wobbly. ...It's perfect.
+2> king: No ending. Not yet. We just keep turning pages, all of us.
+2> !confetti
+2> !day
+2> witch: That's all I ever wanted. A hundred years ago. That's ALL I wanted.
+*witch cheer
++pip 90
+*pip cheer
+pip: Is it over? Is that the end?
+[iris] witch: Certainly not, small boy. I've just thought of a new kind of duck.
+[blank] king: Pip, I have it on good authority that it isn't.
+: And so it went on.
+
+== m18 | main | The Paper Fair | town | land 50
+%maypole 50
++king 30
++vesper 14
++baker 72
++witch 88
+: Fifty lands, and one very long table.
+baker: I baked the whole vale, sire. In shortbread. Mind the mountains.
+witch: The river is icing. I advised.
+[wrenfeast] +wren 58
+[wrenfeast] wren: You promised me a feast, sire. Twenty years I've... all right, it wasn't twenty.
+vesper: Say something, Bram. You're the king.
+king: I had a speech. It was about unity. But I'm looking at you all and I'd rather have cake.
+!confetti
+*king cheer
+*vesper cheer
+*baker cheer
+$ mood+15 gold+100x
+
+== m19 | main | The Inside Cover | library_in | land 100
+%bigbook 50
++king 30
++pip 70
+pip: That's every land there is, sire. We've reached the cover.
+king: What does it say on the inside?
+: THIS BOOK BELONGS TO. And then a line, with nobody's name on it.
+pip: Whose is it, then?
+: The king looks up, past the curtain and past the lamps, straight out at you.
+king: I've always rather wondered who kept turning the pages.
+*king cheer
+king: Thank you. Same time tomorrow?
+$ mood+20
+
+== rise1 | king | A Borrowed Sword | town | land 3
++king 34
++smith 72
+smith: You're the turnip lad who beat the brigands. With a FORK.
+king: It was a good fork.
+smith: Here. It's my old practice sword. The point is more of a suggestion, but it's better than cutlery.
++pip 12
+pip: A sword! You're a squire now! Squire Bram!
+king: Do I get a horse?
+smith: You get a sword.
+*king cheer
+$ mood+3 iron+10
+
+== rise2 | king | Kneel, Please | town | land 6
++quill 24
++king 52
++pip 78
+quill: Six lands. The book is quite clear. A person with six lands must be knighted, and I have borrowed a cushion.
+king: Who does the knighting?
+quill: A king, usually. We haven't one. I had thought the duck.
+pip: The duck's busy. I'll do it! Kneel, please. I can't reach.
+? Kneel for Pip = mood+4 flag:pipknight
+? Kneel for the duck = mood+4 flag:duckknight
+1> pip: I name you SIR Bram! Get up! Was that right? Did I do it right?
+1> king: Best knighting I ever had.
+2> : The duck considers him for a long time. Then it sits on his head.
+2> quill: I shall write that down as a yes.
+*king cheer
+$ mood+2
+
+== rise3 | king | The Long Table | hall | land 10
+%throne 80
++king 44
++quill 20
+quill: Ten lands, Sir Bram. That makes you a lord. There is a chair that goes with it.
+king: I don't like it. It's cold, and you can't see the turnips from it.
++woman 66
+woman: Then don't sit in it, my lord. We've brought a table. It fits everybody, if the children go underneath.
+[pipknight] +pip 92
+[pipknight] pip: I knighted him, you know. That was me.
+[duckknight] : Under the table, a duck is being treated with great respect.
+? Sit at the end = mood+5
+? Sit in the middle = mood+5
+1> woman: That's where the draught is, my lord.
+1> king: I know. That's why.
+2> woman: Budge up, then. Pass the bread.
+$ food+20x
+
+== rise4 | king | The Crown in the Oven | hall | land 15
++baker 22
++king 50
++quill 78
+baker: It's ready! Mind, it's hot.
+king: You baked it?
+baker: We'd no gold, so I made it in gingerbread, and the smith painted it. If you're ever stuck in a siege, you can eat the points.
+quill: A hundred years without a king. I had a speech. I seem to have something in my eye.
+king: I only opened a book, Quill.
+quill: A great many people would have put it back in the ground.
++pip 8
+pip: King Bram! It's KING BRAM! Can I still call you Bram?
+king: You'd better.
+!confetti
+*king cheer
+*pip cheer
+*baker cheer
+$ mood+10 gold+50x
+
+== farm1 | farmer | The Turnip, Part One | town | l0 3
+%pumpkins 84
++farmer 66
++king 34
+farmer: Sire, I've a turnip. She's called Beatrice.
+king: You named a turnip?
+farmer: She's the size of a pony. You'd have named her too. Trouble is, she wants more water than we've got buckets.
+? Send buckets = wood-15x flag:turnip mood+2
+? Let nature decide = mood+1
+1> farmer: Oak buckets! She'll be thrilled. I'll tell her tonight.
+2> farmer: Aye. She's strong-willed. She'll manage.
+$ food+25x
+
+== farm2 | farmer | The Turnip, Part Two | town | l0 6, seen farm1
++farmer 66
++king 34
+farmer: Beatrice has blocked the lane. And the light. And the barn.
+king: Then it's harvest time, surely.
+farmer: We pulled. All of us. Even the mice came. She won't budge. I think she likes it here.
+[turnip] farmer: It's all that fine water in them oak buckets.
+king: Could we go around her?
+farmer: We've put a door in. My nephew's living in the left side. It's cosy, but he smells of soup.
+$ food+40x mood+3
+
+== farm3 | farmer | The Turnip, Part Three | hall | l0 10, seen farm2
++farmer 70
++king 28
++baker 90
+farmer: Sire. It's time. Beatrice has come loose. She did it herself, in the night.
+*farmer sad
+farmer: I didn't have the heart to... but there's a cold winter coming, and a lot of folk.
+baker: I can make her into eleven hundred pies. Good ones. I'll put a little B on every crust.
+king: She'll have fed the whole vale, Barley.
+*farmer cheer
+farmer: She'd have liked that. She was always generous. And I saved her seeds, sire. Four of them. I've called them all Beatrice.
+$ food+120x mood+8
+
+== wood1 | lumberjack | The Oak That Said No | forest | l1 3
++lumberjack 64
++king 32
+lumberjack: I went to fell the big oak, sire. It said no.
+king: The tree said no?
+lumberjack: Clear as you like. "No, thank you." Very polite. I've been felling thirty years. It's put me right off.
+? Leave it standing = flag:oak mood+4
+? Ask it again = wood+30x
+1> lumberjack: I hoped you'd say that. I'll go round it. Good shade, anyway.
+2> lumberjack: I asked twice. It dropped a branch on my hat. A big one. Good timber, though. I think that was a compromise.
+
+== wood2 | lumberjack | A Nest of Letters | forest | l1 6, seen wood1
++lumberjack 64
++archer 84
++king 32
+archer: There's an owl in Hob's oak. She's nesting in old letters. Love letters.
+lumberjack: They're all signed the same. "Yours, always, H."
+king: Hob. Your name starts with H.
+*lumberjack shake
+lumberjack: ...I never posted them. I was nineteen. The tree seemed like a safe place.
+king: Who were they for?
+lumberjack: She runs the dairy at Foldhaven now. I expect she's forgotten.
+? Deliver them = gold-10x flag:letters mood+3
+? It's his to decide = mood+1
+1> lumberjack: You wouldn't. ...Would you? Tell the caravan to go slow. No. Fast.
+2> lumberjack: Aye. I'll have a think. I've only had thirty years.
+
+== wood3 | lumberjack | Yours, Always | town | l1 10, seen wood2
++lumberjack 40
++woman 76
++king 14
+[letters] woman: I got your letters, Hob. All forty. They smell of owl.
+[!letters] woman: I heard you talk to a tree, Hob. I came to see what it had to say.
+*lumberjack shake
+lumberjack: I, er. I built you a bench. It's by the oak.
+woman: Is it a good bench?
+lumberjack: It's the best thing I've ever made. It took me... a while to finish.
+*woman cheer
+woman: Then let's go and sit on it.
+king: I'll just... go and look at that fence.
+$ wood+80x mood+10
+
+== stone1 | builder | The Crooked Tower | town | l2 3
++builder 66
++king 34
+builder: Good news, sire. The new tower is finished. Bad news. Tilt your head.
+king: It leans.
+builder: It LEANS. I measured it four times. I think the hill is crooked.
+? Prop it up = stone-15x flag:prop mood+2
+? Call it a feature = flag:lean gold+20x
+1> builder: Good solid stone. It'll never move again. In either direction.
+2> builder: "The Leaning Tower." We could charge a penny to look at it!
+
+== stone2 | builder | Something Under the Hill | marsh | l2 6, seen stone1
++builder 70
++king 32
++miner 12
+builder: It wasn't my measuring! There's something under the hill, sire. Something big. It's curled.
+miner: We dug down. It's stone, but it's warm. And it snores.
+king: Is it dangerous?
+builder: It's asleep. I reckon it's been asleep since the first page. The tower was sitting on its nose.
+king: Then move the tower. Quietly.
+*builder cheer
+builder: On tiptoe, sire. With carpet on the carts.
+$ stone+40x
+
+== stone3 | builder | The Hill Wakes Up | town | l2 10, seen stone2
+!shake
++builder 26
++king 44
+builder: It sneezed! The whole hill sneezed!
+: A great stone eye opens in the grass. It looks at Bram. It looks at the little houses.
+: Then it shifts over, very carefully, to make a bit more room.
+king: Good morning. I hope we haven't been a bother.
+: The hill thinks about this for some time. Then it goes back to sleep, and it is smiling.
+builder: Sire? I'd like to build the next tower on the OTHER hill.
+$ stone+120x mood+8
+
+== mine1 | miner | Knocking | marsh | l3 3
+!night
++miner 66
++king 34
+miner: There's knocking, sire. Down the third shaft. Three knocks. Then it waits.
+king: And what do you do?
+miner: I went home. I'm a miner, not a hero. But it's lonely knocking. If that makes sense.
+? Knock back = flag:knock mood+2
+? Seal the shaft = stone-10x
+1> miner: Three knocks?
+1> king: Three knocks. And bring a biscuit.
+2> miner: Aye. Aye, best be safe. ...I might leave a biscuit, though. By the door.
+
+== mine2 | miner | Whoever It Is Likes Biscuits | marsh | l3 6, seen mine1
++miner 70
++king 28
+miner: The biscuit was gone. There was this in its place.
+%crystals 50
+king: Dobbin, that's worth more than the barracks.
+miner: I know! So I left a whole tin. Next morning, a tunnel. Straight to the gold. Somebody dug it for us in the night.
+king: Did you see them?
+miner: Just the eyes. Two of them. Very round. I think it's shy.
+$ gold+60x mood+2
+
+== mine3 | miner | A Guest for Supper | inn | l3 10, seen mine2
++miner 34
++king 14
++blot 72
+*blot shake
+blot: ...blup.
+miner: This is him, sire. The knocker. He got spilled down a crack when he was small, and nobody came.
+king: How long were you down there?
+: The Blotling counts on its paws. It runs out of paws.
+miner: I said he could have the bed by the stove. I've already bought the blanket. I'm not really asking.
+*king cheer
+king: You weren't a hero, you said.
+miner: I'm NOT. I'm just putting the kettle on.
+$ gold+100x mood+8
+
+== house1 | woman | The Empty Chair | town | l4 3
++woman 66
++king 34
++lark 84
+woman: This is Lark. She came in on a cart from one of the flat villages. By herself.
+lark: I'm not lost. I'm waiting for my gran. She's coming on the NEXT cart.
+woman: She's said that for nine days, sire.
+? Find her a home = gold-15x flag:lark mood+4
+? Write to every town = flag:larkletters
+1> lark: Only until the next cart.
+1> woman: Only until the next cart, my love.
+2> lark: Tell them she has a green coat. And she hums.
+
+== house2 | woman | Lark's Museum | town | l4 6, seen house1
++lark 60
++king 32
++woman 86
+lark: Welcome to my museum. It costs one button.
+king: I have a gold one.
+lark: That'll do. This is a stone shaped like a stone. This is a feather. This is a milestone I found in a ditch.
+*king shake
+king: That's OUR milestone! The brigands took that!
+lark: Finders keepers. But you can visit it.
+woman: She hasn't asked about the carts in a week, sire. I don't know if that's good or bad.
+$ mood+5 gold+20x
+
+== house3 | woman | The Next Cart | town | l4 10, seen house2
+%cart 84
++lark 40
++king 16
++woman 28
+lark: That's a cart. That's just an ordinary cart. I'm not even looking.
++granny 70
+granny: Somebody told me there's a museum here. It's a long way to come, for a museum. I've been humming the whole road.
+*lark shake
+lark: ...It costs one button.
+granny: I sewed one on specially.
+*lark cheer
+*granny cheer
+!confetti
+woman: I'll lay two more places. No. Leave it, sire, I'm fine. There's just something in both my eyes.
+$ mood+12 food+40x
+
+== smith1 | smith | The Sword That Wouldn't | town | land 3
++smith 66
++king 34
+smith: I made you a sword, sire. It won't cut.
+king: Is it blunt?
+smith: Sharp as winter. It just won't. I swung it at a cabbage. It stopped, and turned a bit pink.
+? Keep it anyway = iron+15 flag:kindsword mood+2
+? Melt it down = iron+30
+1> smith: A sword that's too polite to fight. My old master would weep.
+2> smith: Aye. ...I'll make it into a bell, maybe. It'd like that.
+
+== smith2 | smith | The Old Master | inn | land 7, seen smith1
++smith 30
++king 12
++smudge 74
+smudge: Ember! Still hittin' things? I taught ye that!
+smith: You taught me everything, and then you sold my first blade for a boat.
+smudge: It was a very good blade. It was a VERY good boat.
+*smith sad
+smith: I signed it. It was the only thing I ever signed.
+smudge: ...Aye. I know. I never did sell it, lass. I told ye that so ye'd get cross and make a better one.
+: He puts it on the table. It has been polished every day.
+$ iron+60 mood+4
+
+== smith3 | smith | A Bell for the Vale | town | land 12, seen smith2
++smith 60
++king 32
+smith: It's done, sire. No sword this time. Listen.
+!sound:achievement
+[kindsword] smith: I put the polite one in the middle. For the note. It rings before trouble comes. Never after.
+[!kindsword] smith: I kept a bit of the polite sword back. It's in there. It rings before trouble comes. Never after.
+king: What will you put on it?
+smith: I signed it. Big letters. Where everyone can see.
+*smith cheer
+$ iron+120 mood+8
+
+== trade1 | trader | Samir's Shortcut | forest | trips 1
+%caravan 78
++trader 56
++king 28
+trader: The road to Quillmere takes ten minutes. My shortcut takes four. There is only one small problem.
+king: Bandits?
+trader: A goose.
+? Bribe the goose = food-15x flag:goose mood+2
+? Take the long road = gold+15x
+1> trader: She drives a hard bargain. Two loaves a week, and we call her Madam.
+2> trader: Wise. I have seen what she did to the last man. He is a poet now.
+
+== trade2 | trader | The Debt at Cardwick | inn | trips 5, seen trade1
++trader 62
++king 34
+trader: I was not always a merchant, sire. I was a thief. A small one. I stole a cart, a horse, and a name.
+king: Samir isn't your name?
+trader: Samir was the merchant. He caught me. And he said, a thief is only a trader who has not learned to wait.
+trader: Then he gave me the cart. He died the next winter. I have been carrying his name to every town he never reached.
+king: How many are left?
+trader: One. Cardwick. I never seem to have the time.
+$ gold+40x
+
+== trade3 | trader | The Last Town | coast | trips 12, seen trade2
++trader 60
++king 32
+trader: I went, sire. To Cardwick. I set up his stall. I sold one lamp.
+trader: And an old woman bought it, and she read the name on the cart, and she said, that is my brother.
+*trader sad
+trader: She asked me what he was like. I talked until the lamps went out.
+king: What will you do now? You've finished his list.
+*trader cheer
+trader: I thought I might begin mine.
+$ gold+200x mood+8
+
+== bard1 | bard | A Song With No Ending | inn | land 4
++bard 62
++king 34
+bard: I'm writing you a ballad! It's forty verses. It has everything but a last line.
+king: How does it go so far?
+bard: "The king had a kingdom, the kingdom had walls, the walls had a..." and then nothing. Nothing rhymes with me any more.
+? Suggest a rhyme = flag:rhyme mood+3
+? Suggest a holiday = mood+1 gold-5x
+1> king: "The walls had a door, and it opened for all."
+1> *bard shake
+1> bard: That's... annoyingly good.
+2> bard: Artists don't take holidays. We have collapses. But I'll take the money.
+
+== bard2 | bard | Stolen Tune | town | land 9, seen bard1
++bard 40
++king 18
++slinger 78
+bard: That's HIM. That's the scoundrel who has been humming my chorus on the battlefield!
+slinger: It's catchy! We all hum it! It helps us march in step!
+bard: You've been invading us to MY music?
+slinger: We only know the one verse. Is there more?
+*bard cheer
+bard: Is there MORE? Sit down. Forty verses. Hold my hat.
+: By verse nineteen, half the enemy camp had come to listen. By verse thirty, they had brought soup.
+$ mood+6 soldiers+2
+
+== bard3 | bard | The Last Line | hall | land 14, seen bard2
++bard 60
++king 28
++vesper 10
+bard: I've found it, sire. The last line. I've had it all along. I was just afraid of it.
+bard: If I sing it, the song's over. And then what am I?
+vesper: Then you're a man who has finished one song.
+king: Go on. We're listening.
+: He sings it. It is very short. Nobody claps for quite a while.
+*king sad
+bard: Was it bad?
+king: No, Fennick. It wasn't bad.
+!confetti
+*bard cheer
+$ mood+10 gold+60x
+
+== knight1 | knight | The Knight Who Feared Horses | town | horse 1
++knight 70
++king 28
+knight: Sire, I must confess. I do not like horses.
+king: You're on one.
+knight: I have been up here since Tuesday. I don't know how to get down. She keeps LOOKING at me.
+? Fetch a ladder = wood-5x mood+2 flag:ladder
+? Share your apple = mood+3 flag:carrot
+1> knight: Bless you, sire. Tell nobody. Tell the horse nothing.
+2> knight: She ate it. She... leaned on me. Oh no. I think I'm fond of her.
+
+== knight2 | knight | Biscuit | marsh | horse 5, seen knight1
+!night
++king 24
++archer 10
++knight 70
+archer: We lost the path, sire. We lost the map. We lost the lantern.
+knight: But not Biscuit. I named her Biscuit. She knows the way home.
+king: In the dark?
+knight: She has been walking out here every night, while I snored. She was learning it. In case I ever got lost.
+*knight sad
+knight: I was afraid of the wrong thing for such a long time.
+$ mood+5 food+20x
+
+== knight3 | knight | The Joust | town | horse 10, seen knight2
+%bunting 50
++king 14
++knight 40
++snip 82
+snip: I have come to joust! I have trimmed my lance!
+knight: I accept. But first, my horse would like to say hello to your horse.
+: The two horses stand nose to nose. They stay there all afternoon.
+snip: ...Mine doesn't have any friends either.
+knight: Same time next week?
+*snip cheer
+snip: I'll cut some bunting.
+$ mood+10 gold+80x
+
+== g1 | guest | A Knock at the Gate | town | land 1
++fisher 66
++king 34
+fisher: I caught a fish that talks, sire. It wants to go home. But my family wants supper.
+? Buy the fish = gold-10x mood+4
+? Supper is supper = food+20x mood-2
+1> : The fish says thank you, and tells Bram a very rude joke.
+2> fisher: Fair enough. It did say you'd say that.
+
+== g2 | guest | The Umbrella Seller | town | land 1
++trader 66
++king 34
+trader: Umbrellas! Only one owner! Paper ones, mind. Don't get them wet.
+? Buy the lot = gold-8x mood+3
+? Not today = mood+0
+1> : They last until Thursday. It is a glorious Tuesday and Wednesday.
+2> trader: Suit yourself. But the sky's looking crumpled.
+
+== g3 | guest | Two Mothers, One Hen | hall | land 2
++woman 70
++granny 88
++king 28
+woman: That is my hen!
+granny: It is MY hen, dearie, it has my eyes.
+? Ask the hen = mood+4
+? A hen each = food-10x mood+3
+1> : The hen walks past them both, climbs into his lap and goes to sleep. The case is closed.
+2> woman: Well! Now nobody can be cross.
+2> granny: I could manage it.
+
+== g4 | guest | The Lost Brigand | forest | land 2
++brigand 68
++king 32
+brigand: I'm supposed to rob you. But I've lost the others, and it's getting dark, and I don't like owls.
+? Offer him work = soldiers+1 mood+1
+? Point him home = gold+12x
+1> brigand: Real work? With breakfast? I'll go and get my good club.
+2> brigand: Ta. Here, have this. I stole it, but I feel bad now.
+
+== g5 | guest | The Cartographer | library_in | land 2
++villager 66
++king 34
+villager: I draw maps, sire. For a small fee, I can put you in the middle.
+? Pay for the map = gold-15x wood+25x
+? The edge is fine = mood+2
+1> villager: And I've marked a wood you didn't know you owned!
+2> villager: Modest! I'll draw a sea monster next to you. For company.
+
+== g6 | guest | A Very Small Army | town | land 3
++lark 60
++pip 76
++king 30
+lark: We are the Royal Mud Regiment. We demand a flag.
+pip: And a drum.
+? Give them both = gold-10x mood+6
+? Just the flag = mood+3
+1> : The drum is heard day and night. By the end of the week, the enemy has moved camp.
+2> lark: We'll hit the bucket, then. It's louder.
+
+== g7 | guest | Rain, Rain | town | land 3
+!sound:error
++farmer 68
++king 34
+farmer: The roof's off the grain store, sire, and that cloud has a mean look.
+? Spare the timber = wood-15x food+35x
+? Spare the soldiers = food+15x mood-1
+1> farmer: Dry as a biscuit. We even saved the biscuits.
+2> farmer: They stood round it with their shields up. Good lads. Soggy lads.
+
+== g8 | guest | The Portrait | hall | land 3
+%throne 24
++bard 74
++king 26
+bard: Today I paint, sire! Hold still. Chin up. Chins up.
+? Hang it in the hall = gold-12x mood+4
+? Hang it in the stables = mood+2
+1> : In certain light, it looks quite like him. In most light, it looks like a goose.
+2> : The horses are fond of it. One of them blushes.
+
+== g9 | guest | The Tax Dispute | hall | land 4
++baker 70
++king 28
+baker: Your collector says my buns are rounder than last year, so I owe more. For the ROUNDNESS, sire.
+? No tax on buns = gold-10x mood+5
+? A bun is a bun = gold+15x mood-2
+1> baker: Bun Day! I declare it Bun Day!
+2> baker: Then I'll bake them square. And I'll enjoy it.
+
+== g10 | guest | The Pilgrim's Stone | marsh | land 4
++villager 68
++king 32
+villager: I carry this stone to the far mountain, sire. My father did, and his father. Nobody remembers why.
+? Help carry it = stone-8x mood+4
+? Ask for the stone = stone+30x
+1> : They walk together for an hour. It is a good hour.
+2> villager: ...You know, my back feels wonderful already.
+
+== g11 | guest | A Letter for Nobody | town | land 5
++pip 66
++king 34
+pip: This came for "The Occupant, Vale of Folio". It says you've won a goat.
+? Claim the goat = food+25x mood+2
+? Return to sender = mood+3
+1> : The goat eats the letter, the envelope and one of the better socks.
+2> : Three days later, a second letter arrives. It is from the goat. It is very understanding.
+
+== g12 | guest | The Deserters | forest | land 5
++slinger 70
++brigand 86
++king 28
+slinger: We don't want to fight for the Baron any more. He irons us.
+? Welcome them = food-20x archers+2
+? Send them home = mood+4
+1> brigand: Do you iron people, sire?
+1> king: Not even my shirts.
+2> slinger: Home! I haven't been home since I was round!
+
+== g13 | guest | Moonlit Market | town | land 6
+!night
++trader 70
++king 30
+trader: Psst. Iron, sire. Cheap. Do not ask where it is from. It is from the smith. She asked me to sell it quietly.
+? Buy it = gold-30x iron+25
+? Ask why = mood+3 iron+10
+1> trader: A pleasure. This never happened. It did happen, but quietly.
+2> : She is saving for a birthday present. It is for Bram. Everyone agrees to forget this conversation.
+
+== g14 | guest | The Dragon | snow | land 7
+!shake
++spear1 18
++king 34
+spear1: DRAGON! There's a dragon on the wall!
++pip 80
+pip: It's just me! And Lark! And a bedsheet!
+? Pretend to be terrified = mood+7
+? Confiscate the bedsheet = gold+10x mood-1
+1> *king shake
+1> king: Mercy, great dragon! Take the sergeant!
+2> : The dragon goes to bed without pudding. The vale has never felt less magical.
+
+== g15 | guest | The Quiet Guest | inn | land 8
+!night
++king 34
++witch 76
+witch: Don't get up. I only came in to get warm. ...Your inn has a nice fire.
+? Buy her soup = food-5x mood+4 flag:soup
+? Ask her to leave = mood-1
+1> witch: It's good soup. I'd forgotten soup. I'm still going to end your world, you understand.
+1> king: Of course. More bread?
+2> -witch
+2> : She leaves without a word. There is a small, inky puddle on the chair. It might have been the rain.
+
+== g16 | guest | Wedding at the Mill | town | land 6
+%bunting 50
++villager 66
++woman 84
++king 28
+villager: We're getting married, sire! Would you give a speech? A short one?
+? A short speech = mood+5
+? A long speech = mood+2 gold+15x
+1> king: Be kind, and share the blanket.
+1> *villager cheer
+1> *woman cheer
+2> : He speaks for two hours. Someone passes a hat round to make him stop. It raises quite a sum.
+
+== g17 | guest | The Inspector of Bridges | forest | land 5
++builder 70
++king 32
+builder: I inspect bridges. Yours goes over the river, AND back again. That's two bridges.
+? Pay for one = gold-8x stone+20x
+? Demand a refund = gold+12x mood+1
+1> builder: Discount applied. I've also replaced the troll.
+2> builder: Nobody's ever asked that before. I don't know what to do. Here.
+
+== g18 | guest | Star Falls | marsh | land 9
+!night
+!sound:upgrade
++wren 20
++king 36
+%tale 68
+wren: It fell right there, sire. It's still warm. It's humming.
+? Put it back = wood-20x mood+8
+? Keep it safe = gold+50x
+1> : It takes one catapult, nine soldiers and a cushion. That night, one star is slightly crooked.
+2> : It sits in the treasury and hums. The guards sleep very well now.
+
+== g19 | guest | The Old Soldier | town | land 10
++spear1 68
++king 34
+spear1: Forty years I've stood at this gate, sire. I'd like to know what's on the other side of it.
+? A pension and a horse = gold-25x mood+7
+? One more year = soldiers+3
+1> spear1: I'll write. I'll write about ALL of it.
+2> spear1: One more. I'll train the new ones. They hold spears like soup spoons.
+
+== g20 | guest | Tomorrow's Newspaper | library_in | land 12
++pip 66
++king 34
+pip: Sire, this is odd. It's a newspaper, and it's from tomorrow.
+? Read the front page = gold+40x
+? Read the last page = mood+6
+1> : BRAM SELLS TURNIPS AT PERFECT MOMENT. So Bram sells his turnips, and it is.
+2> : It is the funny pages. They are very funny. Bram laughs all of today, and then again tomorrow.

@@ -1,28 +1,54 @@
 appId: com.slavs109.tinykingdom
-name: Farm upgrade and persistence
+name: Start with nothing, build by hand, upgrade the farm, keep it after a restart
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "TINY KINGDOM"
+    visible: "New Kingdom"
     timeout: 90000
-- scrollUntilVisible:
-    element:
-      text: "Farm Lv 1.*"
-    direction: DOWN
-    centerElement: true
+- takeScreenshot: 01-main-menu
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "Build"
     timeout: 30000
-- tapOn: "Farm Lv 1.*"
-- assertVisible: "Farm Lv 2.*"
-- takeScreenshot: 01-farm-upgraded
+- takeScreenshot: 02-bare-land
+- runFlow: common/found.yaml
+- takeScreenshot: 02b-hamlet
+- repeat:
+    times: 11
+    commands:
+      - tapOn: "Chop wood"
+- repeat:
+    times: 11
+    commands:
+      - tapOn: "Dig stone"
+- tapOn: "Build"
+- extendedWaitUntil:
+    visible: "Farm Lv 1"
+    timeout: 15000
+- takeScreenshot: 03-royal-works
+- tapOn: "Upgrade Farm"
+- extendedWaitUntil:
+    visible: "Farm Lv 2"
+    timeout: 15000
+- tapOn: "Close"
+- takeScreenshot: 04-farm-upgraded
 - pressKey: Home
 - stopApp
 - launchApp
-- scrollUntilVisible:
-    element:
-      text: "Farm Lv 2.*"
-    direction: DOWN
-    centerElement: true
+- extendedWaitUntil:
+    visible: "Continue Kingdom"
+    timeout: 90000
+- tapOn: "Continue Kingdom"
+- extendedWaitUntil:
+    visible: "Build"
     timeout: 30000
-- assertVisible: "Farm Lv 2.*"
-- takeScreenshot: 02-persisted
+- tapOn: "Build"
+- extendedWaitUntil:
+    visible: "Farm Lv 2"
+    timeout: 15000
+- takeScreenshot: 05-persisted
