@@ -40,11 +40,12 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
     timeout: 60000
 - takeScreenshot: 08-battle
 - tapOn: "Attack"
+# One foe squad needs no aiming: the blow lands and the next order is asked for
 - extendedWaitUntil:
-    visible: "Target Brigands"
+    visible: "2 Brigands"
     timeout: 15000
-- takeScreenshot: 08b-aim
-- tapOn: "Target Brigands"
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "Auto battle"
 - extendedWaitUntil:
     visible: "Territory conquered"

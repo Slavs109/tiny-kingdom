@@ -13,7 +13,8 @@ trap cleanup EXIT
 adb shell wm size 720x1280
 adb shell wm density 320
 adb shell cmd connectivity airplane-mode enable
-sleep 2
+# The launcher restarts after a size change; launching an app before it settles is unreliable.
+sleep 20
 for f in .maestro/kingdom.yaml .maestro/military.yaml .maestro/menus.yaml; do
   maestro test "$f" --test-output-dir "$out/$(basename "$f" .yaml)"
 done
