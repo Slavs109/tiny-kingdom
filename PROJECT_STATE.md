@@ -1,2 +1,2 @@
-# Tiny Kingdom
-Initial playable implementation. Native Java UI chosen for low dependency footprint. Unit and Maestro tests authored, not yet executed. Production signing secrets required. No verified release yet.
+# Project state
+Initial native Java game implemented. Latest shared game and resource standards adopted; original asset manifest, design, dependency review, Renovate configuration and additional unit/Maestro coverage committed. Existing save keys retained. Shared security and APK workflows configured. No verified build, signing, visual review or device test evidence yet. Production signing secrets unconfirmed. Quality score withheld pending evidence. Next: inspect CI logs, fix failures, review screenshots and verify signed release download.
