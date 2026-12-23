@@ -10,3 +10,6 @@ godot/fonts/body.ttf bold.ttf,https://fontsource.org/fonts/baloo-2,Ek Type,OFL-1
 godot/art/trees.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Atlas of paper props
 godot/art/lands.png and dream.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Original regional panorama atlases
 godot/audio/amb_rain.ogg sfx_step sfx_bark sfx_spell sfx_arrow sfx_thunder,tools/foley.py,Tiny Kingdom,Project-owned original audio,,,Synthesized in numpy and encoded in FFmpeg
+godot/audio/music_winter.ogg music_road.ogg music_boss.ogg,tools/score.py,Tiny Kingdom,Project-owned original audio,,,Original synthesized instrumental arrangements
+godot/art/dante.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Sixteen animation frames based on the project corgi
+godot/art/chart.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Parchment atlas backdrop

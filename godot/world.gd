@@ -104,12 +104,16 @@ func update_audio():
 		song="kingdom"
 		if c.town.hour<6 or c.town.hour>=20:
 			ambient="night"
-		if c.world.place or c.town.season=="Winter":
+		if c.world.place:
+			song="road"
+		if c.town.season=="Winter":
+			song="winter"
+		if c.world.regions[c.world.place].biome=="Blight":
 			song="ink"
 		if book.page in ["Court","Chronicle","Family","Audience","Quests"]:
 			song="story"
 		if c.battle.active or c.combat.active:
-			song="battle" if c.battle.kind!="Boss" else "ink"
+			song="battle" if c.battle.kind!="Boss" else "boss"
 		if c.town.weather in ["Rain","Thunder"]:
 			ambient="rain"
 	sound.scene(song,ambient)

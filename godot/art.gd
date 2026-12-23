@@ -64,3 +64,14 @@ func backdrop(biome:String):
 	var w: int=source.get_width()/2
 	var h: int=source.get_height()/2
 	return cut(biome,source,Rect2(code%2*w+2,code%4/2*h+2,w-4,h-4))
+
+func dog(pose:String, elapsed:float):
+	var id:=9
+	match pose:
+		"Running": id=int(elapsed*11)%4
+		"Walking": id=4+int(elapsed*8)%4
+		"Playing": id=[8,15,10,15][int(elapsed*3)%4]
+		"Sleeping": id=12+int(elapsed*0.33)%2
+		"Eating": id=11
+		_: id=14 if fmod(elapsed,8.0)<0.6 else 9
+	return cut("dog%d"%id,preload("res://art/dante.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))

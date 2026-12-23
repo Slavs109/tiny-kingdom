@@ -827,19 +827,38 @@ func duels():
 func atlas():
 	var site: Dictionary=c.world.regions[c.world.place]
 	prose("%s   •   %s   •   Travel to an adjacent land for %d food."%[site.title,site.site,2 if c.town.level("Bridge") or c.world.mode=="Adventure" else 4])
-	var grid:=GridContainer.new()
-	grid.columns=5
-	grid.add_theme_constant_override("h_separation",9)
-	grid.add_theme_constant_override("v_separation",10)
-	rows.add_child(grid)
+	var chart:=Control.new()
+	chart.custom_minimum_size=Vector2(900,334)
+	rows.add_child(chart)
+	var map=picture(chart,preload("res://art/chart.png"),0)
+	map.stretch_mode=TextureRect.STRETCH_SCALE
+	fixed(map,0,0,910,334)
+	var pins: Array[Vector2]=[]
+	map.show_behind_parent=true
+	chart.clip_contents=true
 	for i in 20:
 		var region: Dictionary=c.world.regions[i]
+		var at:=Vector2(95+i%5*178+region.x,47+i/5*80+region.y)
+		pins.append(at)
 		var here: bool=i==c.world.place
-		var title: String=region.biome if region.seen else ("Scout" if c.nearby(i) else "?")
-		var tint: Color=[Color("427841"),TEAL,Color("545272"),Color("a44a2b"),Color("377d9a"),Color("40715e"),Color("225990"),RED,Color("653c8c"),DARK][c.BIOMES.find(region.biome)]
-		var b=button(grid,title,journey.bind(i),RED if here else (tint if region.seen else DARK),4 if here else -1,169,72)
+		if not region.seen and not c.nearby(i):
+			var fog=picture(chart,art.part("cloud"),0)
+			fog.modulate=Color(0.85,0.86,0.99,0.92)
+			fixed(fog,at.x-92,at.y-104,184,184)
+			var hidden=label(chart,"?",29,INK,true)
+			fixed(hidden,at.x-18,at.y-25,36,43)
+			continue
+		var title: String=("Home" if i==0 else region.title) if region.seen else "Scout"
+		var b=button(chart,title,journey.bind(i),RED if here else (TEAL if region.seen else DARK),4 if here else -1,146,56)
+		b.add_theme_font_size_override("font_size",18)
+		b.add_theme_constant_override("icon_max_width",22)
+		fixed(b,at.x-73,at.y-28,146,56)
 		b.disabled=not here and (c.world.mode=="Observer" or (i!=0 and not c.nearby(i)))
-		b.tooltip_text=region.title+" • "+region.site if region.seen else "Uncharted"
+		b.tooltip_text=region.biome+" • "+region.site if region.seen else "Uncharted"
+	chart.draw.connect(func():
+		for i in 20:
+			if c.nearby(i):
+				chart.draw_dashed_line(pins[c.world.place],pins[i],INK,5,9))
 	link("Explore this land","Explore",7)
 
 func journey(i):

@@ -161,7 +161,7 @@ func puppet(code:int, at:Vector2, size:float, pose:String, key, tint:=Color.WHIT
 		dx-=hurt*60*flip
 		tint=Color(1.5,0.46,0.44)
 	shade(at,size*0.35)
-	sprite(art.frame(code),at+Vector2(dx,-lift),Vector2(size/sy,size*sy),angle,tint,flip)
+	sprite(art.dog(pose,elapsed) if code==2 else art.frame(code),at+Vector2(dx,-lift),Vector2(size/sy,size*sy),angle,tint,flip)
 	if pose=="Sleeping":
 		word("z",at+Vector2(11,-size-4),24)
 	if pose in ["Working","Gathering","Building"] and sin(phase*2.4)>0.73:

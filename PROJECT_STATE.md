@@ -15,3 +15,6 @@ Replaced old transparent sheet backgrounds with two regional atlases and matched
 
 ## Export gate
 Godot 4.5.1 supersedes 4.4.1 for Android because its official template preserves minSdk 24 and targetSdk 35. Verified editor and template SHA-512 digests. Import, parsing, launch, smoke, and 36 regression checks passed locally. Pre-signing export 63,954,086 bytes, no uses-permission declarations, Godot activity and both engine libraries verified with aapt and unzip. The shared security and signed emulator jobs must pass before any release. The standalone APK from the old Java workflow is excluded.
+
+## Signing investigation and QA
+GitHub run 51452187849 on c77e37f passed shared security, preparation, quality and build/test. Its signing environment supplied no KEYSTORE_BASE64. apksigner reported DOES NOT VERIFY and Missing META-INF/MANIFEST.MF, so the stable job stopped before emulator tests. Do not create a replacement release identity. A separate test-only caller signs with a two-day ephemeral key, uses its own output glob and cannot publish. The production job still requires signing and update compatibility. Local Godot viewport tests now run the exact compact coordinates before export.

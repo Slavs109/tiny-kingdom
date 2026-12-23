@@ -1,0 +1,39 @@
+name: Godot emulator QA (test key only)
+on:
+  push:
+    branches: [godot-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: godot-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  security:
+    if: github.ref == 'refs/heads/godot-rebuild'
+    uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
+  android:
+    needs: security
+    permissions:
+      contents: write
+    uses: Slavs109/android-build-tools/.github/workflows/android-apk.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
+    with:
+      pre-build: |
+        bash tools/engine.sh
+        export G="$RUNNER_TEMP/tiny-engine/godot"
+        bash tools/check.sh
+        mkdir -p quality-diagnostics
+        cp build/game-tests.log quality-diagnostics/
+        gradle wrapper --gradle-version 8.9
+      version-code-offset: 10000
+      quality-tasks: lintRelease
+      test-task: testReleaseUnitTest
+      gradle-task: :app:emulatorGodot
+      apk-glob: build/qa/TinyKingdom-TEST-ONLY-*.apk
+      require-maestro: true
+      maestro-flows: .maestro/godot
+      device-script: .github/godot-device.sh
+      max-apk-mib: 64
+      check-update: false
+      # Ephemeral QA credentials cannot upgrade production. That check runs in godot-check.yml.
+      release: false

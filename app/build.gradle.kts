@@ -32,3 +32,9 @@ tasks.register<Exec>("exportGodot") {
     environment("G", System.getenv("RUNNER_TEMP") + "/tiny-engine/godot")
     commandLine("bash", "tools/export.sh")
 }
+
+tasks.register<Exec>("emulatorGodot") {
+    workingDir(rootProject.projectDir)
+    environment("G", System.getenv("RUNNER_TEMP") + "/tiny-engine/godot")
+    commandLine("bash", "tools/test-apk.sh")
+}
