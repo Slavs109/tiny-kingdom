@@ -229,6 +229,12 @@ func open_heroes():
 		equip.text = "Forge weapon (20 gold, 5 wood, 5 stone)"
 		rows.add_child(equip)
 		equip.pressed.connect(func(): finish_hero_action(heroes.equip(i,town),panel))
+		for skill in heroes.SPECIALIZATIONS[h["class"]]:
+			var specialize := Button.new()
+			specialize.text = "Specialize: "+skill+" (Lv 3)"
+			specialize.disabled = h.level<3 or h.has("specialization") or h.points<1
+			rows.add_child(specialize)
+			specialize.pressed.connect(func(): finish_hero_action(heroes.learn(i,skill),panel))
 		for skill in heroes.CLASSES[h["class"]]:
 			var learn := Button.new()
 			learn.text = ("Learn " if not skill in h.skills else "Learned ")+skill
