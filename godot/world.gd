@@ -10,6 +10,8 @@ var heroes = preload("res://heroes.gd").new()
 var combat = preload("res://combat.gd").new()
 var realms = preload("res://realms.gd").new()
 var court = preload("res://court.gd").new()
+var court = preload("res://court.gd").new()
+var director = preload("res://director.gd").new()
 var clock := 0.0
 var selected := -1
 var hud: Label
@@ -19,6 +21,8 @@ func _ready():
 	town.load_game()
 	heroes.load_game()
 	realms.load_game()
+	court.load_game()
+	director.load_game()
 	court.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
@@ -56,6 +60,11 @@ func _ready():
 	diplomacy.pressed.connect(open_realms)
 	add_child(diplomacy)
 	var royal := Button.new()
+	royal.text = "Court / Chronicle"
+	royal.position = Vector2(760,192)
+	royal.pressed.connect(open_court)
+	add_child(royal)
+	var royal := Button.new()
 	royal.text = "Royal Court"
 	royal.position = Vector2(760,192)
 	royal.pressed.connect(open_court)
@@ -68,6 +77,8 @@ func _process(delta):
 		clock -= 5.0
 		town.advance()
 		realms.advance(town)
+		court.advance(town)
+		director.advance(town,court)
 		court.advance(town)
 		town.save_game()
 		update_hud()
@@ -354,6 +365,62 @@ func open_court():
 	history.text = "Recent chronicle"
 	rows.add_child(history)
 	for i in range(maxi(0,town.chronicle.size()-10),town.chronicle.size()):
+		var line := Label.new()
+		line.text = town.chronicle[i]
+		rows.add_child(line)
+	var close := Button.new()
+	close.text = "Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(700,430))
+
+func open_court():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	var label := Label.new()
+	label.text = "Generation %d | Age %d | Tax %d | Legitimacy %d | Crimes %d" % [court.state.generation,court.state.age,court.state.tax,court.state.legitimacy,court.state.crimes]
+	rows.add_child(label)
+	var family := Label.new()
+	family.text = "Consort: %s | Heirs: %d | Law: %s" % [court.state.spouse,court.state.heirs.size(),court.state.law]
+	rows.add_child(family)
+	for faction in court.state.factions:
+		var line := Label.new()
+		line.text = "%s approval: %d" % [faction,court.state.factions[faction]]
+		rows.add_child(line)
+	for action in ["Marry","Welcome heir","Raise taxes","Lower taxes","Merciful law","Strict law","Resolve crime","Festival"]:
+		var button := Button.new()
+		button.text = action
+		rows.add_child(button)
+		button.pressed.connect(func():
+			status.text = "Court decision recorded." if court.act(action,town) else "Requirements not met."
+			update_hud()
+			panel.hide())
+	var event := Label.new()
+	event.text = "Story: "+director.event
+	rows.add_child(event)
+	for action in ["Relief","Ignore"]:
+		var button := Button.new()
+		button.text = action
+		button.disabled = not director.pending
+		rows.add_child(button)
+		button.pressed.connect(func():
+			status.text = "Event resolved." if director.resolve(action,town,court) else "Requirements not met."
+			update_hud()
+			panel.hide())
+	for mode in ["Chronicler","Gardener","Mad God"]:
+		var button := Button.new()
+		button.text = "Director: "+mode
+		rows.add_child(button)
+		button.pressed.connect(func():
+			director.mode=mode
+			director.save_game()
+			panel.hide())
+	for i in range(town.chronicle.size()-1,maxi(-1,town.chronicle.size()-21),-1):
 		var line := Label.new()
 		line.text = town.chronicle[i]
 		rows.add_child(line)
