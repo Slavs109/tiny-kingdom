@@ -1,14 +1,14 @@
 appId: com.slavs109.tinykingdom
 name: Godot world creation and initial road
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible:
-      id: "android:id/content"
-    timeout: 90000
+# The shared workflow has already launched the game and waited for startup.
+- runFlow:
+    when:
+      visible: "Got it"
+    commands:
+      - tapOn: "Got it"
 - waitForAnimationToEnd:
-    timeout: 12000
+    timeout: 2000
 - takeScreenshot: 01-title
 - tapOn:
     point: "50%,52%"

@@ -98,6 +98,7 @@ func advance():
 		elif hour < 17:
 			p.energy = maxi(0,p.energy-6)
 			if p.age>=16:
+				p.activity="Working"
 				p.wealth += 2
 				if p.job=="Farmer":
 					food+=1
@@ -107,8 +108,7 @@ func advance():
 					stone+=1
 			else:
 				p.activity="Studying" if level("School") else "Playing"
-			p.activity = "Working"
-			if p.job == "Baker":
+			if p.age>=16 and p.job == "Baker":
 				food += 2
 		else:
 			p.activity = "Socializing"
@@ -169,6 +169,7 @@ func advance_economy():
 		if projects[i].remaining<=0:
 			var kind: String = projects[i].kind
 			buildings[kind] = int(buildings.get(kind,0))+1
+			print("TK_FINISHED ",kind," level=",buildings[kind])
 			record(kind+" construction completed.")
 			projects.remove_at(i)
 	var harvest := level("Farm")*(1 if season=="Winter" or weather=="Thunder" else 2)

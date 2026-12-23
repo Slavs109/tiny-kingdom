@@ -22,6 +22,10 @@ var tutorial:=true
 var loaded:=false
 var saved_pause:=0
 var testing:=false
+var sample_times: Array[int]=[]
+var sample_begin:=0
+var sample_scene:=""
+var measured:={}
 
 func _ready():
 	add_child(stage)
@@ -59,6 +63,8 @@ func read_settings():
 
 func enter(game):
 	c=game
+	measured.clear()
+	sample_begin=0
 	stage.reset(c)
 	destination=c.player.pos
 	clock=0
@@ -116,6 +122,27 @@ func update_audio():
 			ambient="rain"
 	sound.scene(song,ambient)
 
+func frame_sample():
+	# Android gfxinfo measures the activity, which may exclude our SurfaceView.
+	# Take only one bounded sample per scene per session. No user data or telemetry.
+	var scene: String="Battle" if c.battle.active else ("Wild" if c.world.place else "Village")
+	if measured.has(scene):
+		return
+	var now:=Time.get_ticks_usec()
+	if sample_begin==0 or sample_scene!=scene:
+		sample_scene=scene
+		sample_times.clear()
+		sample_begin=now
+		return
+	sample_times.append(now-sample_begin)
+	sample_begin=now
+	if sample_times.size()==60:
+		measured[scene]=true
+		sample_times.sort()
+		print("TK_FRAMES %s count=60 fps=%.2f median_ms=%.2f p95_ms=%.2f"%[
+			scene,60000000.0/maxi(1,sample_times.reduce(func(a,b):return a+b,0)),
+			sample_times[29]/1000.0,sample_times[56]/1000.0])
+
 func _process(delta):
 	if not loaded:
 		return
@@ -123,6 +150,11 @@ func _process(delta):
 	if last_input>60 and Engine.max_fps!=30:
 		Engine.max_fps=30
 	var frozen: bool=book.page!=""
+	if OS.get_name()=="Android" and c:
+		if frozen:
+			sample_begin=0
+		else:
+			frame_sample()
 	if c and not frozen:
 		autosave+=delta
 		if c.battle.active:

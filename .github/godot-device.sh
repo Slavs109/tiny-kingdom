@@ -30,6 +30,10 @@ launch() {
   expect TK_TITLE
 }
 expect 'TK_ENTER Kingdom'
+expect 'TK_FRAMES Village'
+cp "$out/session.log" "$out/wide.log"
+adb exec-out screencap -p > "$out/wide.png"
+adb shell dumpsys meminfo "$pkg" > "$out/wide-memory.txt"
 adb shell am force-stop "$pkg"
 adb shell wm size 720x1280
 adb shell wm density 320
@@ -38,14 +42,26 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell pm clear "$pkg" | grep Success
 adb logcat -c
 launch compact
-maestro test .maestro/godot-device/village.yaml --test-output-dir "$out/maestro"
-for signal in 'TK_DANTE bond=30' 'TK_GATHER wood' 'TK_BUILD Farm' 'TK_RECRUIT 5' 'TK_SAVED slot=0 farm=2 army=5'; do expect "$signal"; done
+flow() {
+  maestro test ".maestro/godot-device/$1.yaml" --test-output-dir "$out/maestro-$1"
+}
+flow village
+expect 'TK_DANTE bond=30'
+expect 'TK_GATHER wood'
+flow builders
+expect 'TK_BUILD Farm'
+expect 'TK_FINISHED Farm level=2'
+flow company
+expect 'TK_RECRUIT 5'
+expect 'TK_SAVED slot=0 farm=2 army=5'
 cp "$out/session.log" "$out/gameplay.log"
 adb shell am force-stop "$pkg"
 adb logcat -c
 launch reopen
+sleep 2
 adb shell input tap 640 465
 expect 'TK_ENTER Kingdom slot=0 farm=2 army=5'
+expect 'TK_FRAMES Village'
 adb exec-out screencap -p > "$out/08-reopened.png"
 adb shell uiautomator dump /sdcard/kingdom.xml
 adb shell cat /sdcard/kingdom.xml > "$out/compact.xml"
@@ -53,4 +69,5 @@ adb shell dumpsys meminfo "$pkg" > "$out/memory.txt"
 adb shell dumpsys gfxinfo "$pkg" framestats > "$out/rendering.txt"
 adb shell pidof "$pkg"
 adb logcat -d > "$out/session.log"
-if grep -E 'ANR in com.slavs109.tinykingdom|Process: com.slavs109.tinykingdom,|SCRIPT ERROR|FATAL EXCEPTION.*Godot' "$out"/*.log; then exit 1; fi
+grep 'TK_FRAMES' "$out"/*.log
+if grep -E 'ANR in com.slavs109.tinykingdom|Process: com.slavs109.tinykingdom,|SCRIPT ERROR|FATAL EXCEPTION.*Godot|Program linking failed|E godot +: ERROR:' "$out"/*.log; then exit 1; fi

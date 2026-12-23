@@ -12,8 +12,24 @@ jobs:
   security:
     if: github.ref == 'refs/heads/godot-rebuild'
     uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
-  android:
+  signing-config:
     needs: security
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require the existing Android signing identity
+        env:
+          HAS_STORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          HAS_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD != '' }}
+          HAS_ALIAS: ${{ secrets.KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.KEY_PASSWORD != '' }}
+        run: |
+          if [[ "$HAS_STORE:$HAS_STORE_PASS:$HAS_ALIAS:$HAS_KEY_PASS" != "true:true:true:true" ]]; then
+            echo "::error::Production signing unavailable. Restore the original KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in Actions secrets. Never generate a replacement key."
+            exit 1
+          fi
+  android:
+    needs: signing-config
     permissions:
       contents: write
     uses: Slavs109/android-build-tools/.github/workflows/android-apk.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
@@ -38,4 +54,8 @@ jobs:
       # A verified artifact still needs screenshot review before publication.
       release: false
       tag: 'godot-v2.0.{code}'
-    secrets: inherit
+    secrets:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
