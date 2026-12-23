@@ -7,6 +7,7 @@ var elapsed := 0.0
 var status: Label
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
+var combat = preload("res://combat.gd").new()
 var clock := 0.0
 var selected := -1
 var hud: Label
@@ -40,6 +41,11 @@ func _ready():
 	company.position = Vector2(760,84)
 	company.pressed.connect(open_heroes)
 	add_child(company)
+	var hunt := Button.new()
+	hunt.text = "Explore / Hunt"
+	hunt.position = Vector2(760,120)
+	hunt.pressed.connect(open_hunt)
+	add_child(hunt)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -203,3 +209,62 @@ func finish_hero_action(success: bool,panel: PopupPanel):
 	town.save_game()
 	update_hud()
 	panel.hide()
+
+func open_hunt():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	var heading := Label.new()
+	heading.text = combat.log_line if combat.log_line!="" else "Choose an expedition"
+	rows.add_child(heading)
+	if combat.active:
+		var h: Dictionary = heroes.roster[combat.hero_index]
+		var stats := Label.new()
+		stats.text = "%s HP %d | Mana %d | %s HP %d" % [h.name,h.hp,h.mana,combat.enemy,combat.hp]
+		rows.add_child(stats)
+		var actions: Array = ["Attack","Guard","Retreat"]
+		for skill in h.skills:
+			if not skill in actions:
+				actions.append(skill)
+		for action in actions:
+			var button := Button.new()
+			button.text = action
+			rows.add_child(button)
+			button.pressed.connect(func():
+				combat.turn(action,heroes,town)
+				update_hud()
+				panel.hide()
+				open_hunt())
+	else:
+		if heroes.roster.is_empty():
+			var notice := Label.new()
+			notice.text = "Recruit a hero before exploring."
+			rows.add_child(notice)
+		for i in range(heroes.roster.size()):
+			var h: Dictionary = heroes.roster[i]
+			var rest := Button.new()
+			rest.text = "Rest %s (HP %d, mana %d) | 5 food" % [h.name,h.hp,h.mana]
+			rows.add_child(rest)
+			rest.pressed.connect(func():
+				combat.log_line = "Rested." if combat.rest(i,heroes,town) else "Cannot rest."
+				update_hud()
+				panel.hide()
+				open_hunt())
+			for kind in combat.MONSTERS:
+				var button := Button.new()
+				button.text = h.name+" vs "+kind
+				button.disabled = h.hp<=0
+				rows.add_child(button)
+				button.pressed.connect(func():
+					if combat.start(kind,i,heroes):
+						panel.hide()
+						open_hunt())
+	var close := Button.new()
+	close.text = "Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(620,430))
