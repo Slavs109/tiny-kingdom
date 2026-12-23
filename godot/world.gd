@@ -9,6 +9,7 @@ var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var combat = preload("res://combat.gd").new()
 var realms = preload("res://realms.gd").new()
+var court = preload("res://court.gd").new()
 var clock := 0.0
 var selected := -1
 var hud: Label
@@ -18,6 +19,7 @@ func _ready():
 	town.load_game()
 	heroes.load_game()
 	realms.load_game()
+	court.load_game()
 	for i in range(6):
 		citizens.append(Vector2(110 + i * 145, 310 + (i % 2) * 80))
 	status = Label.new()
@@ -53,6 +55,11 @@ func _ready():
 	diplomacy.position = Vector2(760,156)
 	diplomacy.pressed.connect(open_realms)
 	add_child(diplomacy)
+	var royal := Button.new()
+	royal.text = "Royal Court"
+	royal.position = Vector2(760,192)
+	royal.pressed.connect(open_court)
+	add_child(royal)
 	update_hud()
 func _process(delta):
 	elapsed += delta
@@ -61,6 +68,7 @@ func _process(delta):
 		clock -= 5.0
 		town.advance()
 		realms.advance(town)
+		court.advance(town)
 		town.save_game()
 		update_hud()
 	for i in range(citizens.size()):
@@ -314,3 +322,44 @@ func finish_realm_action(success: bool,panel: PopupPanel):
 	town.save_game()
 	update_hud()
 	panel.hide()
+
+func open_court():
+	var panel := PopupPanel.new()
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	panel.add_child(scroll)
+	var rows := VBoxContainer.new()
+	scroll.add_child(rows)
+	var info := Label.new()
+	var c: Dictionary = court.state
+	info.text = "Generation %d | Age %d | Legitimacy %d\nConsort: %s | Tax %d | Law: %s | Faith: %s\nUnresolved crimes: %d" % [c.generation,c.age,c.legitimacy,c.spouse,c.tax,c.law,c.faith,c.crimes]
+	rows.add_child(info)
+	for heir in c.heirs:
+		var label := Label.new()
+		label.text = "%s | Age %d" % [heir.name,heir.age]
+		rows.add_child(label)
+	for faction in c.factions:
+		var label := Label.new()
+		label.text = "%s: %d/100" % [faction,c.factions[faction]]
+		rows.add_child(label)
+	for action in ["Marry","Welcome heir","Raise taxes","Lower taxes","Merciful law","Strict law","Resolve crime","Festival"]:
+		var button := Button.new()
+		button.text = action
+		rows.add_child(button)
+		button.pressed.connect(func():
+			status.text = "Court decree enacted." if court.act(action,town) else "Requirements not met."
+			update_hud()
+			panel.hide())
+	var history := Label.new()
+	history.text = "Recent chronicle"
+	rows.add_child(history)
+	for i in range(maxi(0,town.chronicle.size()-10),town.chronicle.size()):
+		var line := Label.new()
+		line.text = town.chronicle[i]
+		rows.add_child(line)
+	var close := Button.new()
+	close.text = "Close"
+	rows.add_child(close)
+	close.pressed.connect(panel.hide)
+	panel.popup_hide.connect(panel.queue_free)
+	panel.popup_centered(Vector2i(700,430))
