@@ -64,3 +64,28 @@ func load_game():
 			var data = f.get_var(false)
 			if data is Array:
 				roster.assign(data)
+
+func upgrade(i: int,town) -> bool:
+	if i<0 or i>=roster.size():
+		return false
+	var h: Dictionary=roster[i]
+	var tier: int=int(h.get("tier",0))
+	if tier>=3 or h.weapon=="Training weapon" or town.gold<30*(tier+1) or town.stock.get("metal",0)<3*(tier+1):
+		return false
+	town.gold-=30*(tier+1)
+	town.stock.metal-=3*(tier+1)
+	h["tier"]=tier+1
+	h["durability"]=100
+	h["enchantment"]=["Keen","Flame","Runic"][tier]
+	town.record(str(h.name)+" upgraded a weapon to "+str(h.enchantment)+".")
+	town.save_game()
+	save_game()
+	return true
+func repair(i: int,town) -> bool:
+	if i<0 or i>=roster.size() or town.gold<10 or int(roster[i].get("durability",100))>=100:
+		return false
+	town.gold-=10
+	roster[i]["durability"]=100
+	town.save_game()
+	save_game()
+	return true
