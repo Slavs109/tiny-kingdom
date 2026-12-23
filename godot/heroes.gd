@@ -1,0 +1,55 @@
+extends RefCounted
+const CLASSES = {"Knight":["Guard","Shield Bash","Valor"],"Mage":["Firebolt","Frost Ward","Arcane Surge"],"Rogue":["Stealth","Poison Blade","Ambush"],"Ranger":["Marksmanship","Beast Bond","Tracking"],"Cleric":["Heal","Purify","Radiance"],"Alchemist":["Brew","Antidote","Mutagen"],"Druid":["Roots","Wild Shape","Spirit Call"],"Bard":["Inspire","Illusion","Charm"],"Summoner":["Familiar","Binding","Conjure"]}
+var roster: Array[Dictionary] = []
+func recruit(kind: String,town) -> bool:
+	if not CLASSES.has(kind) or town.gold<30 or roster.size()>=12:
+		return false
+	town.gold-=30
+	roster.append({"name":kind+" "+str(roster.size()+1),"class":kind,"level":1,"xp":0,"points":1,"skills":[],"hp":100,"mana":50,"weapon":"Training weapon"})
+	town.record("A "+kind+" joined the royal company.")
+	save_game()
+	return true
+func train(i: int,town) -> bool:
+	if i<0 or i>=roster.size() or town.gold<10:
+		return false
+	town.gold-=10
+	var h := roster[i]
+	h.xp+=25
+	while h.xp>=h.level*100:
+		h.xp-=h.level*100
+		h.level+=1
+		h.points+=1
+	save_game()
+	return true
+func learn(i: int,skill: String) -> bool:
+	if i<0 or i>=roster.size():
+		return false
+	var h := roster[i]
+	var tree: Array = CLASSES[h["class"]]
+	var rank := tree.find(skill)
+	if rank<0 or h.points<1 or skill in h.skills or (rank>0 and not tree[rank-1] in h.skills):
+		return false
+	h.skills.append(skill)
+	h.points-=1
+	save_game()
+	return true
+func equip(i: int,town) -> bool:
+	if i<0 or i>=roster.size() or town.gold<20 or town.wood<5 or town.stone<5 or roster[i].weapon=="Forged weapon":
+		return false
+	town.gold-=20
+	town.wood-=5
+	town.stone-=5
+	roster[i].weapon="Forged weapon"
+	save_game()
+	return true
+func save_game():
+	var f := FileAccess.open("user://heroes_v1.save",FileAccess.WRITE)
+	if f!=null:
+		f.store_var(roster)
+func load_game():
+	if FileAccess.file_exists("user://heroes_v1.save"):
+		var f := FileAccess.open("user://heroes_v1.save",FileAccess.READ)
+		if f!=null:
+			var data = f.get_var(false)
+			if data is Array:
+				roster.assign(data)
