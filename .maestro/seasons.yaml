@@ -1,0 +1,58 @@
+appId: com.slavs109.tinykingdom
+name: Read the almanac, go hunting, find the realm still closed, watch the first settlers live
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New Kingdom"
+    timeout: 90000
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "(Spring|Summer|Autumn|Winter), .*, (day|night)"
+    timeout: 60000
+- tapOn: "(Spring|Summer|Autumn|Winter), .*, (day|night)"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 15000
+- takeScreenshot: 50-almanac
+- tapOn: "Close"
+- tapOn: "Realm"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 15000
+- takeScreenshot: 51-realm-closed
+- tapOn: "Close"
+- tapOn: "Adventure"
+- extendedWaitUntil:
+    visible: "Hunt"
+    timeout: 15000
+- tapOn: "Hunt"
+- extendedWaitUntil:
+    visible: "Go hunting"
+    timeout: 15000
+- takeScreenshot: 52-hunt-tab
+- tapOn: "Go hunting"
+- extendedWaitUntil:
+    visible: "Go home"
+    timeout: 15000
+- takeScreenshot: 53-hunting
+# The hunt ends by itself after half a minute
+- extendedWaitUntil:
+    visible: "Home from the hunt"
+    timeout: 90000
+- takeScreenshot: 54-hunt-over
+- tapOn: "Home from the hunt"
+- runFlow: common/found.yaml
+- tapOn: "People"
+- extendedWaitUntil:
+    visible: "Lives"
+    timeout: 15000
+- tapOn: "Lives"
+- extendedWaitUntil:
+    visible: "Year 1, .*"
+    timeout: 10000
+- takeScreenshot: 55-settlers

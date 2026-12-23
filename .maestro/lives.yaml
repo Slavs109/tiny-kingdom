@@ -11,6 +11,7 @@ name: Walk a mission to its first rest, and visit a villager
     visible: "Skip story"
     timeout: 60000
 - tapOn: "Skip story"
+- runFlow: common/found.yaml
 - extendedWaitUntil:
     visible: "People"
     timeout: 60000

@@ -1,5 +1,5 @@
 appId: com.slavs109.tinykingdom
-name: Found a kingdom, upgrade the farm, keep it after a restart
+name: Start with nothing, build by hand, upgrade the farm, keep it after a restart
 ---
 - launchApp:
     clearState: true
@@ -15,7 +15,17 @@ name: Found a kingdom, upgrade the farm, keep it after a restart
 - extendedWaitUntil:
     visible: "Build"
     timeout: 30000
-- takeScreenshot: 02-hamlet
+- takeScreenshot: 02-bare-land
+- runFlow: common/found.yaml
+- takeScreenshot: 02b-hamlet
+- repeat:
+    times: 11
+    commands:
+      - tapOn: "Chop wood"
+- repeat:
+    times: 11
+    commands:
+      - tapOn: "Dig stone"
 - tapOn: "Build"
 - extendedWaitUntil:
     visible: "Farm Lv 1"

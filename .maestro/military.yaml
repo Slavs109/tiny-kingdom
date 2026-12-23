@@ -14,6 +14,7 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 - extendedWaitUntil:
     visible: "Conquer"
     timeout: 30000
+- runFlow: common/found.yaml
 - tapOn: "Conquer"
 - extendedWaitUntil:
     visible: "March to battle"
@@ -26,9 +27,13 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 - extendedWaitUntil:
     visible: "Recruit spearman"
     timeout: 15000
-- tapOn: "Recruit spearman"
-- tapOn: "Recruit spearman"
-- tapOn: "Recruit spearman"
+# The farm may still be filling the barn: a refused recruit costs nothing
+- repeat:
+    times: 40
+    while:
+      notVisible: "Army 3 of 10 beds"
+    commands:
+      - tapOn: "Recruit spearman"
 - extendedWaitUntil:
     visible: "Army 3 of 10 beds"
     timeout: 15000
@@ -93,7 +98,12 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
 - extendedWaitUntil:
     visible: "Fewer Farmers"
     timeout: 15000
-- tapOn: "Fewer Farmers"
+- repeat:
+    times: 12
+    while:
+      notVisible: "Farmers 2"
+    commands:
+      - tapOn: "Fewer Farmers"
 - extendedWaitUntil:
     visible: "Farmers 2"
     timeout: 15000

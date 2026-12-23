@@ -27,7 +27,7 @@ jobs:
       device-script: .github/device-test.sh
       max-apk-mib: 60
       release: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-      tag: 'v5.0.{code}'
+      tag: 'v6.0.{code}'
     secrets: inherit
   # Publishes what the emulator actually showed, so screenshots and numbers can be
   # reviewed from the pull request. Also runs when a check fails.

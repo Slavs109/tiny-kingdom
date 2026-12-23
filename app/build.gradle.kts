@@ -3,7 +3,7 @@ val buildCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
 android {
  namespace = "com.slavs109.tinykingdom"
  compileSdk = 35
- defaultConfig { applicationId = "com.slavs109.tinykingdom"; minSdk = 24; targetSdk = 35; versionCode = buildCode; versionName = "5.0.$buildCode" }
+ defaultConfig { applicationId = "com.slavs109.tinykingdom"; minSdk = 24; targetSdk = 35; versionCode = buildCode; versionName = "6.0.$buildCode" }
  buildTypes {
     getByName("release") {
         isMinifyEnabled = true
@@ -25,7 +25,7 @@ tasks.register<Sync>("packageVersionedApk") {
     dependsOn("assembleRelease")
     from(layout.buildDirectory.dir("outputs/apk/release")) {
         include("*.apk")
-        rename { "TinyKingdom-5.0.$buildCode.apk" }
+        rename { "TinyKingdom-6.0.$buildCode.apk" }
     }
     into(layout.buildDirectory.dir("distributions"))
 }

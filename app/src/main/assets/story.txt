@@ -45,7 +45,7 @@ king: That is not a turnip.
 +quill 84
 quill: My book! Forty years I have looked for that book! Whoever opens it looks after the Vale, it says so on the cover. You opened it.
 king: I thought it was a turnip!
-quill: The Vale has one hut, one field, and a great many brigands. It has had no king for a hundred years. It has you, sire.
+quill: There is no Vale, sire. No houses, no fields, nobody to wave at. It has all been weeds for a hundred years. It has you, and a great many brigands.
 king: I'm not a sire. I'm a Bram.
 quill: Then start as a Bram, and work up. But look. Somebody has torn out the very last page.
 +pip 14
@@ -54,7 +54,7 @@ king: Your lunch? Right. Where's my fork?
 pip: Can I come? I'm a page. You're missing a page!
 *king cheer
 king: Then it's settled. Come along, Pip. We have a kingdom to unfold.
-$ gold+40
+$ mood+4
 
 == m2 | main | The Flat Village | town | land 2
 +king 40

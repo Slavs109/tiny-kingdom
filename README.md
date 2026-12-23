@@ -1,6 +1,6 @@
 # Tiny Kingdom
 
-You start with a turnip patch and finish, if you are any good at it, with a crown. A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, lead heroes, hatch dragons, cast spells, win the vale one turn-based battle at a time, and find out who tore the last page out of the book. Offline, no ads, no purchases, no permissions.
+You start with nothing: a peasant, a field of weeds and two empty hands. Chop, dig and forage until the first house stands, and people come by themselves, find work, marry, raise children who take after them, and grow old without being told to. A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, lead heroes, hatch dragons, cast spells, win the vale one turn-based battle at a time, and find out who tore the last page out of the book. Offline, no ads, no purchases, no permissions.
 
 ![The kingdom](docs/screenshots/kingdom.jpg)
 
@@ -13,6 +13,10 @@ The pictures here are the game's own code run by the desktop preview, to show la
 | Summon | Spell | Heroes | Creatures |
 | --- | --- | --- | --- |
 | ![](docs/screenshots/summon.jpg) | ![](docs/screenshots/spell.jpg) | ![](docs/screenshots/heroes.jpg) | ![](docs/screenshots/creatures.jpg) |
+
+| From nothing | Building | Winter | Realm | Hunt |
+| --- | --- | --- | --- | --- |
+| ![](docs/screenshots/start.jpg) | ![](docs/screenshots/building.jpg) | ![](docs/screenshots/winter.jpg) | ![](docs/screenshots/realm.jpg) | ![](docs/screenshots/hunt.jpg) |
 
 | Lives | Rivals | Missions | Pets |
 | --- | --- | --- | --- |
@@ -28,6 +32,10 @@ Native Java and the Android canvas. There is no game engine and no runtime depen
 | `Battle` | Turn-based battle rules. |
 | `Heroes` | Everything that levels up: crown, heroes, gear, troops, spells, creatures, the tower, the daily gift. |
 | `Folk` | The villagers: born, schooled, married, at work, grown old, and what they remember. |
+| `Seasons` | One clock for the year, day and night, and the weather, and what they do to crops and work. |
+| `Happening` | Village events; what each person does comes from their own two traits. |
+| `Hunt` | Half a minute, eight arrows, and a herd that can run out. |
+| `Realm` | Six great houses: letters, treaties, marriages, wars, honour. |
 | `Rivals` | Captains who got away and hold a grudge. |
 | `Missions` | Roads for heroes alone, three fights each. |
 | `Gear` | Weapons, armour, artifacts and the bag. |

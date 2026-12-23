@@ -38,3 +38,14 @@ Controls: tap, drag, pinch. Touch targets are at least 38 dp, except that tall p
 Saves: SharedPreferences `kingdom`. Every key from versions 1 to 4 is kept and new keys sit beside them. One replaced kingdom is kept under `backup_*`.
 Budgets: 60 MiB APK. At least 60 fps on even beats of 60, 90 and 120 Hz screens, up to 120 on Ultra, 30 on Low, after 60 s without a touch, or when the device falls behind.
 Release: shared security and APK gates; review screenshots and play on a real phone before claiming visual quality.
+
+## Version 6: from nothing, and a world that turns
+
+- **From nothing.** A new kingdom has no goods, buildings or people. Bram chops, digs and forages by hand until the first five buildings stand. The first of each building costs only wood and stone. Seven steps come before the first quest. Kingdoms from earlier versions keep everything.
+- **People come and live by themselves.** With a roof and food, a settler arrives about every seven seconds until the houses are full. They pick their own work, friends and partners. Nothing in their lives waits for the player; gifts, advice and help are optional.
+- **Natures.** Everybody has two of twelve traits, mostly from one parent each, now and then their own.
+- **Events.** Seventeen, some tied to a season. Each person's reaction is weighted by their traits, age and liking for Bram; how it ends depends on who turned up.
+- **Seasons and sky.** One clock drives the year, the day and the weather. Winter grows less than half of spring's crop and burns firewood; nights are slow; storms and snow slow outdoor work.
+- **Hunting.** 32 seconds, eight arrows. Fawns cost goodwill, and over-hunting empties the woods.
+- **The realm.** Six houses from the fourth land. Trade, alliance, marriage, war, sieges, betrayal. A house changes only through its own dealings; the others see one public number, honour. Sieges never take land.
+- **Building sites.** A new design goes through clearing, footing, timber frame, crane, scaffold and dust sheet, with a gang at work.

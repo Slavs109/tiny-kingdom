@@ -14,7 +14,7 @@ final class Battle {
     private static final String[] FOE = {"Brigands", "Slingers", "Boar riders"};
 
     static final class Squad {
-        int kind, men; String name, look; double hp, hpEach, atk, shield, ember; boolean guard, boss, myth; int burn, stun, weak, fury, calm, hero = -1, tough = -1, soft = -1; boolean rose; Heroes.Move[] moves = {}; final int start;
+        int kind, men; String name, look; double hp, hpEach, atk, shield, ember; boolean guard, boss, myth; boolean ally; int color; int burn, stun, weak, fury, calm, hero = -1, tough = -1, soft = -1; boolean rose; Heroes.Move[] moves = {}; final int start;
         Squad(int kind, int men, String name, String look, double hpEach, double atk) { this.kind = kind; this.men = start = men; this.name = name; this.look = look; this.hpEach = hpEach; this.atk = atk; hp = men * hpEach; }
         boolean alive() { return hp > 0; }
         double full() { return start * hpEach; }
@@ -36,7 +36,7 @@ final class Battle {
     private final Random rnd;
 
     /** The captain in this fight, if one turned up, and what finally stopped them. */
-    Rivals.Rival rival; Squad captain; int how; private final Gear gear; private final int pal, palLevel; int mission = -1, step; boolean duel; Rivals.Rival escaped; Gear.Item find; private double worn(Squad s, int kind, int base) { return s.hero < 0 ? 0 : gear.trick(s.hero, kind, base); }
+    Rivals.Rival rival; Squad captain; int how; private final Gear gear; private final int pal, palLevel; int mission = -1, step; boolean duel, defending; Realm.House house; Rivals.Rival escaped; Gear.Item find; private double worn(Squad s, int kind, int base) { return s.hero < 0 ? 0 : gear.trick(s.hero, kind, base); }
     /** A trick only one hero needs to carry for everyone to feel it. */
     private double carried(int base) { double v = 0; for (Squad s : us) if (s.hero >= 0 && s.alive()) v = Math.max(v, worn(s, Gear.ARTIFACT, base)); return v; }
     double extra(int base) { double v = 0; for (Squad s : us) if (s.hero >= 0) v = Math.max(v, worn(s, Gear.ARTIFACT, base)); return v; }
@@ -58,6 +58,7 @@ final class Battle {
         gear = k.h.gear; pal = k.h.palLevel[k.h.pal] > 0 ? k.h.pal : -1; palLevel = pal < 0 ? 0 : k.h.palLevel[pal]; this.floor = floor; land = floor > 0 ? Heroes.floorLand(floor) : k.territory; Heroes H = k.h; magic = 9 + 2.4 * land; mana = maxMana = H.mana() + (int) H.gear.trick(H.hero, Gear.ARTIFACT, 2); for (int i = 0; i < 6; i++) spells[i] = H.knows(i) ? H.spell[i] : 0; if (H.pet >= 0 && H.petLevel[H.pet] > 0) pet = H.pet; grown = pet < 0 ? 1 : H.petSize(pet); petPower = pet < 0 ? 0 : .7 + .04 * H.petLevel[pet]; rnd = new Random(land * 7919L + k.soldiers * 31L + k.archers * 17L + k.knights); might = 1 + .12 * k.tech[Kingdom.STEEL] + (k.page(4) ? .08 : 0); armour = 1 - .12 * k.tech[Kingdom.SHIELDS]; surgeons = .30 + .15 * k.tech[Kingdom.SURGEONS] + (k.page(6) ? .15 : 0); if (k.page(1)) spirit++;
         List<Squad> a = new ArrayList<>(); String[] look = {"spear" + Progress.soldierTier(land), "archer", "knight"};
         for (int u = 0; u < 3; u++) { before[u] = k.count(u); if (before[u] > 0) { Squad s = new Squad(u, before[u], Kingdom.UNITS[u], look[u], HP[u] * (1 + .015 * H.drill[u]), ATK[u] * (1 + .03 * H.drill[u])); s.moves = H.drill[u] >= Heroes.VETERAN ? Heroes.UNIT[u] : new Heroes.Move[] {Heroes.UNIT[u][0]}; a.add(s); } }
+        if (floor == 0) { Realm.House f = k.realm.helper(-1); if (f != null) { int u = Realm.KIND[f.id], men = Math.max(1, (int) Math.round((1 + .45 * land) / (u == HORSE ? 2.4 : 1))); Squad s = new Squad(u, men, Realm.NAME[f.id] + " allies", new String[] {"liege", "liegebow", "liegehorse"}[u], HP[u], ATK[u]); s.ally = true; s.color = Realm.COLOR[f.id]; s.moves = new Heroes.Move[] {Heroes.UNIT[u][0]}; if (a.size() < 3) a.add(s); } }
         a.add(hero(H, H.hero));
         us = a.toArray(new Squad[0]); them = foes(land); ready();
     }
@@ -165,7 +166,9 @@ static int strength(Kingdom k) { double h = 0, a = 0; for (int u = 0; u < 3; u++
         double hurt = 0; int alive = 0; for (Squad q : us) if (q.alive()) hurt += 1 - q.hp / q.full(); for (Squad q : them) if (q.alive()) alive++;
         if (spirit >= RALLY_COST && hurt / us.length > .35) return new int[] {RALLY, t}; int best = -1; double worth = 1.25; for (int i = 0; i < s.moves.length; i++) { Heroes.Move m = s.moves[i]; if (spirit < m.cost) continue; double v = m.power * (m.aim == Heroes.FOES ? .85 * alive : 1) + m.stun / 160.0 + (m.burn > 0 ? .35 : 0) + (m.weak > 0 ? .3 : 0) + m.heal * 9 * hurt / us.length + (m.shield > 0 ? .7 : 0) + (m.fury > 0 ? .6 : 0); if (v > worth) { worth = v; best = i; } } return new int[] {best < 0 ? ATTACK : MORE + best, t};
     }
-    int survivors(int unit) { for (Squad s : us) if (s.kind == unit && s.hero < 0) return s.men; return 0; }
+    /** Called when the foes have been swapped for a great house. */
+    void greet() { ready(); }
+    int survivors(int unit) { for (Squad s : us) if (s.kind == unit && s.hero < 0 && !s.ally) return s.men; return 0; }
     int recovered(int unit) { return (int) Math.floor((before[unit] - survivors(unit)) * surgeons); }
     /** Plays the rest without anyone at the controls. */
     void finish() { while (!over()) { trick(); if (over()) return; if (canCall()) call(-1); int w = wish(); if (w >= 0) cast(w, -1); for (int i = 0; i < us.length && !over(); i++) if (us[i].alive() && !skips(us[i])) { int[] o = suggest(i); order(i, o[0], o[1], 1); } for (int i = 0; i < them.length && !over(); i++) if (them[i].alive() && !skips(them[i])) foeActs(i, foeTarget(i), 1); if (!over()) nextRound(); } }

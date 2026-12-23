@@ -57,7 +57,7 @@ final class Trade {
     /** Sends goods to a town. Escorting spearmen leave the army until it returns. */
     boolean send(int t, int size, int escort, Kingdom k, long now) {
         int slot = freeSlot(k); long cargo = load(size, k); int w = wants(t); if (slot < 0 || k.territory < (Integer) TOWN[t][6] || k.get(w) < cargo || k.soldiers < escort || escort < 0) return false;
-        Caravan c = new Caravan(); c.town = t; c.escort = escort; c.cargo = cargo; c.leaves = now; c.back = now + (Integer) TOWN[t][5] * 1000L; c.pay = payFor(t, cargo); trips++;
+        Caravan c = new Caravan(); c.town = t; c.escort = escort; c.cargo = cargo; c.leaves = now; c.back = now + (Integer) TOWN[t][5] * 1000L; c.pay = Math.round(payFor(t, cargo) * (1 + k.realm.tradeBonus())); trips++;
         Random r = new Random(now / 1000 * 31 + trips * 977L + t); r.nextInt(); c.raided = r.nextInt(100) < risk(t, escort, k); if (c.raided) c.pay = Math.max(1, c.pay * 2 / 5); k.add(w, -cargo); k.soldiers -= escort; caravans[slot] = c; return true;
     }
     /** Unloads a returned caravan. */

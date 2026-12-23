@@ -47,6 +47,16 @@ final class Progress {
     static final long[] DECOR_COST = {150, 400, 900, 2000, 5000};
 
     /** kind, target, reward gold, title, words, portrait. */
+    /** Before the first quest of all: from a bare field to somewhere worth ruling. Counted backwards, so older saves keep their place. */
+    static final Object[][] STEP = {
+        {"l4", 1, 15, "A roof", "Chop some wood, dig some stone, and build a house. I'll hold the nails.", "pip"},
+        {"folk", 3, 15, "Smoke from the chimney", "People follow smoke. Keep some food about, and they will come by themselves.", "quill"},
+        {"l0", 1, 15, "Something to eat", "Berries are lovely, but not for every meal. Build us a farm.", "farmer"},
+        {"l1", 1, 20, "Saw, not axe", "Put up a mill and I'll do the chopping from now on.", "lumberjack"},
+        {"l2", 1, 20, "One stone, two stones", "There is a good rock face to the east. It only wants a quarry.", "builder"},
+        {"l3", 1, 40, "Something glitters", "Dig me a mine. Gold does not walk out of a hill by itself.", "miner"},
+        {"l5", 1, 60, "A seat to sit on", "It can be a very small castle. They all start small.", "quill"}};
+    static Object[] quest(int i) { return i < 0 ? STEP[STEP.length + i] : QUEST[i]; }
     static final Object[][] QUEST = {
         {"l0", 2, 40, "First harvest", "Our bellies are grumbling, sire. Improve the farm and the village eats.", "farmer"},
         {"l1", 2, 40, "Timber!", "Give me a proper mill and I'll give you a proper kingdom.", "lumberjack"},
@@ -106,6 +116,7 @@ final class Progress {
 
     long value(String kind, Kingdom k) {
         switch (kind) {
+            case "folk": return k.people();
             case "army": return Math.max(k.soldiers, k.territory > 1 ? 99 : 0);
             case "bows": return k.archers;
             case "horse": return k.knights;
@@ -133,11 +144,11 @@ final class Progress {
             default: return k.levels[kind.charAt(1) - '0'];
         }
     }
-    boolean questDone(Kingdom k) { return quest < QUEST.length && value((String) QUEST[quest][0], k) >= (Integer) QUEST[quest][1]; }
+    boolean questDone(Kingdom k) { return quest < QUEST.length && value((String) quest(quest)[0], k) >= (Integer) quest(quest)[1]; }
     /** Pays the current quest once and moves on. Returns the gold paid, or 0. */
     int claim(Kingdom k) {
         if (!questDone(k)) return 0;
-        int gold = (Integer) QUEST[quest][2]; quest++; k.gold += gold; return gold;
+        int gold = (Integer) quest(quest)[2]; quest++; k.gold += gold; return gold;
     }
     boolean buy(int i, Kingdom k) {
         if (i < 0 || i >= DECOR.length || (decor >> i & 1) == 1 || k.gold < DECOR_COST[i]) return false;
