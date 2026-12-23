@@ -6,6 +6,8 @@ var hero_index := -1
 var active := false
 var log_line := ""
 var guard := false
+var poison_turns := 0
+var burn_turns := 0
 func start(kind: String,i: int,heroes) -> bool:
 	if active or not MONSTERS.has(kind) or i<0 or i>=heroes.roster.size() or heroes.roster[i].hp<=0:
 		return false
@@ -13,6 +15,8 @@ func start(kind: String,i: int,heroes) -> bool:
 	hp=MONSTERS[kind][0]
 	hero_index=i
 	active=true
+	poison_turns=0
+	burn_turns=0
 	log_line="Encounter: "+kind
 	return true
 func turn(action: String,heroes,town):
@@ -21,6 +25,9 @@ func turn(action: String,heroes,town):
 	var h: Dictionary=heroes.roster[hero_index]
 	var damage: int=10+int(h.level)*3+(5 if h.weapon=="Forged weapon" else 0)
 	guard=false
+	var spec: String = h.get("specialization","")
+	if spec in ["Berserker","Duelist","Assassin","Marksman"]:
+		damage+=5
 	if action=="Retreat":
 		active=false
 		log_line="Retreated safely."
@@ -40,12 +47,25 @@ func turn(action: String,heroes,town):
 			"Guard","Frost Ward","Binding","Roots":
 				guard=true
 				damage=5
+			"Poison Blade":
+				poison_turns=3
+				damage+=5
 			"Firebolt","Radiance":
+				if action=="Firebolt" and enemy!="Young dragon":
+					burn_turns=2
 				damage+=18 if enemy=="Crypt skeleton" else 10
 			"Tracking","Marksmanship","Beast Bond":
 				damage+=18 if enemy=="Forest wolf" else 8
 			_:
 				damage+=10
+	if poison_turns>0:
+		damage+=4
+		poison_turns-=1
+	if burn_turns>0:
+		damage+=5
+		burn_turns-=1
+	if spec=="Elementalist" and action=="Firebolt":
+		damage+=8
 	hp=maxi(0,hp-damage)
 	if hp==0:
 		active=false
@@ -59,6 +79,8 @@ func turn(action: String,heroes,town):
 		town.record(log_line)
 	else:
 		var hit: int=MONSTERS[enemy][1]
+		if spec=="Paladin":
+			hit=maxi(1,hit-3)
 		if guard:
 			hit=ceili(hit/3.0)
 		h.hp=maxi(0,h.hp-hit)
