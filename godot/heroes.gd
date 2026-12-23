@@ -1,5 +1,6 @@
 extends RefCounted
 const CLASSES = {"Knight":["Guard","Shield Bash","Valor"],"Mage":["Firebolt","Frost Ward","Arcane Surge"],"Rogue":["Stealth","Poison Blade","Ambush"],"Ranger":["Marksmanship","Beast Bond","Tracking"],"Cleric":["Heal","Purify","Radiance"],"Alchemist":["Brew","Antidote","Mutagen"],"Druid":["Roots","Wild Shape","Spirit Call"],"Bard":["Inspire","Illusion","Charm"],"Summoner":["Familiar","Binding","Conjure"]}
+const SPECIALIZATIONS = {"Knight":["Berserker","Duelist"],"Mage":["Elementalist","Necromancer"],"Rogue":["Assassin","Spy"],"Ranger":["Beastmaster","Marksman"],"Cleric":["Paladin","Oracle"],"Alchemist":["Artificer","Mutagenist"],"Druid":["Shaman","Shapeshifter"],"Bard":["Diplomat","Enchanter"],"Summoner":["Spirit Binder","Conjurer"]}
 var roster: Array[Dictionary] = []
 func recruit(kind: String,town) -> bool:
 	if not CLASSES.has(kind) or town.gold<30 or roster.size()>=12:
@@ -28,6 +29,13 @@ func learn(i: int,skill: String) -> bool:
 		return false
 	var h := roster[i]
 	var tree: Array = CLASSES[h["class"]]
+	if skill in SPECIALIZATIONS[h["class"]]:
+		if h.level<3 or h.points<1 or h.has("specialization"):
+			return false
+		h["specialization"]=skill
+		h.points-=1
+		save_game()
+		return true
 	var rank := tree.find(skill)
 	if rank<0 or h.points<1 or skill in h.skills or (rank>0 and not tree[rank-1] in h.skills):
 		return false
