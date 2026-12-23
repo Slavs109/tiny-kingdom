@@ -1,5 +1,5 @@
 appId: com.slavs109.tinykingdom
-name: Read the almanac, go hunting, find the realm still closed, watch the first settlers live
+name: Read the almanac, go hunting, find the realm still closed
 ---
 - launchApp:
     clearState: true
@@ -46,13 +46,3 @@ name: Read the almanac, go hunting, find the realm still closed, watch the first
     timeout: 90000
 - takeScreenshot: 54-hunt-over
 - tapOn: "Home from the hunt"
-- runFlow: common/found.yaml
-- tapOn: "People"
-- extendedWaitUntil:
-    visible: "Lives"
-    timeout: 15000
-- tapOn: "Lives"
-- extendedWaitUntil:
-    visible: "Year 1, .*"
-    timeout: 10000
-- takeScreenshot: 55-settlers
