@@ -1,47 +1,52 @@
 appId: com.slavs109.tinykingdom
-name: Failed conquest, recruit, conquer
+name: Refused conquest, recruit, conquer
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "TINY KINGDOM"
+    visible: "New Kingdom"
     timeout: 90000
-- scrollUntilVisible:
-    element: "Conquer territory"
-    direction: DOWN
-    centerElement: true
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Conquer"
     timeout: 30000
+- tapOn: "Conquer"
+- extendedWaitUntil:
+    visible: "Conquer territory"
+    timeout: 15000
+- takeScreenshot: 06-conquest
 - tapOn: "Conquer territory"
-- scrollUntilVisible:
-    element: "Need more soldiers and food"
-    direction: UP
-    centerElement: true
-    timeout: 30000
-- assertVisible: "Need more soldiers and food"
-- scrollUntilVisible:
-    element: "Recruit soldier"
-    direction: DOWN
-    centerElement: true
-    timeout: 30000
+- assertVisible: "Soldiers 0 of 3"
+- tapOn: "Close"
+- tapOn: "Army"
+- extendedWaitUntil:
+    visible: "Recruit soldier"
+    timeout: 15000
 - tapOn: "Recruit soldier"
 - tapOn: "Recruit soldier"
 - tapOn: "Recruit soldier"
-- scrollUntilVisible:
-    element: "Conquer territory"
-    direction: DOWN
-    centerElement: true
-    timeout: 30000
+- extendedWaitUntil:
+    visible: "Soldiers 3 of 10"
+    timeout: 15000
+- takeScreenshot: 07-barracks
+- tapOn: "Close"
+- tapOn: "Conquer"
+- extendedWaitUntil:
+    visible: "Conquer territory"
+    timeout: 15000
 - tapOn: "Conquer territory"
-- scrollUntilVisible:
-    element: "Territory conquered"
-    direction: UP
-    centerElement: true
-    timeout: 30000
-- assertVisible: "Territory conquered"
-- takeScreenshot: 03-conquered
+- extendedWaitUntil:
+    visible: "Territory conquered"
+    timeout: 60000
+- takeScreenshot: 08-victory
+- tapOn: "Onward"
 - pressKey: Home
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "(?s).*Lands 2.*"
+    visible: "Continue Kingdom"
+    timeout: 90000
+- tapOn: "Continue Kingdom"
+- extendedWaitUntil:
+    visible: "Lands 2, Soldiers.*"
     timeout: 30000

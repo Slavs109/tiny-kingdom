@@ -1,2 +1,8 @@
 # Project state
-Native Java resource-management game with original Canvas art. Existing application ID and SharedPreferences save keys retained. Shared security/Android APK workflows pinned to reviewed revision 554ad7bd9abe105b88c56cc54e63cfaf8f8523bd. Fixed the invalid orientation constant that blocked release lint; added safe system-bar insets, stable UI IDs, minimum touch targets and accounting regression tests. Improved Maestro navigation and verify persistence at two screen sizes, offline on compact emulator. Versioned APK staging produces TinyKingdom-1.0.<code>.apk. Pull-request test artifacts may use debug signing; main release requires the stable shared signing secrets. No verified release exists yet; CI, visual evidence, signing and actual phone playtesting remain pending. Quality score withheld until evidence is available.
+Version 2 replaces the button list with an illustrated, living valley. The economy, application ID and version 1 save keys are unchanged. Native Java, Android canvas, no runtime dependency, no permissions.
+
+Shared security and APK workflows are pinned to `554ad7bd9abe105b88c56cc54e63cfaf8f8523bd`. Pull requests are green on lint, unit tests and Maestro at two sizes; see docs/TESTING.md.
+
+**Blocked:** no signed release exists. `main` has never published because the repository has no `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` or `KEY_PASSWORD` secret. Once they are set, a push to `main` signs, tests and publishes `v2.0.<run>`.
+
+Next: play on a real phone for frame rate, battery, sound balance and touch feel. Quality score withheld until then.

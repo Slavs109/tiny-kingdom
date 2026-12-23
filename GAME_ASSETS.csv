@@ -1,2 +1,7 @@
 asset_path,source_url,author,license,license_url,attribution,modifications
-app/src/main/java/com/slavs109/tinykingdom/MainActivity.java,,Project original artwork,Project-owned original artwork,,,Canvas village geometry
+app/src/main/assets/img/,,Project original artwork,Project-owned original artwork,,,Modelled in tools/art and rendered with Blender
+app/src/main/res/mipmap-*,,Project original artwork,Project-owned original artwork,,,Rendered castle on a painted ground
+app/src/main/assets/audio/music_* sting_* sfx_upgrade sfx_achievement sfx_recruit,https://github.com/gleitz/midi-js-soundfonts,Original composition; samples by Frank Wen (FluidR3 GM),CC-BY-3.0 (samples),https://creativecommons.org/licenses/by/3.0/us/,"FluidR3 GM by Frank Wen, via midi-js-soundfonts by Benjamin Gleitzman",Samples sequenced into original music
+app/src/main/assets/audio/amb_* and other sfx_*,,Project original audio,Project-owned original audio,,,Synthesised in tools/art/audio.py
+app/src/main/assets/fonts/title.ttf,https://github.com/Omnibus-Type/Grenze-Gotisch,Omnibus-Type,OFL-1.1,https://openfontlicense.org,Grenze Gotisch,Latin subset converted from WOFF2
+app/src/main/assets/fonts/body.ttf bold.ttf,https://github.com/huertatipografica/Alegreya-Sans,Huerta Tipografica,OFL-1.1,https://openfontlicense.org,Alegreya Sans,Latin subset converted from WOFF2

@@ -35,3 +35,4 @@ Consult docs/resource-catalog.md and resources/catalog.json before reinventing c
 
 ## Tiny Kingdom
 Preserve native Java architecture and save keys. Test economy, failed purchases, capacity, conquest, offline cap, persistence, touch controls and screen sizes. No paid services or third-party assets without review.
+Keep `Kingdom`, `Progress`, `World` and `Game` free of Android imports so the unit tests and `tools/preview` can run them. Change art in `tools/art`, not in the packed images. Every new control needs an id and a label in `Game.hit`, which TalkBack and Maestro rely on.

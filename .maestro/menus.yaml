@@ -1,0 +1,61 @@
+appId: com.slavs109.tinykingdom
+name: Every menu opens, settings stick, a replaced kingdom can be restored
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New Kingdom"
+    timeout: 90000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Music quieter"
+    timeout: 15000
+- tapOn: "Graphics Medium"
+- extendedWaitUntil:
+    visible: "Graphics Medium, selected"
+    timeout: 15000
+- takeScreenshot: 09-settings
+- tapOn: "Close"
+- tapOn: "Achievements"
+- extendedWaitUntil:
+    visible: "Foundations, locked"
+    timeout: 15000
+- takeScreenshot: 10-achievements
+- tapOn: "Close"
+- tapOn: "Credits"
+- extendedWaitUntil:
+    visible: "Credits and licences"
+    timeout: 15000
+- takeScreenshot: 11-credits
+- tapOn: "Close"
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Quests"
+    timeout: 30000
+- tapOn: "Quests"
+- extendedWaitUntil:
+    visible: "Claim reward"
+    timeout: 15000
+- takeScreenshot: 12-quests
+- tapOn: "Close"
+- swipe:
+    direction: LEFT
+- swipe:
+    direction: DOWN
+- takeScreenshot: 13-panned
+- tapOn: "Settings"
+- tapOn: "Main menu"
+- extendedWaitUntil:
+    visible: "Continue Kingdom"
+    timeout: 15000
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: "Begin new kingdom"
+    timeout: 15000
+- takeScreenshot: 14-confirm
+- tapOn: "Go back"
+- tapOn: "Saves"
+- extendedWaitUntil:
+    visible: "Current kingdom.*"
+    timeout: 15000
+- takeScreenshot: 15-saves
