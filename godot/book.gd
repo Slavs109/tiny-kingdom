@@ -62,6 +62,8 @@ func fit_safe_area():
 func _process(dt):
 	note_time-=dt
 	note.modulate.a=clampf(note_time*3,0,1)
+	if is_instance_valid(badge): # The same strip of sky holds both, so the news goes first.
+		badge.visible=note_time<=0
 
 func toast(text:String):
 	note.text=text
@@ -207,7 +209,8 @@ func refresh():
 
 func show_page(to:String, redraw:=false):
 	if is_instance_valid(ui):
-		remove_child(ui)
+		# The button that asked for this page is still handling its press, so it leaves at the end of the frame.
+		ui.hide()
 		ui.queue_free()
 	scroll=null
 	ui=Control.new()

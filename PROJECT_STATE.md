@@ -30,3 +30,5 @@ Took over at d1e3d51. New Kingdom-mode worlds begin with nothing: `town.bare`, s
 
 ## Why the emulator never entered a kingdom
 Evidence from the run at 899eca0 showed a black screen after `TK_TITLE`, three `QueuePresentKHR failed with error: 5` lines and no further frames, with the emulator's stalled launcher dialog on top. Error 5 is `VK_INCOMPLETE`, returned when Godot's optional frame pacing library (Swappy) handles presentation on the emulator. `enable_frame_pacing.x86_64=false` turns it off for x86_64 only. ARM phones keep it, so **the phone presentation path is not covered by the emulator test**. Screenshots are now also checked for being blank.
+
+Run 51466334169 then drew every screen and completed every step on the emulator: new kingdom, gathering, first house, two settlers, and a killed and reopened save, at 1600x720 and 1280x720 offline. It still failed the log check on three `!is_inside_tree()` engine errors from removing a button's page during its own press; pages now leave at the end of the frame. The emulator draws about 2.5 frames a second without a GPU, which says nothing about phones.
