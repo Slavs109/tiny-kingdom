@@ -51,13 +51,14 @@ final class Trade {
     static int wants(int t) { return (Integer) TOWN[t][2]; }
     static int pays(int t) { return (Integer) TOWN[t][3]; }
     static long load(int size, Kingdom k) { return 30L * k.territory * new int[] {1, 3, 8}[size]; }
+    static int risk(int t, int escort, Kingdom k) { return Math.max(0, risk(t, escort) - (k.page(3) ? 6 : 0)); }
     static int risk(int t, int escort) { return Math.max(0, 14 + 5 * t - 4 * escort); }
     long payFor(int t, long cargo) { int w = wants(t), p = pays(t); return Math.max(1, Math.round(cargo * BASE[w] * (Double) TOWN[t][4] / BASE[p])); }
     /** Sends goods to a town. Escorting spearmen leave the army until it returns. */
     boolean send(int t, int size, int escort, Kingdom k, long now) {
         int slot = freeSlot(k); long cargo = load(size, k); int w = wants(t); if (slot < 0 || k.territory < (Integer) TOWN[t][6] || k.get(w) < cargo || k.soldiers < escort || escort < 0) return false;
         Caravan c = new Caravan(); c.town = t; c.escort = escort; c.cargo = cargo; c.leaves = now; c.back = now + (Integer) TOWN[t][5] * 1000L; c.pay = payFor(t, cargo); trips++;
-        Random r = new Random(now / 1000 * 31 + trips * 977L + t); r.nextInt(); c.raided = r.nextInt(100) < risk(t, escort); if (c.raided) c.pay = Math.max(1, c.pay * 2 / 5); k.add(w, -cargo); k.soldiers -= escort; caravans[slot] = c; return true;
+        Random r = new Random(now / 1000 * 31 + trips * 977L + t); r.nextInt(); c.raided = r.nextInt(100) < risk(t, escort, k); if (c.raided) c.pay = Math.max(1, c.pay * 2 / 5); k.add(w, -cargo); k.soldiers -= escort; caravans[slot] = c; return true;
     }
     /** Unloads a returned caravan. */
     Caravan collect(int slot, Kingdom k, long now) { Caravan c = caravans[slot]; if (c == null || now < c.back) return null; caravans[slot] = null; k.add(pays(c.town), c.pay); k.soldiers += c.escort; return c; }

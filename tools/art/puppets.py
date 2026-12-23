@@ -17,8 +17,15 @@ K = dict(
  spear0=dict(top='brown', leg='beige', hat='pot', hatc='grey', hair='hair', tool='spear', shield='brown'), spear1=dict(top='blue', leg='dgrey', hat='kettle', hatc='steel', hair='hair', tool='spear', shield='blue', belt='gold'), spear2=dict(top='white', leg='steel', hat='great', hatc='gold', tool='spear', shield='red', belt='gold', cape='red'),
  archer=dict(top='green', leg='brown', hat='hood', hatc='green', hair='orange', tool='bow', quiver=1), knight=dict(top='steel', leg='steel', hat='great', hatc='red', tool='sword', shield='yellow', belt='red', mount='horse'),
  brigand=dict(top='foe', leg='dark', hat='mask', hatc='dark', skin='skin2', hair='dark', tool='club', shield='dgrey', foe=1), slinger=dict(top='night', leg='dgrey', hat='hood', hatc='night', skin='lime', hair='dark', tool='bow', quiver=1, foe=1), rider=dict(top='dbrown', leg='dark', hat='horns', hatc='grey', skin='skin2', beard='orange', tool='axe', shield='foe', mount='boar', foe=1),
+ pip=dict(top='teal', leg='brown', hat='cap', hatc='red', hair='orange', tool='book', scarf='yellow'), lark=dict(top='yellow', leg='yellow', skirt=1, hat='tails', hair='hair', scarf='red', patch='pink'), quill=dict(top='brown', leg='brown', skirt=1, hat='tonsure', hair='white', beard='white', tool='book', glasses=1, belt='cream', rope=1),
+ wren=dict(top='teal', leg='dbrown', hat='plume', hatc='teal', skin='skin2', hair='dark', tool='bow', quiver=1, cape='green', scarf='orange'), vesper=dict(top='purple', leg='purple', skirt=1, hat='tiara', hair='hair', cape='blue', trim=1, tool='letter'),
+ baker=dict(top='white', leg='blue', hat='chef', hair='hair', apron='cream', tool='peel', wide=1.2, scarf='red'), bard=dict(top='purple', leg='green', hat='plume', hatc='purple', hair='yellow', tool='lute', cape='orange', belt='gold'), fisher=dict(top='yellow', leg='navy', hat='oilskin', hatc='yellow', hair='grey', beard='white', tool='rod', wide=1.1),
+ granny=dict(top='green', leg='green', skirt=1, hat='kerchief', hatc='pink', hair='white', apron='cream', tool='lantern', glasses=1, patch='yellow'),
+ snip=dict(top='dgrey', leg='steel', hat='great', hatc='foe', tool='shears', shield='foe', belt='red', cape='foe', wide=1.2, foe=1), smudge=dict(top='navy', leg='brown', hat='tricorn', hatc='dark', skin='skin2', hair='orange', beard='orange', tool='sword', trim=1, scarf='red', wide=1.25, foe=1), moth=dict(top='beige', leg='beige', skirt=1, hat='moth', hatc='cream', skin='cream', hair='grey', tool='staff', wings='orange', foe=1),
+ blot=dict(top='night', leg='dark', hat='blob', hatc='night', skin='night', hair='night', tool='club', foe=1),
  baron=dict(top='dark', leg='foe', hat='top', hatc='dark', skin='lime', hair='dark', beard='dark', cape='foe', tool='sword', trim=1, wide=1.25, foe=1), witch=dict(top='night', leg='night', skirt=1, hat='witch', hatc='purple', skin='lime', hair='white', cape='dark', tool='staff', foe=1),
 )
+C['yellow'] = '#ffcc3e'
 def part(w, h, ox, oy, ink=2.0): return Cut(w, h, ox, oy, S, ink)
 def col(d, k, f='skin'): return C[d.get(k, f)]
 
@@ -26,6 +33,8 @@ def leg(d):
     c = part(34, 40, 13, 7); c.round(-6, -5, 12, 26, 5).fill(col(d, 'leg')); c.blob([(-7, 18), (-7, 27), (13, 27), (13, 21), (5, 16)]).fill(C['dbrown'] if d['leg'] != 'dbrown' else C['dark']); return c
 def body(d):
     w = d.get('wide', 1); c = part(76, 72, 38, 46); T = C[d['top']]      # origin at the hip
+    if d.get('wings'):
+        for f, y in ((1, -26), (.7, -4)): c.blob([(-6, y), (-30*f, y-16), (-38*f, y+2), (-24*f, y+16)], .7).fill(C[d['wings']]); c.oval(-25*f, y, 5*f).fill(C['cream'], crease=1); c.oval(-25*f, y, 2*f).flat(INK)
     if d.get('cape'): c.poly((-15*w, -30), (8, -32), (4, 10), (-27*w, 14), (-22*w, 4)).fill(C[d['cape']])
     if d.get('quiver'): c.c.save(); c.c.rotate(-.35); c.round(-19, -34, 10, 24, 3).fill(C['brown']); [c.bar(-17+4*i, -42, -17+4*i, -34, 1.5, C['cream']) for i in range(3)]; c.c.restore()
     if d.get('skirt'): c.blob([(-11*w, -32), (11*w, -32), (15*w, -10), (24*w, 18), (0, 21), (-24*w, 18), (-15*w, -10)], .35).fill(T)
@@ -34,12 +43,17 @@ def body(d):
         for i in range(-2, 3): c.line(i*7, -30, i*7, 4, shade_hex(T, .74), 1.6)
         for y in (-24, -15, -6): c.line(-13*w, y, 13*w, y, shade_hex(T, .74), 1.6)
     if d.get('apron'): c.round(-8*w, -20, 20*w, 30 if d.get('skirt') else 24, 5).fill(C[d['apron']])
+    if d.get('skirt'): c.c.set_dash([4, 4]); c.c.new_path(); c.c.move_to(-21*w, 13); c.c.curve_to(-8, 17, 8, 17, 21*w, 13); c.stroke(shade_hex(T, 1.35), 1.6); c.c.set_dash([])
+    elif not d.get('check') and not d.get('trim'): c.line(0, -30, 0, -8, shade_hex(T, .78), 1.4); [c.oval(3.5, -25+7*i, 1.2).flat(shade_hex(T, .6)) for i in range(3)]; d.get('mount') or c.round(-12*w, -20, 8, 8, 1.5).stroke(shade_hex(T, .72), 1.4)
+    if d.get('patch'): c.c.save(); c.c.translate(9, 4); c.c.rotate(.2); c.round(-5, -5, 10, 10, 1).fill(C[d['patch']], crease=1); c.c.restore()
+    if d.get('rope'): c.bar(-14, -8, 14, -8, 2.6, C['cream']); c.bar(9, -8, 11, 7, 2.2, C['cream'])
     if d.get('strap'): c.bar(-7, -32, -6, 0, 3, C[d['strap']]); c.bar(8, -32, 9, 0, 3, C[d['strap']])
     if d.get('trim'): c.round(-3+4, -32, 7, 38, 2).fill(C['white']); [c.oval(4.5, -24+9*i, 1.5).flat(INK) for i in range(3)]
     if not d.get('skirt') and not d.get('trim'): c.round(-15*w, -6, 30*w, 6.5, 2).fill(C['dbrown']); c.round(3, -7.5, 9, 9, 2).fill(C[d.get('belt', 'gold')])
+    if d.get('scarf'): c.blob([(-12, -35), (0, -38), (13, -35), (12, -27), (0, -25), (-12, -27)], .6).fill(C[d['scarf']]); c.poly((-9, -29), (-4, -28), (-7, -12), (-15, -14)).fill(C[d['scarf']])
     return c
 def arm(d, near=True):
-    c = part(30, 40, 14, 9); T = C[d['top']]; c.round(-5.5, -5, 11, 23, 5.5).fill(T if near else shade_hex(T, .85)); c.oval(0, 21, 5.6).fill(col(d, 'skin')); return c
+    c = part(30, 40, 14, 9); T = C[d['top']]; c.round(-5.5, -5, 11, 23, 5.5).fill(T if near else shade_hex(T, .85)); c.oval(0, 21, 5.6).fill(col(d, 'skin')); c.round(-6.2, 11, 12.4, 5, 2).fill(shade_hex(T, 1.28 if near else 1.05), crease=1); return c
 def shade_hex(h, k): return '#%02x%02x%02x' % tuple(int(255*v) for v in shade(h, k))
 def head(d, blink=False):
     c = part(100, 106, 46, 78); sk = col(d, 'skin'); hr = C[d.get('hair', 'hair')]; h, hc = d['hat'], C[d.get('hatc', 'gold')]; ox = 3
@@ -79,6 +93,18 @@ def head(d, blink=False):
     if not d.get('foe') and h == 'hood': c.blob([(-10, -46), (-28, -66), (-30, -50), (-20, -42)], .6).fill(C['red'])
     if h == 'mask': c.blob([(-20, -28), (-17, -46), (0, -52), (17, -45), (21, -31), (0, -35)], .6).fill(C['foe']); c.poly((-18, -34), (-34, -40), (-31, -27)).fill(C['foe'])
     if h == 'horns': c.blob([(-20, -31), (-17, -47), (0, -53), (17, -47), (20, -31)], .7).fill(hc); c.round(-22, -36, 45, 7, 3).fill(C['brown']); c.blob([(-18, -40), (-34, -45), (-34, -62), (-26, -52), (-14, -50)]).fill(C['cream']); c.blob([(17, -40), (33, -45), (33, -62), (26, -52), (13, -50)]).fill(C['cream'])
+    if h == 'cap': c.blob([(-21, -30), (-19, -46), (-2, -54), (17, -46), (20, -31)], .7).fill(hc); c.blob([(4, -35), (22, -36), (33, -30), (20, -28), (4, -29)], .5).fill(shade_hex(hc, .85)); c.oval(-1, -54, 3.4).fill(C['yellow'])
+    if h == 'tails': [c.blob([(x, -26), (x+q*16, -30), (x+q*22, -14), (x+q*10, -10)], .7).fill(hr) for x, q in ((-16, -1),)]; c.blob([(-20, -18), (-22, -38), (-4, -49), (16, -43), (21, -29), (8, -35), (-8, -33), (-13, -22)]).fill(hr); c.poly((-20, -30), (-28, -38), (-28, -24)).fill(C['red']); c.oval(4, -46, 4).fill(C['pink'])
+    if h == 'tonsure': c.blob([(-21, -18), (-23, -34), (-14, -40), (-10, -32), (-13, -20)], .6).fill(hr); c.blob([(12, -36), (20, -38), (23, -28), (19, -26)], .6).fill(hr); c.oval(-2, -43, 5, 2).flat('#ffffff', .5)
+    if h == 'plume': c.blob([(-22, -31), (-17, -46), (6, -55), (19, -44), (30, -33), (4, -31)], .5).fill(hc); c.round(-23, -36, 48, 6, 3).fill(shade_hex(hc, .8)); c.blob([(-8, -44), (-24, -66), (-38, -64), (-28, -52), (-14, -40)], .6).fill(C['red'] if hc != C['purple'] else C['yellow']); c.line(-10, -44, -30, -62, '#ffffff', 1.4)
+    if h == 'tiara': c.blob([(-19, 2), (-27, -20), (-20, -42), (0, -50), (18, -42), (21, -28), (6, -37), (-10, -32), (-13, -10)], .7).fill(hr); c.poly((-14, -40), (-12, -52), (-5, -45), (2, -58), (9, -46), (16, -52), (17, -39), (2, -42)).fill(C['gold']); c.oval(2, -48, 2.8).fill(C['pink'])
+    if h == 'chef': c.blob([(-19, -36), (-27, -50), (-14, -62), (2, -66), (18, -61), (27, -49), (19, -36)], .8).fill('#ffffff'); c.round(-19, -39, 39, 9, 3).fill('#ffffff'); [c.line(x, -56, x*.8, -42, '#d9dce6', 2) for x in (-10, 1, 12)]
+    if h == 'oilskin': c.blob([(-19, -32), (-15, -48), (0, -54), (15, -48), (19, -33)], .7).fill(hc); c.blob([(-38, -20), (-18, -38), (18, -38), (30, -30), (14, -31), (-18, -29)], .5).fill(hc)
+    if h == 'kerchief': c.blob([(-23, -8), (-23, -38), (0, -54), (20, -42), (22, -30), (6, -38), (-10, -33), (-14, -14)], .6).fill(hc); [c.oval(x, y, 2.4).flat('#ffffff', .9) for x, y in ((-17, -30), (-8, -43), (6, -46), (-18, -18))]; c.poly((-20, -8), (-32, 2), (-20, 6)).fill(hc)
+    if h == 'tricorn': c.blob([(-34, -40), (-14, -58), (6, -60), (24, -52), (34, -38), (16, -32), (-16, -32)], .5).fill(hc); c.c.new_path(); c.c.move_to(-33, -39); c.c.curve_to(-14, -44, 14, -44, 33, -37); c.stroke(C['gold'], 3); c.oval(2, -49, 5).fill('#ffffff'); c.oval(0, -49, 1.2).flat(INK); c.oval(4, -49, 1.2).flat(INK)
+    if h == 'moth': c.blob([(-21, -14), (-22, -38), (-2, -50), (18, -42), (21, -29), (4, -36), (-12, -30)], .7).fill(hc); [(c.c.new_path(), c.c.move_to(x, -46), c.c.curve_to(x+q*2, -62, x+q*12, -68, x+q*22, -66), c.stroke(INK, 3.4), c.oval(x+q*22, -66, 4.6).fill(C['orange'])) for x, q in ((-6, -1), (8, 1))]
+    if h == 'blob': c.blob([(-23, -8), (-24, -34), (-12, -46), (-6, -60), (4, -47), (18, -52), (23, -30), (22, -6), (10, 4), (4, -2), (-6, 6), (-14, -2)], .7).fill(hc); [c.oval(x, -21, 5, 6.5).flat('#f4efff') or c.oval(x+1, -20, 2, 3).flat(INK) for x in (2, 15)]; c.poly((-2, -8), (4, -12), (8, -8), (12, -12), (19, -8), (12, -3), (4, -3)).flat('#f4efff'); c.oval(-13, -36, 4, 6, .5).flat('#8d80b8')
+    if d.get('glasses'): [c.oval(x, -21.5, 6).stroke('#8a5a2c', 2.2) for x in (2, 16)]; c.line(8, -22, 10, -22, '#8a5a2c', 2)
     if h == 'top': c.round(-15, -61, 31, 30, 3).fill(C['dark']); c.poly((-15, -42), (16, -42), (16, -35), (-15, -35)).fill(C['foe']); c.oval(1, -33, 28, 5).fill(C['dark'])
     if h == 'witch': c.blob([(-17, -34), (-12, -50), (-25, -61), (2, -58), (19, -34)], .5).fill(hc); c.oval(1, -33, 31, 6.5).fill(hc); c.star(2, -43, 6).fill(C['yellow'])
     return c
@@ -97,6 +123,13 @@ def tool(d):
     if t == 'sword': c.poly((-4.5, -6), (-4.5, -46), (0, -56), (4.5, -46), (4.5, -6)).fill(G); c.line(0, -10, 0, -44, '#a9b4c4', 1.5); c.round(-11, -9, 22, 6, 3).fill(C['gold']); c.bar(0, -3, 0, 8, 4, W); c.oval(0, 11, 3.6).fill(C['gold'])
     if t == 'club': c.blob([(-3, 12), (-8, -30), (0, -40), (9, -30), (3, 12)], .6).fill(W); [c.poly((x, y), (x+(8 if x > 0 else -8), y-3), (x, y-7)).fill(G) for x, y in ((6, -20), (-6, -26), (7, -30))]
     if t == 'bow': c.line(-6, -34, -6, 34, '#fff7e0', 1.8); c.c.new_path(); c.c.move_to(-6, -36); c.c.curve_to(22, -24, 22, 24, -6, 36); c.stroke(INK, 7.5); c.c.new_path(); c.c.move_to(-6, -36); c.c.curve_to(22, -24, 22, 24, -6, 36); c.stroke(W, 4)
+    if t == 'book': c.c.save(); c.c.rotate(.15); c.poly((-14, 2), (13, 2), (13, 22), (-14, 22)).fill(C['blue']); c.poly((-11, 4), (12, 4), (12, 19), (-11, 19)).fill('#fff8e4', crease=1); c.line(0, 4, 0, 20, INK, 1.6); [c.line(x, y, x+7, y, '#b3a78f', 1.4) for x in (-9, 3) for y in (8, 12, 16)]; c.c.restore()
+    if t == 'letter': c.c.save(); c.c.rotate(-.12); c.poly((-13, 4), (13, 4), (13, 22), (-13, 22)).fill('#fff8e4'); c.poly((-13, 4), (13, 4), (0, 14)).fill('#f3e3b4', crease=1); c.oval(0, 14, 3.6).fill(C['red']); c.c.restore()
+    if t == 'peel': c.bar(0, 26, 0, -30, 4, W); c.blob([(-11, -30), (-12, -50), (0, -58), (12, -50), (11, -30)], .5).fill('#e0ad69'); c.oval(0, -44, 9, 6).fill('#e9a24a')
+    if t == 'lute': c.c.save(); c.c.rotate(.9); c.bar(0, 2, 0, -40, 5, W); c.blob([(-13, 14), (-8, -2), (8, -2), (13, 14), (0, 27)], .7).fill('#e0953f'); c.oval(0, 11, 4.4).flat(INK); [c.line(x, 20, x*.5, -38, '#fff1cf', .9) for x in (-2, 0, 2)]; c.poly((-5, -38), (5, -38), (7, -48), (-7, -48)).fill(C['dbrown']); c.c.restore()
+    if t == 'rod': c.c.new_path(); c.c.move_to(-4, 20); c.c.curve_to(2, -20, 14, -52, 36, -70); c.stroke(INK, 6); c.c.new_path(); c.c.move_to(-4, 20); c.c.curve_to(2, -20, 14, -52, 36, -70); c.stroke(W, 2.8); c.line(36, -70, 38, -28, '#ffffff', 1.4); c.oval(38, -26, 4).fill(C['red'])
+    if t == 'lantern': c.c.new_path(); c.c.arc(0, 4, 5, PI, 0); c.stroke(INK, 2.4); c.round(-9, 6, 18, 20, 3).fill('#ffe58a', crease=1); c.poly((-11, 7), (0, 1), (11, 7)).fill(C['dgrey']); c.round(-10, 24, 20, 4, 1.5).fill(C['dgrey']); c.line(0, 7, 0, 24, INK, 1.6)
+    if t == 'shears': [(c.c.save(), c.c.rotate(q*.24), c.poly((-3.5, -4), (-5, -54), (0, -66), (5, -52), (3.5, -4)).fill(G), c.oval(q*5, 8, 8).stroke(INK, 7), c.oval(q*5, 8, 8).stroke(C['red'], 3.4), c.c.restore()) for q in (-1, 1)]; c.oval(0, -6, 3).fill(C['gold'])
     if t == 'staff': c.bar(0, 34, 0, -34, 4, C['dbrown']); c.blob([(-10, -36), (0, -52), (10, -36), (0, -27)], .8).fill('#7be0c8')
     return c
 def shield(d):
@@ -111,6 +144,28 @@ def mount(kind):
     else:
         Q = '#7d5a68'; b.blob([(-46, -6), (-24, -16), (18, -18), (44, -14), (66, 0), (72, 14), (56, 24), (30, 28), (-20, 28), (-46, 20)], .6).fill(Q); b.poly((-30, -14), (-20, -26), (-12, -15), (-2, -28), (6, -16), (16, -28), (22, -16)).fill(C['dark']); b.poly((38, -14), (36, -30), (52, -14)).fill(Q); b.oval(50, -1, 2.6, 3.4).flat(INK); b.line(44, -9, 55, -5, INK, 2.6); b.oval(69, 8, 6.5, 8).fill('#c98d99'); b.oval(70, 6, 1.4).flat(INK); b.blob([(56, 18), (66, 6), (64, 22)], .5).fill(C['cream']); b.poly((-24, -14), (10, -16), (12, 8), (-24, 8)).fill(C['foe'])
     l = part(36, 54, 16, 8); l.round(-7, -5, 14, 36, 6).fill(shade_hex(Q, .93)); l.round(-8, 26, 17, 11, 4).fill(C['dark']); return dict(mbody=b, mleg=l)
+def beast(k):
+    """Farmyard and forest animals: a body standing on y=0 and one leg that is used for all of them."""
+    b = part(110, 96, 50, 78); L = dict(h=16, w=5, col='dark')
+    if k == 'sheep':
+        b.blob([(-26, -18), (-31, -30), (-23, -41), (-11, -45), (2, -46), (14, -43), (22, -33), (19, -20), (8, -14), (-10, -13)], .95).fill('#fffaf0'); [b.c.new_path() or b.c.arc(x, y, 5, .3, PI) or b.stroke('#d8d3cc', 1.8) for x, y in ((-18, -32), (-6, -36), (6, -32), (-12, -23), (2, -23))]; b.blob([(17, -42), (28, -44), (36, -34), (33, -24), (22, -25)], .7).fill(C['dark']); b.poly((18, -40), (8, -38), (16, -33)).fill(C['dark']); b.oval(27, -36, 3).flat('#ffffff'); b.oval(28, -36, 1.4).flat(INK); b.oval(20, -45, 7, 5).fill('#fffaf0')
+    if k == 'cow':
+        L = dict(h=20, w=6, col='cream'); b.blob([(-34, -20), (-36, -44), (-20, -49), (18, -48), (26, -40), (24, -18), (-10, -15)], .5).fill('#fffaf0'); b.blob([(-30, -40), (-16, -48), (-8, -38), (-16, -28), (-28, -28)], .8).fill('#8a5a44', False); b.blob([(6, -46), (18, -46), (16, -34), (6, -36)], .8).fill('#8a5a44', False); b.blob([(-34, -20), (-36, -44), (-20, -49), (18, -48), (26, -40), (24, -18), (-10, -15)], .5).stroke(); b.blob([(18, -56), (36, -58), (46, -40), (38, -30), (22, -34)], .6).fill('#8a5a44'); b.oval(41, -36, 8, 6.5).fill('#ffb9b0'); b.oval(42, -37, 1.3).flat(INK); b.oval(31, -47, 2.2, 3).flat(INK); b.poly((18, -56), (8, -56), (16, -49)).fill('#8a5a44'); b.blob([(22, -57), (20, -68), (28, -58)], .4).fill(C['cream']); b.blob([(-36, -42), (-44, -26), (-41, -18), (-38, -28)], .5).fill(C['dbrown']); b.oval(26, -26, 4).fill(C['gold'])
+    if k == 'pig':
+        L = dict(h=11, w=5.5, col='pink'); b.blob([(-26, -12), (-28, -30), (-12, -37), (12, -36), (22, -26), (20, -10), (-6, -7)], .7).fill('#ff9fb4'); b.blob([(12, -34), (28, -34), (34, -22), (26, -12), (12, -14)], .7).fill('#ff9fb4'); b.oval(34, -21, 5, 6).fill('#ff7d98'); b.oval(35, -22, 1.2).flat(INK); b.oval(24, -26, 1.8, 2.6).flat(INK); b.poly((12, -34), (18, -43), (22, -33)).fill('#ff7d98'); b.c.new_path(); b.c.arc(-30, -27, 4, 0, 4.6); b.stroke(INK, 2.4)
+    if k in ('hen', 'duck'):
+        L = dict(h=9, w=2.2, col='orange'); q = '#fffaf0' if k == 'duck' else '#d9783c'; b.blob([(-16, -14), (-26, -27), (-12, -24), (2, -26), (8, -38), (17, -40), (20, -30), (14, -14), (0, -7)], .7).fill(q); b.blob([(-10, -18), (4, -22), (6, -14), (-4, -11)], .7).fill(shade_hex(q, .88)); b.oval(14, -34, 1.6, 2.2).flat(INK); (b.poly((19, -36), (28, -32), (19, -30)) if k == 'hen' else b.round(18, -35, 12, 5, 2.4)).fill(C['orange']); k == 'hen' and b.blob([(8, -39), (9, -47), (13, -43), (17, -47), (18, -39)], .6).fill(C['red']); k == 'hen' and b.oval(20, -27, 2.4, 3.6).fill(C['red'], crease=1)
+    if k == 'dog':
+        L = dict(h=13, w=4.5, col='brown'); q = '#d99a56'; b.blob([(-22, -16), (-24, -28), (-6, -32), (12, -30), (16, -18), (6, -12), (-10, -12)], .6).fill(q); b.blob([(-21, -26), (-32, -40), (-27, -43), (-17, -31)], .6).fill(q); b.blob([(6, -44), (18, -48), (26, -40), (36, -36), (34, -28), (20, -26), (8, -30)], .6).fill(q); b.oval(36, -35, 3).flat(INK); b.oval(23, -39, 1.8, 2.6).flat(INK); b.blob([(6, -46), (0, -34), (6, -28), (12, -38)], .6).fill(C['dbrown']); b.bar(8, -28, 19, -25, 3, C['red']); b.oval(14, -22, 2.6).fill(C['gold'])
+    if k == 'cat':
+        L = dict(h=11, w=3.6, col='grey'); q = '#9d97a8'; b.blob([(-17, -13), (-18, -23), (-4, -26), (12, -32), (17, -22), (12, -13), (4, -10), (-8, -10)], .6).fill(q); b.blob([(-17, -20), (-27, -34), (-24, -46), (-20, -44), (-21, -34), (-12, -24)], .6).fill(q); [b.line(x, -25, x+1, -19, C['dgrey'], 2) for x in (-9, -3, 3)]; b.poly((8, -34), (8, -46), (15, -40), (21, -40), (28, -46), (28, -32), (18, -24)).fill(q); b.oval(16, -34, 1.6, 2.6).flat('#2c6b3f'); b.oval(24, -34, 1.6, 2.6).flat('#2c6b3f'); b.poly((19, -30), (22, -30), (20.5, -28)).flat('#f58ba6')
+    if k == 'deer':
+        L = dict(h=26, w=4.2, col='brown'); q = '#c98a52'; b.blob([(-24, -26), (-26, -42), (-8, -46), (12, -46), (18, -34), (12, -24), (-10, -22)], .6).fill(q); [b.oval(x, y, 2).flat('#fff1cf') for x, y in ((-16, -38), (-8, -41), (-12, -32), (-2, -36))]; b.blob([(6, -42), (14, -62), (24, -62), (22, -36)], .5).fill(q); b.blob([(12, -68), (24, -72), (38, -62), (34, -56), (18, -56)], .6).fill(q); b.oval(37, -61, 2.4).flat(INK); b.oval(25, -65, 1.7, 2.6).flat(INK); b.poly((13, -67), (3, -72), (12, -61)).fill(q); [b.bar(x, -70, x-3, -76-5, 1.8, C['cream']) for x in (15, 22)]; b.oval(-26, -40, 4).fill(C['cream'])
+    l = part(24, 44, 12, 5); q = C[L['col']] if k != 'dog' else '#d99a56'; q = '#9d97a8' if k == 'cat' else '#ff9fb4' if k == 'pig' else '#c98a52' if k == 'deer' else q; l.round(-L['w']/1, -3, 2*L['w'], L['h']+4, L['w']*.8).fill(q)
+    if k in ('hen', 'duck'): l.poly((-2, L['h']-1), (8, L['h']+1), (-3, L['h']+1)).fill(C['orange'])
+    elif k in ('cow', 'deer', 'pig'): l.round(-L['w'], L['h']-4, 2*L['w'], 5, 1.5).fill(C['dark'], crease=1)
+    return dict(mbody=b, mleg=l), L['h']
+BEASTS = ('sheep', 'cow', 'pig', 'hen', 'duck', 'dog', 'cat', 'deer')
 def pieces(k):
     d = K[k]; o = dict(leg=leg(d), body=body(d), arm=arm(d), arm2=arm(d, False), head=head(d), blink=head(d, True), tool=tool(d), shield=shield(d)); return {a: b for a, b in o.items() if b is not None}
 def pose(k, swing=.5, a1=.6, a2=-.4, tilt=0, facing=1):
@@ -128,4 +183,9 @@ def pose(k, swing=.5, a1=.6, a2=-.4, tilt=0, facing=1):
         return o
     return over(comp(True), comp(False))
 if __name__ == '__main__':
-    ks = list(K); R = [np.hstack([shadow(pose(k), 5, 6, 4) for k in ks[i:i+7]]) for i in range(0, 21, 7)]; w = max(r.shape[1] for r in R); R = [np.pad(r, ((0, 0), (0, w-r.shape[1]), (0, 0))) for r in R]; o = np.vstack(R).astype(np.float32); a = o[..., 3:]/255; cv2.imwrite('/tmp/pup.jpg', cv2.resize((o[..., :3]*a+np.array([96, 205, 150])*(1-a)).astype(np.uint8), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA))
+    import sys
+    ks = list(K); n = 9; ks += [None]*(-len(ks) % n); blank = np.zeros((520, 520, 4), np.uint8); R = [np.hstack([shadow(pose(k), 5, 6, 4) if k else blank for k in ks[i:i+n]]) for i in range(0, len(ks), n)]
+    B = []
+    for k in BEASTS:
+        q, h = beast(k); im = q['mbody'].image(); l = q['mleg'].image(); o = np.zeros((520, 520, 4), np.uint8); H, W = im.shape[:2]; o[150:150+H, 100:100+W] = im; B.append(over(backing(o, 6), o))
+    R.append(np.hstack(B+[blank]*(n-len(B)))); o = np.vstack(R).astype(np.float32); a = o[..., 3:]/255; cv2.imwrite('/tmp/pup.jpg', cv2.resize((o[..., :3]*a+np.array([96, 205, 150])*(1-a)).astype(np.uint8), None, fx=.42, fy=.42, interpolation=cv2.INTER_AREA))

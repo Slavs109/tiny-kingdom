@@ -33,17 +33,19 @@ final class Battle {
     private final Random rnd;
 
     Battle(Kingdom k) {
-        land = k.territory; rnd = new Random(land * 7919L + k.soldiers * 31L + k.archers * 17L + k.knights); might = 1 + .12 * k.tech[Kingdom.STEEL]; armour = 1 - .12 * k.tech[Kingdom.SHIELDS]; surgeons = .30 + .15 * k.tech[Kingdom.SURGEONS];
+        land = k.territory; rnd = new Random(land * 7919L + k.soldiers * 31L + k.archers * 17L + k.knights); might = 1 + .12 * k.tech[Kingdom.STEEL] + (k.page(4) ? .08 : 0); armour = 1 - .12 * k.tech[Kingdom.SHIELDS]; surgeons = .30 + .15 * k.tech[Kingdom.SURGEONS] + (k.page(6) ? .15 : 0); if (k.page(1)) spirit++;
         List<Squad> a = new ArrayList<>(); String[] look = {"spear" + Progress.soldierTier(land), "archer", "knight"};
         for (int u = 0; u < 3; u++) { before[u] = k.count(u); if (before[u] > 0) a.add(new Squad(u, before[u], Kingdom.UNITS[u], look[u], HP[u], ATK[u])); }
         us = a.toArray(new Squad[0]); them = foes(land);
     }
+    /** The first six follow the story; after that old rivals come back for sport. */
+    static final Object[][] CHAMPION = {{"Baron Crease", "baron", HORSE}, {"Mother Inkblot", "witch", BOW}, {"Sir Snip", "snip", SPEAR}, {"The Moth Queen", "moth", BOW}, {"Captain Smudge", "smudge", HORSE}, {"Mother Inkblot", "witch", BOW}, {"The Big Blot", "blot", SPEAR}, {"Sir Snip, again", "snip", SPEAR}, {"Captain Smudge, again", "smudge", HORSE}, {"The Moth Queen, again", "moth", BOW}};
     /** The host guarding the next land. Every fifth is led by a champion. */
     static Squad[] foes(int land) {
-        Random r = new Random(land * 104729L + 5); double men = land == 1 ? 2 : 2.5 * land; List<Squad> f = new ArrayList<>(); String[] look = {"brigand", "slinger", "rider"};
-        if (land % 5 == 0) { boolean w = land % 10 == 0; double b = men * .5; men -= b; Squad s = new Squad(w ? BOW : HORSE, 1, w ? "Mother Inkblot" : "Baron Crease", w ? "witch" : "baron", b * 12, b * 2.6); s.boss = true; f.add(s); }
+        Random r = new Random(land * 104729L + 5); double men = land == 1 ? 2 : 2.5 * land; List<Squad> f = new ArrayList<>(); boolean inked = land > 25 && (land - 1) / 5 % 6 == 5; String[] look = {inked ? "blot" : "brigand", "slinger", "rider"};
+        if (land % 5 == 0) { int c = land / 5 - 1; Object[] q = CHAMPION[c < 6 ? c : 6 + (c - 6) % 4]; double b = men * .5; men -= b; Squad s = new Squad((Integer) q[2], 1, (String) q[0], (String) q[1], b * 12, b * 2.6); s.boss = true; f.add(s); }
         double[] share = {land < 2 ? 1 : .35 + .4 * r.nextDouble(), land < 2 ? 0 : .25 + .35 * r.nextDouble(), land < 4 ? 0 : .2 + .35 * r.nextDouble()}; double sum = share[0] + share[1] + share[2];
-        for (int u = 0; u < 3; u++) { int n = (int) Math.round(men * share[u] / sum / (u == HORSE ? 2.4 : 1)); if (n > 0) f.add(new Squad(u, n, FOE[u], look[u], HP[u], ATK[u])); }
+        for (int u = 0; u < 3; u++) { int n = (int) Math.round(men * share[u] / sum / (u == HORSE ? 2.4 : 1)); if (n > 0) f.add(new Squad(u, n, inked && u == SPEAR ? "Blotlings" : FOE[u], look[u], HP[u], ATK[u])); }
         return f.toArray(new Squad[0]);
     }
     /** A single number for comparing hosts before a fight. */

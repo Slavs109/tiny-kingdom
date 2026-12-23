@@ -1,14 +1,14 @@
 # Tiny Kingdom
 
-A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, and win the vale one turn-based battle at a time. Offline, no ads, no purchases, no permissions.
+A small medieval kingdom that lives in your pocket. Everything in it is cut from paper. Put your people to work, set the taxes, trade with five towns, win the vale one turn-based battle at a time, and find out who tore the last page out of the book. Offline, no ads, no purchases, no permissions.
 
 ![The kingdom](docs/screenshots/kingdom.jpg)
 
 The pictures here are the game's own code run by the desktop preview, to show later parts of the game. Emulator captures and the version 1 screen are in [docs/TESTING.md](docs/TESTING.md).
 
-| Menu | Battle | Trade | Night |
+| Menu | Story | Battle | Night |
 | --- | --- | --- | --- |
-| ![](docs/screenshots/menu.jpg) | ![](docs/screenshots/battle.jpg) | ![](docs/screenshots/trade.jpg) | ![](docs/screenshots/night.jpg) |
+| ![](docs/screenshots/menu.jpg) | ![](docs/screenshots/story.jpg) | ![](docs/screenshots/battle.jpg) | ![](docs/screenshots/night.jpg) |
 
 ## How it is built
 
@@ -21,6 +21,8 @@ Native Java and the Android canvas. There is no game engine and no runtime depen
 | `Trade` | Market prices, caravans, the travelling merchant. |
 | `Progress` | Building designs, landmarks, quests, achievements, ornaments. |
 | `World` | The valley: camera, townsfolk, light, weather. |
+| `Story` | The tales in `assets/story.txt`: when they can be told, choices, rewards. |
+| `Theatre` | Plays a tale on the paper stage. |
 | `Stage` | The paper theatre that plays battles. |
 | `Puppet` | Jointed paper people, animated in code. |
 | `Ui` | Buttons, panels, lists. |
@@ -38,7 +40,7 @@ Controls are drawn on one canvas and exposed as virtual views, so TalkBack and M
 
 ## Art and sound
 
-All art is drawn in code in `tools/art`. Rebuild it, in about three minutes, with:
+All art is drawn in code in `tools/art`. Rebuild it, in about ten minutes, with:
 
 ```
 pip install cairocffi opencv-python-headless pillow numpy fonttools

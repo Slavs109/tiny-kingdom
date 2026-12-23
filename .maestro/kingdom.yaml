@@ -9,6 +9,10 @@ name: Found a kingdom, upgrade the farm, keep it after a restart
 - takeScreenshot: 01-main-menu
 - tapOn: "New Kingdom"
 - extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
     visible: "Build"
     timeout: 30000
 - takeScreenshot: 02-hamlet

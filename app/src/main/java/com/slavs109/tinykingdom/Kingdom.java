@@ -26,6 +26,9 @@ public final class Kingdom {
     boolean autoJobs = true;
     double mood = 60;
     int ornaments;
+    /** Torn pages found in the story, one bit each; every one is a small lasting gift. */
+    int pages;
+    boolean page(int n) { return (pages >> n - 1 & 1) == 1; }
     private final double[] part = new double[5];
 
     // ---- stock
@@ -48,7 +51,7 @@ public final class Kingdom {
 
     // ---- happiness
     double moodGoal() {
-        double g = 58 + (tax == 0 ? 18 : tax == 2 ? -26 : 0) + 4 * ornaments + (territory >= 4 ? 4 : 0) + Math.min(10, levels[5]) - Math.max(0, troops() * 1.0 / Math.max(1, capacity()) - .8) * 40;
+        double g = 58 + (tax == 0 ? 18 : tax == 2 ? -26 : 0) + 4 * ornaments + (territory >= 4 ? 4 : 0) + (page(5) ? 5 : 0) + Math.min(10, levels[5]) - Math.max(0, troops() * 1.0 / Math.max(1, capacity()) - .8) * 40;
         return Math.max(0, Math.min(100, food > 0 ? g : g - 40));
     }
     /** From 0.76 when miserable to 1.16 when delighted; exactly 1 at 60. */
@@ -59,7 +62,7 @@ public final class Kingdom {
     /** Net change per second of gold, wood, stone, food and iron. */
     double[] rates() {
         double s = spirit(); double[] r = new double[5];
-        r[FOOD] = 1.5 * levels[0] * effort(jobs[0]) * s * (1 + .2 * tech[CROPS]) - people() * .02 - upkeep();
+        r[FOOD] = 1.5 * levels[0] * effort(jobs[0]) * s * (1 + .2 * tech[CROPS] + (page(2) ? .1 : 0)) - people() * .02 - upkeep();
         r[WOOD] = levels[1] * effort(jobs[1]) * s; r[STONE] = levels[2] * effort(jobs[2]) * s;
         r[GOLD] = levels[3] * effort(jobs[3]) * s + taxIncome();
         if (forgeOpen()) { double q = Math.min(.5 * forge * effort(jobs[FORGE]) * s, FORGE_SHARE * Math.min(r[WOOD], r[STONE])); r[IRON] = q; r[WOOD] -= q; r[STONE] -= q; }

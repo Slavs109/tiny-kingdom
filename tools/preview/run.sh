@@ -10,5 +10,5 @@ for f in glob.glob(sys.argv[1]+'/*.webp'):
     o = '/tmp/pages/'+os.path.basename(f)[:-5]+'.png'
     if not os.path.exists(o) or os.path.getmtime(o) < os.path.getmtime(f): Image.open(f).save(o, compress_level=1)
 PY
-javac -nowarn -d /tmp/pv "$src"/{Gfx,Sprite,Platform,Progress,World,Game,Kingdom,Battle,Trade,Puppet,Stage,Ui}.java "$here/Preview.java"
+javac -nowarn -d /tmp/pv "$src"/{Gfx,Sprite,Platform,Progress,World,Game,Kingdom,Battle,Trade,Puppet,Stage,Ui,Story,Theatre}.java "$here/Preview.java"
 java -Xmx3g -cp /tmp/pv com.slavs109.tinykingdom.Preview "$assets" "$@"

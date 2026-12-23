@@ -16,7 +16,9 @@ final class World {
     static final class Walker extends Thing {
         String kind; boolean work, going; float speed = 46, step, face = 1, gait, beat, wait, tx, ty; float[] path; int at, node = -1, from = -1, role; float bridge; float[] spots;
     }
-    private static final int WANDER = 0, WORK = 1, PATROL = 2, FIXED = 3;
+    private static final int WANDER = 0, WORK = 1, PATROL = 2, FIXED = 3, ROAMER = 4, RESIDENT_AT = 5;
+    /** Named people: look, the building they keep (or none, if they roam), and the lands, tale or choice that brings them. */
+    private static final Object[][] RESIDENT = {{"baker", "bakery", 2, 78, 44}, {"bard", "tavern", 3, -76, 44}, {"fisher", "fishery", 6, 70, 8}, {"granny", "apothecary", 11, 40, 40}, {"quill", "library", 12, -52, 38}, {"pip", "", ""}, {"lark", "", "house1"}, {"wren", "", "m3"}, {"vesper", "", "m12"}, {"blot", "", "blotkind"}, {"witch", "", "m17"}};
     private static final class Edge { int a, b; float[] p; boolean bridge; }
 
     final Map<String, Sprite> sprites = new HashMap<>();
@@ -51,6 +53,10 @@ final class World {
     private final int[] qc = new int[MAXP], qk = new int[MAXP]; private int qn;
 
     final Puppet dolls = new Puppet(this);
+    /** Animals potter about near home; ducks keep to the water. */
+    static final class Beast extends Thing { String kind; float hx, hy, r, tx, ty, wait, step, gait, face = 1, seed; }
+    final List<Beast> beasts = new ArrayList<>();
+    Story story; private final List<String[]> barks = new ArrayList<>(); Walker barker; String bark = ""; float barkT = -3;
     World(Platform os) {
         this.os = os;
         for (String line : os.asset("sprites.txt").split("\n")) {
@@ -67,6 +73,8 @@ final class World {
                 case "edge": Edge e = new Edge(); e.a = nodes.indexOf(f[1]); e.b = nodes.indexOf(f[2]); e.p = nums(f, 3); e.bridge = f[1].startsWith("br_") && f[2].startsWith("br_"); edges.add(e); break;
                 case "river": river = nums(f, 1); break;
                 case "fall": fallX = Float.parseFloat(f[1]); fallTop = Float.parseFloat(f[2]); fallEnd = Float.parseFloat(f[3]); break;
+                case "yard": Thing y = new Thing(); y.s = s(f[1]); y.x = Float.parseFloat(f[2]); y.y = Float.parseFloat(f[3]); y.sway = f[1].equals("reeds") || f[1].startsWith("flow") ? .07f : 0; y.phase = y.x * .01f; fixed.add(y); break;
+                case "beast": Beast b = new Beast(); b.kind = f[1]; b.x = b.hx = b.tx = Float.parseFloat(f[2]); b.y = b.hy = b.ty = Float.parseFloat(f[3]); b.r = Float.parseFloat(f[4]); b.seed = beasts.size() * 1.7f; b.wait = b.seed % 5; beasts.add(b); break;
                 case "crop": crops.add(nums(f, 1)); break;
                 case "fog": fog.add(nums(f, 1)); break;
                 case "wall": walls.add(nums(f, 1)); break;
@@ -74,7 +82,10 @@ final class World {
                 default:
             }
         }
+        int pets = 0; for (Beast b : beasts) if (b.kind.equals("dog") || b.kind.equals("cat")) settle(b, new String[] {"pl_s", "house", "th_e"}[pets++ % 3]);
     }
+    { for (String n : new String[] {"dog", "cat", "cat"}) { Beast b = new Beast(); b.kind = n; b.r = n.equals("dog") ? 230 : 120; b.seed = beasts.size(); beasts.add(b); } }
+    private void settle(Beast b, String at) { float[] c = site.containsKey(at) ? site.get(at) : nodeAt.get(nodes.indexOf(at)); b.x = b.hx = b.tx = c[0]; b.y = b.hy = b.ty = c[1] + 70; }
     private static float[] nums(String[] f, int from) { float[] v = new float[f.length - from]; for (int i = from; i < f.length; i++) v[i - from] = Float.parseFloat(f[i]); return v; }
     Sprite s(String name) { return sprites.get(name); }
     private float rand(float a, float b) { return a + rnd.nextFloat() * (b - a); }
@@ -88,7 +99,7 @@ final class World {
         for (int i = 0; i < 6; i++) out.add(s(Progress.KEY[i] + Progress.tier(k.levels[i])).page);
         for (Object[] l : Progress.LANDMARK) if (k.territory >= (Integer) l[2]) add(out, s((String) l[0]).page);
         for (int i = 0; i < Progress.DECOR.length; i++) if ((p.decor >> i & 1) == 1) add(out, s(Progress.DECOR[i]).page);
-        add(out, "props"); add(out, s("bridge").page); add(out, s("scaffold").page); if (k.territory >= Progress.WALL_WOOD) add(out, s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade").page);
+        add(out, "props"); add(out, "yard"); add(out, "cast"); add(out, s("bridge").page); add(out, s("scaffold").page); if (k.territory >= Progress.WALL_WOOD) add(out, s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade").page);
         return out;
     }
     private static void add(List<String> l, String v) { if (!l.contains(v)) l.add(v); }
@@ -103,6 +114,11 @@ final class World {
             int have = 0;
             for (int j = folk.size() - 1; j >= 0; j--) { Walker w = folk.get(j); if (w.kind.equals(kind[i])) { if (++have > want[i]) folk.remove(j); } else if (i == 5 && w.kind.startsWith("spear")) folk.remove(j); }
             while (have++ < want[i]) folk.add(spawn(kind[i], i, have));
+        }
+        for (Object[] r : RESIDENT) {
+            String n = (String) r[0]; boolean here = r[2] instanceof Integer ? k.territory >= (Integer) r[2] : story != null && (((String) r[2]).isEmpty() || story.flags.contains(r[2]) || story.seen((String) r[2])); Walker w = null; for (Walker q : folk) if (q.kind.equals(n) && q.role > PATROL) w = q;
+            if (!here) { if (w != null) folk.remove(w); continue; } if (w != null) continue; w = new Walker(); w.kind = n; w.step = rnd.nextFloat() * 6; w.beat = w.step; w.speed = n.equals("lark") || n.equals("pip") ? 62 : 42;
+            if (r[1].equals("")) { w.role = ROAMER; w.node = nodes.indexOf(new String[] {"pl_s", "cr", "th_w", "pl_e", "cg", "th_e"}[n.length() % 6]); w.x = nodeAt.get(w.node)[0]; w.y = nodeAt.get(w.node)[1]; w.wait = 1; } else { float[] c = site.get(r[1]); w.role = RESIDENT_AT; w.x = c[0] + (Integer) r[3]; w.y = c[1] + (Integer) r[4]; w.flip = (Integer) r[3] > 0; } folk.add(w);
         }
     }
     private Walker spawn(String kind, int i, int nth) {
@@ -147,6 +163,7 @@ final class World {
             }
             pop[i] = Math.max(0, pop[i] - dt * 1.7f);
         }
+        for (Beast b : beasts) potter(b, dt); barkT -= dt; if (barkT < -2.2f - 3 * (1 - Math.min(1, folk.size() / 14f))) chatter();
         intro += dt; for (int i = 0; i < folk.size(); i++) { Walker w = folk.get(i); w.gait += ((w.going ? 1 : 0) - w.gait) * Math.min(1, dt * 7); w.going = false; walk(w, dt); float want = w.flip ? -1 : 1; w.face += clamp(want - w.face, -dt * 8, dt * 8); }
         for (int i = wagons.size() - 1; i >= 0; i--) if (roll(wagons.get(i), dt)) wagons.remove(i);
         for (Thing t : fixed) if (t.shake > 0) t.shake = Math.max(0, t.shake - dt * 2.5f);
@@ -168,7 +185,19 @@ final class World {
         float d = Math.max(Math.abs(sx(x) - vw / 2) / vw, Math.abs(sy(y) - vh / 2) / vh); if (d < .6f && sfx > 0) os.sound(name, sfx * v * clamp(zoom / (density / 2.6f), .25f, 1.1f) * (1 - d));
     }
 
+    private void potter(Beast b, float dt) {
+        boolean go = b.wait <= 0; b.gait += ((go ? 1 : 0) - b.gait) * Math.min(1, dt * 6); b.face += clamp((b.flip ? -1 : 1) - b.face, -dt * 6, dt * 6); if (!go) { b.wait -= dt; if (b.wait <= 0) { float a = rand(0, TAU), q = rand(.3f, 1) * b.r; b.tx = b.hx + (float) Math.cos(a) * q; b.ty = b.hy + (float) Math.sin(a) * q * .55f; } return; }
+        float dx = b.tx - b.x, dy = b.ty - b.y, d = (float) Math.hypot(dx, dy * 1.3f), v = (b.kind.equals("dog") ? 66 : b.kind.equals("deer") ? 48 : b.kind.equals("cat") ? 36 : 22) * dt; if (d <= v) { b.wait = rand(1.5f, 7); return; } b.x += dx / d * v; b.y += dy / d * v; b.step += v * (b.kind.equals("hen") || b.kind.equals("duck") ? .42f : .2f); if (Math.abs(dx) > 4) b.flip = dx < 0;
+    }
+    void barks(String text) { for (String s : text.split("\n")) if (!s.trim().isEmpty() && !s.startsWith("#")) barks.add(s.trim().split(" ", 3)); }
+    /** Picks somebody on screen to say something that suits the hour, the weather and the state of the kingdom. */
+    private void chatter() {
+        barker = null; barkT = 0; int n = 0; for (Walker w : folk) { float x = sx(w.x), y = sy(w.y); if (x > vw * .16f && x < vw * .84f && y > vh * .26f && y < vh * .74f && rnd.nextInt(++n) == 0) barker = w; } if (barker == null) return;
+        String now = night > .6f ? "night" : "day"; int m = 0; String pick = null; for (String[] q : barks) { if (!q[0].equals(barker.kind)) continue; boolean ok; switch (q[1]) { case "any": ok = true; break; case "rain": ok = rain > .4f; break; case "hungry": ok = k.food < 30 + 10 * k.territory; break; case "happy": ok = k.mood > 70; break; case "sad": ok = k.mood < 42; break; case "war": ok = k.canMarch(); break; default: ok = q[1].equals(now); } if (ok && !q[2].equals(bark) && rnd.nextInt(++m) == 0) pick = q[2]; } if (pick == null) { barker = null; return; } bark = pick; barkT = 3.6f;
+    }
+
     private void walk(Walker w, float dt) {
+        if (w.role == RESIDENT_AT) return;
         if (w.role == FIXED) { if (w.work) strike(w, dt); w.flip = w.kind.equals("king") ? false : w.flip; return; }
         if (w.wait > 0) {
             w.wait -= dt; if (w.role == WORK && w.work) strike(w, dt); if (w.wait > 0) return;
@@ -237,13 +266,13 @@ final class World {
         for (int i = Math.max(0, (int) (t / TILE)); i <= Math.min(3, (int) (b / TILE)); i++) for (int j = Math.max(0, (int) (l / TILE)); j <= Math.min(3, (int) (r / TILE)); j++) { Sprite s = s("t" + i + j); if (os.ready(s.page)) g.sprite(s, j * TILE, i * TILE, 1, 1, false); }
         water(g, l, t, r, b);
         count = used = 0; collect(); sort();
-        for (int i = 0; i < count; i++) { Thing o = order[i]; if (o instanceof Walker) person(g, (Walker) o, l, t, r, b); else thing(g, o, l, t, r, b); }
+        for (int i = 0; i < count; i++) { Thing o = order[i]; if (o instanceof Walker) person(g, (Walker) o, l, t, r, b); else if (o instanceof Beast) animal(g, (Beast) o, l, t, r, b); else thing(g, o, l, t, r, b); }
         for (int i = 0; i < qn; i++) particle(g, i);
         sky(g, l, t, r, b); g.pop();
         light(g, l, t, r, b); weather(g);
     }
     private void collect() {
-        for (Thing o : fixed) put(o); for (Walker w : folk) put(w);
+        for (Thing o : fixed) put(o); for (Walker w : folk) put(w); for (Beast b : beasts) put(b);
         float[] br = site.get("bridge"); put(s("bridge"), br[0], br[1] - 26, 1, -1);
         float grow = (time / 46 + k.levels[0] * .13f) % 3;
         for (int i = 0; i < crops.size(); i++) { float[] c = crops.get(i); put(s("crop" + (int) ((grow + i * .17f) % 3)), c[0], c[1], 1, -1); }
@@ -258,7 +287,7 @@ final class World {
         for (int i = 0; i < wagons.size(); i++) put(s("caravan"), wagons.get(i).x, wagons.get(i).y, 1, -100 - i);
         if (k.territory >= Progress.WALL_WOOD) for (float[] w : walls) put(s(k.territory >= Progress.WALL_STONE ? "wall" : "palisade"), w[0], w[1], 1, -1);
         for (int i = 0; i < Progress.DECOR.length; i++) if ((p.decor >> i & 1) == 1) { float[] c = site.get(Progress.DECOR[i]); put(s(Progress.DECOR[i]), c[0], c[1], 1, -1); }
-        int next = Progress.nextUnlock(k.territory); if (next > 0 && next < Progress.WALL_STONE) for (Object[] m : Progress.LANDMARK) if ((Integer) m[2] == next) { float[] c = site.get((String) m[1]); put(s("sign"), c[0], c[1], 1.25f, -1); put(s("clutter"), c[0] + 74, c[1] - 26, 1, -1); }
+        int next = Progress.nextUnlock(k.territory); if (next > 0) for (Object[] m : Progress.LANDMARK) if ((Integer) m[2] == next) { float[] c = site.get((String) m[1]); put(s("sign"), c[0], c[1], 1.25f, -1); put(s("clutter"), c[0] + 74, c[1] - 26, 1, -1); }
         if (k.territory < 100) { float[] c = nodeAt.get(nodes.indexOf("camp")); put(s("tent"), c[0] - 165, c[1] + 30, 1.15f, -1); put(s("tent"), c[0] + 170, c[1] + 48, 1.25f, -1); put(s("clutter"), c[0] + 95, c[1] - 30, 1, -1); put(s("barrels"), c[0] - 85, c[1] - 26, 1, -1); }
     }
     private void sort() { for (int i = 1; i < count; i++) { Thing o = order[i]; int j = i - 1; while (j >= 0 && order[j].y > o.y) { order[j + 1] = order[j]; j--; } order[j + 1] = o; } }
@@ -293,6 +322,10 @@ final class World {
         float up = rise(w.x, w.y); if (up <= .01f) return; float u = w.beat % 1; Puppet.Pose q = w.work && w.wait > 0 || w.work && w.role == FIXED ? dolls.strike(time, w.speed, u) : dolls.walk(time, w.speed, w.step, w.gait); q.stretch *= up;
         g.push(); g.move(w.x, w.y); g.scale(1, .3f); g.circle(0, 0, w.kind.equals("knight") ? 40 : 19, 0x33402838); g.pop(); dolls.draw(g, w.kind, q, w.x, w.y - w.bridge, 1, w.face, 1);
     }
+    private void animal(Gfx g, Beast b, float l, float t, float r, float bt) {
+        if (b.x < l - 70 || b.x > r + 70 || b.y < t - 30 || b.y > bt + 90) return; float up = rise(b.x, b.y); if (up <= .01f) return; boolean duck = b.kind.equals("duck"); if (duck) ring(g, b.x, b.y - 1, 24 + 3 * Puppet.sin(time * 2 + b.seed), 8, 2.4f, 0x90ffffff); else { g.push(); g.move(b.x, b.y); g.scale(1, .3f); g.circle(0, 0, b.kind.equals("hen") || b.kind.equals("cat") ? 13 : 24, 0x33402838); g.pop(); }
+        dolls.beast(g, b.kind, time, b.seed, b.x, b.y, b.step, b.gait, b.face, up * (b.kind.equals("cow") ? 1.1f : .95f), duck);
+    }
     private static final int[] CONFETTI = {0xe2483d, 0xffc83a, 0x3f7fd6, 0x4fae4d, 0xffffff};
     private void particle(Gfx g, int i) {
         float u = ql[i] / qm[i]; int a = (int) (255 * Math.min(1, u * 1.6f));
@@ -314,6 +347,9 @@ final class World {
     private void sky(Gfx g, float l, float t, float r, float b) {
         for (int i = 0; i < fog.size(); i++) if (i >= k.territory - 1) { float[] f = fog.get(i); for (int j = 0; j < 3; j++) g.sprite(s("cloud" + (i + j) % 3), f[0] + (j - 1) * 190 + (float) Math.sin(time * .16 + i * 2 + j) * 26, f[1] + (j % 2) * 60 - 24, 1.75f, 1, false); }
         if (quality == 0) return;
+        if (night < .5f) { for (int i = 0; i < 5 + quality * 3; i++) { float q = time * .35f + i * 9.7f, x = 380 + i * 587 % 2600 + 90 * Puppet.sin(q) + 30 * Puppet.sin(q * 2.7f), y = 1150 + i * 449 % 1500 + 60 * Puppet.sin(q * 1.4f + i); if (x < l - 30 || x > r + 30 || y < t - 30 || y > b + 30) continue; g.push(); g.move(x, y); g.turn(16 * Puppet.sin(q * 1.7f)); g.scale(.35f + .65f * Math.abs(Puppet.sin(time * 9 + i)), 1); g.sprite(s("fly" + i % 3), 0, 0, .8f, 1, false); g.pop(); }
+            for (int i = 0; i < 2; i++) { float x = (time * (11 + i * 5) + i * 1900 + 600) % (SIZE + 900) - 450, y = 900 + i * 900 + 26 * Puppet.sin(time * .5f + i); g.circle(x + 30, y + 330, 38, 0x18102010); g.push(); g.move(x, y); g.turn(2.4f * Puppet.sin(time * .7f + i)); g.sprite(s("balloon"), 0, 0, 1.25f, 1, false); g.pop(); } }
+        for (int i = 0; i < 3; i++) { float u = (time * .11f + i * .37f) % 1; if (u > .16f) continue; int n = river.length / 2; int j = (int) (((long) (time * .11f + i * .37f) * 7 + i * 5) % n); float v = u / .16f, x = river[j * 2] - 34 + 68 * v, y = river[j * 2 + 1] - 62 * 4 * v * (1 - v); g.push(); g.move(x, y); g.turn(-52 + 104 * v); g.sprite(s("fish"), 0, 0, .9f, 1, false); g.pop(); }
         for (int i = 0; i < 2 + quality; i++) { float x = (time * (15 + i * 3) + i * 1270) % (SIZE + 1400) - 700, y = 330 + i * 640 % 2700; g.shade(s("cloud" + i % 3), x, y + 260, 1.9f, .10f + .05f * rain); }
         for (int i = 0; i < 2; i++) { float x = (time * 74 + i * 2300) % (SIZE * 1.6f) - 500, y = 700 + i * 1150 + (float) Math.sin(time * .22 + i) * 260; if (night > .7f) break;
             for (int j = 0; j < 5; j++) { float bx = x - Math.abs(j - 2) * 46 + j * 3, by = y + (j - 2) * 38 + (float) Math.sin(time * 1.7 + j) * 7; g.sprite(s((int) (time * 6 + j * .7f) % 2 == 0 ? "bird0" : "bird1"), bx, by, 1, 1, false); g.circle(bx + 40, by + 190, 7, 0x22102010); } }
@@ -323,7 +359,7 @@ final class World {
         float d = Math.abs(day - .5f), dusk = smooth(1 - Math.abs(d - .27f) / .09f); int c = mix(0xffffffff, day > .5f ? 0xffffc793 : 0xffffd9c8, dusk); c = mix(c, 0xff5a6fb4, night); c = mix(c, 0xff9fb0c4, rain * .55f * (1 - night));
         if (c != 0xffffffff) g.multiply(0, 0, vw, vh, c);
         if (night > .05f) for (int i = 0; i < count; i++) {
-            Thing o = order[i]; if (o instanceof Walker || o.s == null || o.s.kind.length == 0 || !os.ready(o.s.page) || o.x < l - 260 || o.x > r + 260 || o.y < t - 60 || o.y > b + 420) continue;
+            Thing o = order[i]; if (o instanceof Walker || o instanceof Beast || o.s == null || o.s.kind.length == 0 || !os.ready(o.s.page) || o.x < l - 260 || o.x > r + 260 || o.y < t - 60 || o.y > b + 420) continue;
             for (int n = 0; n < o.s.kind.length; n++) { char q = o.s.kind[n]; if (q != 'w' && q != 't') continue; float x = sx(o.x + o.s.ax[n] * o.scale), y = sy(o.y + o.s.ay[n] * o.scale), f = q == 't' ? 1 + .08f * (float) Math.sin(time * 13 + n) : 1; g.glow(x, y, (q == 't' ? 150 : 46) * zoom * f, 0xffb14e, night * (q == 't' ? .62f : .78f)); }
         }
         if (night > .3f && quality > 1) for (int i = 0; i < 16; i++) { float x = sx(300 + i * 727 % 2600 + (float) Math.sin(time * .5 + i) * 60), y = sy(900 + i * 431 % 1900 + (float) Math.cos(time * .4 + i * 2) * 40); g.glow(x, y, 13 * zoom, 0xd8ff7a, night * (float) Math.abs(Math.sin(time * 1.2 + i * 1.9))); }

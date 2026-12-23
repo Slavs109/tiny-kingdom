@@ -1,7 +1,7 @@
 """Draws every cut-out, packs WebP pages and writes sprites.txt and layout.txt.   usage: pack.py <assets dir> [res dir]"""
 import os, sys, random, math
 from PIL import Image
-from paper import *; import layout; from layout import *; import scenery, cards, puppets, kitui, land
+from paper import *; import layout; from layout import *; import scenery, cards, puppets, kitui, land, biomes
 OUT = sys.argv[1]; IMG = OUT+'/img'; os.makedirs(IMG, exist_ok=True); [os.remove(f'{IMG}/{f}') for f in os.listdir(IMG)]; lines = []
 def webp(im, name, q=90): Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.shape[2] == 4 else cv2.COLOR_BGR2RGB)).save(f'{IMG}/{name}.webp', quality=q, method=5, alpha_quality=95)
 def crop(im, px, py): ys, xs = np.where(im[..., 3] > 4); y0, y1, x0, x1 = ys.min(), ys.max()+1, xs.min(), xs.max()+1; return im[y0:y1, x0:x1], px-x0, py-y0
@@ -24,6 +24,7 @@ castle2 = None
 for n in [k+str(t) for k in cards.SIX for t in range(5)]+list(cards.LAND):
     im, px, py, an = cards.make(n); im, px, py = crop(im, px, py); webp(bleed(im), n); row(n, n, 0, 0, im, px, py, 1/cards.K, [(k, a/cards.K, b/cards.K) for k, a, b in an]); castle2 = im if n == 'castle2' else castle2
 page('props', [(n, *crop(*scenery.make(n)), 1/scenery.K) for n in list(scenery.A)+list(scenery.FREE)])
+for pg, group in (('yard', scenery.YARD), ('sets', scenery.SET)): page(pg, [(n, *crop(*scenery.make(n)), 1/scenery.K) for n in group])
 folk = []; done = set()
 for k, d in puppets.K.items():
     P = puppets.pieces(k); own = {f'{k}.{a}': b for a, b in P.items()}
@@ -31,7 +32,9 @@ for k, d in puppets.K.items():
     for n, c in own.items():
         im = pad(c.image(), 9); px, py = c.ox*puppets.S+9, c.oy*puppets.S+9; folk.append((n, *crop(im, px, py), 1/puppets.S))
         if not n.endswith('.blink'): folk.append((n+'.b', *crop(backing(im, 6), px, py), 1/puppets.S))
-page('folk', folk)
+for k in puppets.BEASTS:
+    for a, c in puppets.beast(k)[0].items(): im = pad(c.image(), 9); px, py = c.ox*puppets.S+9, c.oy*puppets.S+9; folk.append((f'{k}.{a}', *crop(im, px, py), 1/puppets.S)); folk.append((f'{k}.{a}.b', *crop(backing(im, 6), px, py), 1/puppets.S))
+cast = ('pip', 'lark', 'quill', 'wren', 'vesper', 'snip', 'smudge', 'moth', 'blot', 'baron', 'witch', 'brigand', 'slinger', 'rider', 'boar'); page('folk', [f for f in folk if f[0].split('.')[0] not in cast]); page('cast', [f for f in folk if f[0].split('.')[0] in cast])
 ui = [('i_'+k, *crop(kitui.I(f), 61, 61), 1) for k, f in kitui.ICONS.items()]+[(k, im, im.shape[1]/2, im.shape[0]/2, .5) for k, im in ((k, kitui.F(*v)) for k, v in kitui.FRAMES.items())]
 for k in puppets.K:
     im = puppets.pose(k, 0, .4, -.3); m = puppets.K[k].get('mount'); y0 = 520-40-(68 if m else 0)-196; im = im[y0-12:y0+148, 218-80:218+80].copy(); q = np.zeros((160, 160), np.uint8); cv2.rectangle(q, (12, 12), (147, 147), 255, -1); cv2.rectangle(q, (0, 0), (159, 159), 255, 24); im[..., 3] = np.minimum(im[..., 3], cv2.GaussianBlur(q, (0, 0), 1)); ui.append(('face_'+k, im, 80, 80, .5))
@@ -39,10 +42,12 @@ lg, a, b = crop(kitui.logo(), 500, 320); ui.append(('logo', cv2.resize(lg, None,
 st = []
 for n in ('hills1', 'hills2', 'hills3'): im = kitui.strip(n); st.append((n, im, 0, im.shape[0], 1))
 im = kitui.curtain(); st.append(('curtain', im, 10, 10, 1)); im = kitui.valance(); st.append(('valance', im, 10, 10, 1)); im = kitui.boards(); st.append(('boards', im, 0, 0, 1)); page('stage', st)
+for b in ('forest', 'marsh', 'snow', 'coast', 'ink', 'town'): page('bio_'+b, [(b+i, im, 0, im.shape[0], 1) for i in '123' for im in [biomes.OUT[b+i]()]])
+for n in biomes.ROOM: im = biomes.room(n); page('bio_'+n, [(n, im, 0, im.shape[0], 1)], q=88)
 SRC = '/home/claude/art_out/land.png'
 im = cv2.imread(SRC) if '--keep-land' in sys.argv else land.valley(); cv2.imwrite(SRC, im); im = np.pad(im, ((0, 2), (0, 2), (0, 0)), 'edge')
 for r in range(4):
-    for c in range(4): webp(im[r*800:r*800+802, c*800:c*800+802], f't{r}{c}', 85); lines.append(f't{r}{c} t{r}{c} 0 0 802 802 0 0 1')
+    for c in range(4): webp(im[r*1200:r*1200+1202, c*1200:c*1200+1202], f't{r}{c}', 84); lines.append(f't{r}{c} t{r}{c} 0 0 1202 1202 0 0 .66667')
 open(OUT+'/sprites.txt', 'w').write('\n'.join(lines)+'\n')
 
 L = []; P = lambda x, y: '%.0f %.0f' % layout.px(x, y)
@@ -56,9 +61,11 @@ for (cx, cy, w, h) in FIELDS:
         for i in range(nx): L.append('crop '+P(cx-w/2+w*(i+.5)/nx, cy+h/2-h*(j+.75)/ny))
 for x, y in LAND_FOG: L.append('fog '+P(x, y))
 for x in [-4.2, -2.6]+[3.6+2.5*i for i in range(7)]: L.append('wall '+P(x, WALL_Y))
+for q in YARD.split('|'): n, x, y = q.split(); L.append(f'yard {n} {P(float(x), float(y))}')
+for q in BEAST.split('|'): n, x, y, w = q.split(); L.append(f'beast {n} {P(float(x), float(y))} {float(w)*PPU:.0f}')
 r = random.Random(21); RR = spline(RIVER, 6); RD = [path(*e.split('-'), 7) for e in EDGE]; pts = []
 near = lambda Q, x, y: float(dist(Q, np.array([[x]], np.float32), np.array([[y]], np.float32))[0, 0])
-def free(x, y, m, road=.55): return near(RR, x, y) > 1.8+m*.5 and min(near(p, x, y) for p in RD) > road+m*.6 and not any(abs(x-c[0]) < c[2]/2+.3+m and abs(y-c[1]) < c[3]/2+.3+m for c in FIELDS) and all(math.hypot((x-a)/(4.0 if k == 'castle' else 2.7), (y-c-.6)/(3.9 if k == 'castle' else 2.7)) > 1+m*.3 for k, (a, c) in SITES.items() if k not in ('bridge', 'wheel')) and abs(y-WALL_Y) > 1.4 and math.hypot((x-.6)/5.2, (y+23.5)/3.6) > 1 and all(math.hypot(x-a, y-c) > m*2.4 for a, c in pts)
+def free(x, y, m, road=.55): return near(RR, x, y) > 1.8+m*.5 and min(near(p, x, y) for p in RD) > road+m*.6 and not any(abs(x-c[0]) < c[2]/2+.3+m and abs(y-c[1]) < c[3]/2+.3+m for c in FIELDS) and all(math.hypot((x-a)/(4.0 if k == 'castle' else 2.7), (y-c-.6)/(3.9 if k == 'castle' else 2.7)) > 1+m*.3 for k, (a, c) in SITES.items() if k not in ('bridge', 'wheel')) and all(math.hypot(x-float(q.split()[1]), y-float(q.split()[2])) > .9+m for q in YARD.split('|')) and abs(y-WALL_Y) > 1.4 and math.hypot((x-.6)/5.2, (y+23.5)/3.6) > 1 and all(math.hypot(x-a, y-c) > m*2.4 for a, c in pts)
 n = 0
 for _ in range(6000):
     x, y = r.uniform(-9, 17), r.uniform(-15.4, 15.2)

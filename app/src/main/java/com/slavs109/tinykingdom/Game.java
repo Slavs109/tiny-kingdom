@@ -6,10 +6,10 @@ import java.util.List;
 /** Screens and rules glue: saves, actions, touch and every panel. */
 final class Game extends Ui {
     static final int LOADING = 0, MENU = 1, PLAY = 2;
-    static final int NONE = 0, BUILDING = 1, WORKS = 2, ARMY = 3, WAR = 4, QUESTS = 5, HONORS = 6, MARKET = 7, SETTINGS = 8, CREDITS = 9, SAVES = 10, CONFIRM = 11, AWAY = 12, REWARD = 13, SUMMARY = 14, PEOPLE = 15, PANELS = 16;
+    static final int NONE = 0, BUILDING = 1, WORKS = 2, ARMY = 3, WAR = 4, QUESTS = 5, HONORS = 6, MARKET = 7, SETTINGS = 8, CREDITS = 9, SAVES = 10, CONFIRM = 11, AWAY = 12, REWARD = 13, SUMMARY = 14, PEOPLE = 15, TALES = 16, PANELS = 17;
     private static final String[] ICON = Trade.ICON;
 
-    final Platform os; Kingdom k = new Kingdom(); final Progress p = new Progress(); Trade m = new Trade(); Stage stage;
+    final Platform os; Kingdom k = new Kingdom(); final Progress p = new Progress(); Trade m = new Trade(); Stage stage; Theatre show; Story st; private final String script; private int bookTab; private final List<Story.Tale> stars = new ArrayList<>(); private float look; private boolean news;
     int screen = LOADING, panel = NONE; private int behind = NONE; private long last; private float fade = 1, panelT, load, menuT; private boolean hasSave;
     int music = 7, ambience = 7, effects = 8, haptics = 1, gfx = 2;
     private String toast = ""; private float toastT; private int honor = -1; private float honorT;
@@ -20,13 +20,16 @@ final class Game extends Ui {
     private String track, bed; private int workTab, tradeTab, lot, size, escort; private boolean called;
 
     Game(Platform os) {
-        this.os = os; world = new World(os);
+        this.os = os; world = new World(os); script = os.asset("story.txt"); world.barks(os.asset("barks.txt"));
         music = os.getInt("vol_music", 7); ambience = os.getInt("vol_ambience", 7); effects = os.getInt("vol_effects", 8); haptics = os.getInt("haptics", 1); gfx = os.getInt("graphics", 2);
         world.sfx = effects / 10f; world.quality = gfx; os.quality(gfx); load(""); hasSave = os.has("last"); last = os.getLong("last", os.now()); long[] was = stock(); advance(); long[] is = stock();
         if (hasSave) { long gain = 0; for (int i = 0; i < 5; i++) gain += is[i] - was[i]; if (gain >= 60) { away = new long[5]; for (int i = 0; i < 5; i++) away[i] = is[i] - was[i]; } }
         link();
     }
-    private void link() { k.ornaments = Integer.bitCount(p.decor); p.trips = m.trips; world.k = k; world.p = p; world.folk.clear(); world.populate(); snap = true; called = m.waiting(os.now()); }
+    private void link() { k.ornaments = Integer.bitCount(p.decor); p.trips = m.trips; k.pages = st.pages; tally(); world.story = st; world.k = k; world.p = p; world.folk.clear(); world.populate(); snap = true; called = m.waiting(os.now()); }
+    /** Works out who has a tale to tell. Done twice a second, not every frame. */
+    private void listen() { look = .5f; stars.clear(); List<String> had = new ArrayList<>(); for (Story.Tale t : st.tales) if (!t.guest() && !had.contains(t.group) && !st.seen(t.id) && st.ready(t, k, p)) { had.add(t.group); stars.add(t); } news = !stars.isEmpty(); }
+    private void tally() { p.tales = st.count(false) + st.count(true); p.pages = st.pages; }
     private long[] stock() { return new long[] {k.gold, k.wood, k.stone, k.food, k.iron}; }
 
     // ------------------------------------------------------------------ saves: version 1 keys are kept, new ones sit beside them
@@ -40,11 +43,12 @@ final class Game extends Ui {
         for (int i = 0; i < 6; i++) { o.add(x + "level" + i); o.add(k.levels[i]); o.add(x + "tech" + i); o.add(k.tech[i]); } for (int i = 0; i < 5; i++) { o.add(x + "job" + i); o.add(k.jobs[i]); o.add(x + "price" + i); o.add((int) Math.round(m.price[i] * 1000)); }
         o.add(x + "market_beat"); o.add(m.beat); o.add(x + "offer_beat"); o.add(m.offerBeat);
         for (int i = 0; i < Trade.SLOTS; i++) { Trade.Caravan c = m.caravans[i]; String q = x + "caravan" + i; o.add(q + "_town"); o.add(c == null ? -1 : c.town); if (c == null) continue; ints(o, q, "_escort", c.escort, "_raided", c.raided ? 1 : 0); o.add(q + "_cargo"); o.add(c.cargo); o.add(q + "_leaves"); o.add(c.leaves); o.add(q + "_back"); o.add(c.back); o.add(q + "_pay"); o.add(c.pay); }
-        o.add(x + "last"); o.add(last); return o.toArray();
+        for (Story.Tale t : st.tales) { o.add(x + "tale_" + t.id); o.add(st.told.containsKey(t.id) ? st.told.get(t.id) : 0); } for (String f : st.allFlags) { o.add(x + "flag_" + f); o.add(st.flags.contains(f) ? 1 : 0); }
+        o.add(x + "pages"); o.add(st.pages); o.add(x + "guest"); o.add(st.guest == null ? 0 : st.tales.indexOf(st.find(st.guest)) + 1); o.add(x + "guest_at"); o.add(st.guestAt); o.add(x + "last"); o.add(last); return o.toArray();
     }
     private static void ints(List<Object> o, String x, Object... kv) { for (int i = 0; i < kv.length; i += 2) { o.add(x + kv[i]); o.add(kv[i + 1]); } }
     private void load(String x) {
-        k = new Kingdom(); m = new Trade(); long[] first = {100, 100, 80, 100, 0}; for (int i = 0; i < 5; i++) k.add(i, os.getLong(x + WARE[i], first[i]) - k.get(i));
+        k = new Kingdom(); m = new Trade(); st = new Story(script); for (Story.Tale t : st.tales) { int v = os.getInt(x + "tale_" + t.id, 0); if (v > 0) st.told.put(t.id, v); } for (String f : st.allFlags) if (os.getInt(x + "flag_" + f, 0) == 1) st.flags.add(f); st.pages = k.pages = os.getInt(x + "pages", 0); int guest = os.getInt(x + "guest", 0); if (guest > 0 && guest <= st.tales.size() && st.tales.get(guest - 1).guest()) st.guest = st.tales.get(guest - 1).id; st.guestAt = os.getLong(x + "guest_at", 0); long[] first = {100, 100, 80, 100, 0}; for (int i = 0; i < 5; i++) k.add(i, os.getLong(x + WARE[i], first[i]) - k.get(i));
         k.soldiers = os.getInt(x + "soldiers", 0); k.archers = os.getInt(x + "archers", 0); k.knights = os.getInt(x + "knights", 0); k.territory = os.getInt(x + "territory", 1); k.forge = os.getInt(x + "forge", 1); k.tax = os.getInt(x + "tax", 1); k.mood = os.getInt(x + "mood", 600) / 10.0; k.autoJobs = os.getInt(x + "auto_jobs", 1) == 1;
         int grown = 0; for (int i = 0; i < 6; i++) { k.levels[i] = os.getInt(x + "level" + i, 1); k.tech[i] = os.getInt(x + "tech" + i, 0); grown += k.levels[i] - 1; } for (int i = 0; i < 5; i++) { k.jobs[i] = os.getInt(x + "job" + i, 0); m.price[i] = os.getInt(x + "price" + i, 1000) / 1000.0; java.util.Arrays.fill(m.past[i], (float) m.price[i]); } if (k.autoJobs) k.shareJobs();
         p.quest = Math.max(0, os.getInt(x + "quest", 0)); if (!os.has(x + "quest_list")) p.quest = QUEST_V1[Math.min(16, p.quest)]; p.upgrades = os.getInt(x + "upgrades", grown); p.recruited = os.getInt(x + "recruited", 0); p.decor = os.getInt(x + "decor", 0); p.ach = os.getInt(x + "achievements", 0);
@@ -52,7 +56,7 @@ final class Game extends Ui {
         for (int i = 0; i < Trade.SLOTS; i++) { String q = x + "caravan" + i; int town = os.getInt(q + "_town", -1); if (town < 0) continue; Trade.Caravan c = new Trade.Caravan(); c.town = town; c.escort = os.getInt(q + "_escort", 0); c.raided = os.getInt(q + "_raided", 0) == 1; c.cargo = os.getLong(q + "_cargo", 0); c.leaves = os.getLong(q + "_leaves", 0); c.back = os.getLong(q + "_back", 0); c.pay = os.getLong(q + "_pay", 0); m.caravans[i] = c; }
     }
     void save() { os.put(dump("")); }
-    void newKingdom() { if (hasSave) os.put(dump("backup_")); k = new Kingdom(); k.shareJobs(); m = new Trade(); p.quest = p.upgrades = p.recruited = p.decor = p.ach = 0; last = os.now(); away = null; hasSave = true; m.advance(last); save(); link(); enter(); }
+    void newKingdom() { if (hasSave) os.put(dump("backup_")); k = new Kingdom(); k.shareJobs(); m = new Trade(); st = new Story(script); p.quest = p.upgrades = p.recruited = p.decor = p.ach = 0; last = os.now(); away = null; hasSave = true; m.advance(last); save(); link(); enter(); play(st.find("m1"), false); }
     /** Swaps the live kingdom with the one kept under Saves. */
     private void restore() { Object[] now = dump("backup_"); load("backup_"); os.put(now); last = os.now(); m.advance(last); save(); link(); say("Kingdom restored"); }
     void advance() { long now = os.now(), s = Math.max(0, (now - last) / 1000); if (now < last) last = now; if (s > 0) { k.tick(s); last += s * 1000; m.advance(now); save(); } else if (m.beat < 0) m.advance(now); }
@@ -62,31 +66,33 @@ final class Game extends Ui {
     void pause() { advance(); save(); }
     /** True when the back press was used inside the game. */
     boolean back() {
+        if (show != null) { if (show.choosing()) say("Choose one to go on"); else show.skip(); return true; }
         if (stage != null) { if (stage.phase == Stage.AIM) { stage.phase = Stage.CHOOSE; stage.t = 0; } else stage.flee(); return true; }
         if (panel != NONE) { close(); return true; }
         if (screen == PLAY) { save(); screen = MENU; menuT = 0; fade = 1; return true; } return false;
     }
-    boolean busy() { return screen != PLAY || idle < 60 || stage != null || panel != NONE; }
+    boolean busy() { return screen != PLAY || idle < 60 || show != null || stage != null || panel != NONE; }
     private void enter() { screen = PLAY; panel = NONE; fade = 1; float[] c = world.site.get("townhall"); float z = world.maxZoom() * .385f; world.cx = c[0]; world.cy = c[1] - 20; world.zoom = z * .8f; world.focus(c[0], c[1] - 20, z); world.intro = 0; os.sound("open", effects * .08f); snap = true; save(); }
 
     void update(float dt) {
         t += dt; idle += dt; toastT -= dt; honorT -= dt; fade = Math.max(0, fade - dt * 2.4f); panelT = Math.min(1, panelT + dt * 3.4f);
         if (screen == LOADING) { loading(); return; }
-        advance(); if (screen == MENU) menuT += dt; if (stage == null) world.update(dt); else { stage.update(dt); if (stage.phase == Stage.DONE && stage.t > .45f) settle(); }
+        advance(); if (screen == MENU) menuT += dt; if (show != null) { show.update(dt); if (show.done) told(); } else if (stage == null) world.update(dt); else { stage.update(dt); if (stage.phase == Stage.DONE && stage.t > .45f) settle(); }
         float[] now = {k.gold, k.wood, k.stone, k.food, k.iron, k.troops()}; for (int i = 0; i < 6; i++) { float e = now[i] - shown[i]; shown[i] = snap || Math.abs(e) < .6f ? now[i] : shown[i] + e * Math.min(1, dt * 7); bump[i] = Math.max(0, bump[i] - dt * 4); } snap = false;
         for (int i = 0; i < coins.length; i++) if (coins[i] != null) { float[] c = coins[i]; c[4] += dt * c[6]; if (c[4] >= 1) { int res = (int) c[5]; bump[res] = 1; coins[i] = null; if (i % 3 == 0) os.sound(new String[] {"coin", "wood", "stone", "food", "anvil"}[res], effects * .035f); } }
         for (int i = 0; i < floats.length; i++) if (floats[i] != null && (floats[i][2] -= dt) <= 0) floats[i] = null;
-        if (screen == PLAY && stage == null) {
+        if (screen == PLAY && stage == null && show == null) {
+            if ((look -= dt) <= 0) listen(); if (st.visit(os.now(), k, p)) { os.sound("recruit", effects * .05f); say("Somebody is waiting on the square"); save(); }
             if (away != null && panel == NONE && world.intro > 1.7f) open(AWAY);
             if (panel == NONE) { produce += dt; if (produce > 2.8f) { produce = 0; harvest((int) (t / 2.8f) % 4); } }
             boolean home = m.waiting(os.now()); if (home && !called) { say("A caravan is back at the market"); world.wagon(true); os.sound("recruit", effects * .05f); } called = home;
             if (honorT <= 0) { int a = p.earn(k); if (a >= 0) { honor = a; honorT = 4.2f; os.sound("achievement", effects * .07f); buzz(2); save(); } }
         }
-        String s = screen == MENU ? "music_menu" : stage != null ? "music_battle" : panel == SUMMARY ? "hold" : "music_kingdom", b = world.night > .5f && screen == PLAY ? "amb_night" : "amb_day";
+        String s = screen == MENU ? "music_menu" : show != null ? show.tale.bg.equals("ink") || show.tale.bg.equals("marsh") && show.tale.main() ? "music_ink" : "music_story" : stage != null ? stage.b.them[0].look.equals("witch") || stage.b.them[0].look.equals("blot") ? "music_ink" : "music_battle" : panel == SUMMARY ? "hold" : "music_kingdom", b = world.night > .5f && screen == PLAY ? "amb_night" : "amb_day";
         if (!s.equals(track)) { track = s; os.loop(0, s.equals("hold") ? null : s, music * .045f); } if (!b.equals(bed)) { bed = b; os.loop(1, b, ambience * .05f); }
     }
     private void loading() { List<String> need = world.pages(); need.add("ui"); need.add("folk"); need.add("stage"); int ok = 0; for (String s : need) if (os.ready(s)) ok++; load = ok / (float) need.size(); if (ok == need.size() && t > .5f) { screen = MENU; fade = 1; menuT = 0; } }
-    private void changed() { p.trips = m.trips; world.populate(); save(); }
+    private void changed() { p.trips = m.trips; tally(); world.populate(); save(); }
     private void buzz(int s) { if (haptics > 0) os.haptic(s); }
     private void say(String s) { toast = s; toastT = 2.6f; }
     private void no(String s) { say(s); os.sound("error", effects * .07f); buzz(3); }
@@ -95,6 +101,14 @@ final class Game extends Ui {
     private void collectAway() { if (away == null) return; for (int i = 0; i < 5; i++) if (away[i] > 0) shower(i, 5, w / 2 - 110 + i * 55, h / 2); away = null; }
 
     // ------------------------------------------------------------------ actions
+    /** Opens the theatre on a tale. A replay changes nothing. */
+    void play(Story.Tale t, boolean replay) { if (t == null) return; show = new Theatre(t, st, replay, k, world, os, this); Stage.prepare(os, world, t.bg); os.ready("sets"); os.ready("yard"); panel = NONE; world.selected = -1; fade = 1; os.sound("open", effects * .08f); }
+    private void told() {
+        Theatre v = show; show = null; fade = 1; look = 0; stars.clear(); news = false; if (v.replay) { open(TALES); return; } long[] was = stock(); int had = st.pages; if (!st.finish(v.tale, v.pick, k, os.now())) return; long[] is = stock(); int row = 0;
+        for (int i = 0; i < 5; i++) if (is[i] != was[i]) { rise((is[i] > was[i] ? "+" : "-") + Progress.num(Math.abs(is[i] - was[i])) + " " + WARE[i], w / 2, h * .42f + 26 * row++); if (is[i] > was[i]) shower(i, 6, w / 2, h * .42f); }
+        if (st.pages != had) for (int i = 0; i < 6; i++) if ((st.pages & ~had) == 1 << i) { rewardGold = 0; rewardTitle = Story.PAGE[i]; open(REWARD); os.sound("achievement", effects * .07f); buzz(2); } changed();
+    }
+    private String teller(Story.Tale t) { return t.main() ? "king" : t.group; }
     void select(int i) { panel = BUILDING; panelT = world.selected >= 0 ? 1 : 0; world.selected = i; float[] c = world.site.get(Progress.KEY[i]); world.focus(c[0], c[1] - (i == 5 ? 90 : 30) + 100 * d / world.zoom * .9f, Math.max(world.zoom, world.maxZoom() * .42f)); os.sound("open", effects * .05f); buzz(1); }
     void upgrade(int i) {
         long cost = k.cost(i); int tier = Progress.tier(k.levels[i]);
@@ -108,7 +122,7 @@ final class Game extends Ui {
     void conquer() { Battle b = k.march(); if (b == null) { no(k.troops() == 0 ? "Recruit some soldiers first" : "Not enough food for the march"); return; } save(); panel = NONE; world.selected = -1; buzz(2); os.sound("recruit", effects * .07f); fade = 1; stage = new Stage(b, world, os, this); }
     private void settle() { fought = stage.b; stage = null; loot = k.settle(fought); fade = 1; open(SUMMARY); os.sound(fought.won() ? "victory" : "defeat", music * .09f); changed(); if (fought.won()) { shower(0, 12, w / 2, h / 2); if (loot[1] > 0) shower(4, 5, w / 2 + 40, h / 2); } }
     private void onward() {
-        panel = NONE; boolean won = fought != null && fought.won(); world.intro = 0; if (won) for (Object[] l : Progress.LANDMARK) if ((Integer) l[2] == k.territory) { float[] c = world.site.get((String) l[1]); world.focus(c[0], c[1] - 40, world.maxZoom() * .46f); world.burst(c[0], c[1] - 80, 36, 0xffc94a); return; }
+        panel = NONE; boolean won = fought != null && fought.won(); world.intro = 0; fought = null; Story.Tale next = st.chapter(k, p); if (won && next != null) { play(next, false); return; } if (won) for (Object[] l : Progress.LANDMARK) if ((Integer) l[2] == k.territory) { float[] c = world.site.get((String) l[1]); world.focus(c[0], c[1] - 40, world.maxZoom() * .46f); world.burst(c[0], c[1] - 80, 36, 0xffc94a); return; }
         world.focus(world.site.get("townhall")[0], world.site.get("townhall")[1], world.maxZoom() * .385f);
     }
     private void claim() { int q = p.quest, g = p.claim(k); if (g > 0) { rewardGold = g; rewardTitle = (String) Progress.QUEST[q][3]; open(REWARD); os.sound("achievement", effects * .07f); shower(0, 16, w / 2, h / 2); buzz(2); changed(); } }
@@ -125,17 +139,17 @@ final class Game extends Ui {
     void touch(int action, int n, float x, float y, float x1, float y1) {
         idle = 0; if (screen == LOADING) return; float ux = x / d, uy = y / d;
         if (action == 0) {
-            if (stage != null) stage.tap(); Hit q = at(ux, uy); pressed = q == null ? null : q.id; dragging = q == null || q.scrolls; moved = pinching = false; lx = x; ly = y; velX = velY = 0; lt = System.nanoTime(); world.vx = world.vy = 0; if (pressed != null && q.action != null) { os.sound("tap", effects * .05f); buzz(1); }
+            if (stage != null && show == null) stage.tap(); Hit q = at(ux, uy); pressed = q == null ? null : q.id; dragging = q == null || q.scrolls; moved = pinching = false; lx = x; ly = y; velX = velY = 0; lt = System.nanoTime(); world.vx = world.vy = 0; if (pressed != null && q.action != null) { os.sound("tap", effects * .05f); buzz(1); }
         } else if (action == 1) {
-            boolean map = screen == PLAY && !modal() && stage == null;
+            boolean map = screen == PLAY && !modal() && stage == null && show == null;
             if (n >= 2) { float a = (float) Math.hypot(x - x1, y - y1), mx = (x + x1) / 2, my = (y + y1) / 2; if (pinching && map) { float b = (float) Math.hypot(lx - lx1, ly - ly1); if (b > 1) world.zoomBy(a / b, mx, my); world.pan(mx - (lx + lx1) / 2, my - (ly + ly1) / 2); } pinching = true; moved = true; pressed = null; lx = x; ly = y; lx1 = x1; ly1 = y1; return; }
             if (pinching) { lx = x; ly = y; pinching = false; return; }
             float dx = x - lx, dy = y - ly; if (!moved && Math.hypot(dx, dy) < 9 * d) return;
             if (!moved) { moved = true; if (dragging || modal()) pressed = null; }
             if (stage == null && modal()) scroll = World.clamp(scroll - dy / d, 0, scrollMax); else if (map && dragging) { world.pan(dx, dy); long now = System.nanoTime(); float s = Math.max(.004f, (now - lt) / 1e9f); velX = velX * .6f + dx / s * .4f; velY = velY * .6f + dy / s * .4f; lt = now; } lx = x; ly = y;
         } else if (action == 2) {
-            if (!moved) { Hit q = at(ux, uy); if (q != null && q.id.equals(pressed) && q.action != null) q.action.run(); else if (q == null && screen == PLAY && pressed == null && stage == null) { if (modal()) close(); else tapWorld(x, y); } }
-            else if (screen == PLAY && !modal() && stage == null && dragging && !pinching && System.nanoTime() - lt < 90000000L) { world.vx = World.clamp(velX, -4200, 4200); world.vy = World.clamp(velY, -4200, 4200); }
+            if (!moved) { Hit q = at(ux, uy); if (q != null && q.id.equals(pressed) && q.action != null) q.action.run(); else if (q == null && screen == PLAY && pressed == null && stage == null && show == null) { if (modal()) close(); else tapWorld(x, y); } }
+            else if (screen == PLAY && !modal() && stage == null && show == null && dragging && !pinching && System.nanoTime() - lt < 90000000L) { world.vx = World.clamp(velX, -4200, 4200); world.vy = World.clamp(velY, -4200, 4200); }
             pressed = null; pinching = false;
         } else { pressed = null; pinching = false; }
     }
@@ -150,9 +164,9 @@ final class Game extends Ui {
     // ------------------------------------------------------------------ frame
     void draw(Gfx g, float pw, float ph, float density, float il, float it, float ir, float ib) {
         d = density; w = pw / d; h = ph / d; inL = il / d; inT = it / d; inR = ir / d; inB = ib / d; world.density = density; world.view(pw, ph); drawing = new ArrayList<>();
-        if (screen == PLAY && stage == null) world.draw(g);
-        g.push(); g.scale(d, d); if (screen == LOADING) drawLoading(g); else if (screen == MENU) drawMenu(g); else if (stage != null) stage.draw(g, w, h, inT, inB); else drawPlay(g);
-        if (panel != NONE && stage == null && screen != LOADING) drawPanel(g); effects(g); if (fade > 0 && screen != LOADING) g.rect(0, 0, w, h, (int) (fade * 255) << 24 | 0xfffaf0); g.pop(); hits.clear(); hits.addAll(drawing);
+        if (screen == PLAY && stage == null && show == null) world.draw(g);
+        g.push(); g.scale(d, d); if (screen == LOADING) drawLoading(g); else if (screen == MENU) drawMenu(g); else if (show != null) show.draw(g, w, h, inT, inB); else if (stage != null) stage.draw(g, w, h, inT, inB); else drawPlay(g);
+        if (panel != NONE && stage == null && show == null && screen != LOADING) drawPanel(g); effects(g); if (fade > 0 && screen != LOADING) g.rect(0, 0, w, h, (int) (fade * 255) << 24 | 0xfffaf0); g.pop(); hits.clear(); hits.addAll(drawing);
     }
     private static final String[] TIPS = {"Tap any building to see what its next level brings.", "Spears stop horses, horses trample bows, bows pick off spears.", "Your kingdom keeps working for up to eight hours while you are away.", "Tap just as the ring closes to strike harder, or to block.", "Buying a lot at once drives the price up. Sell when others are short.", "Happy people work faster. Kind taxes and pretty ornaments help.", "An escort keeps bandits away from your caravans."};
     /** The pop-up theatre behind the menu: layered hills, a castle and a passing parade. */
@@ -180,13 +194,13 @@ final class Game extends Ui {
     }
     private float[] purse() { float L = inL + 6, R = w - inR - 6; if (R - L > 520) { float c = (L + R) / 2; L = c - 260; R = c + 260; } return new float[] {L, R, (R - L) / 5}; }
     private void drawPlay(Gfx g) {
-        if (panel == NONE || panel == BUILDING) for (int i = 0; i < 6; i++) plaque(g, i);
+        if (panel == NONE || panel == BUILDING) { for (int i = 0; i < 6; i++) plaque(g, i); if (panel == NONE) markers(g); }
         float[] q = purse(); float L = q[0], R = q[1], cw = q[2], T = inT + 5, B = T + 34; nine(g, "wood", L, T, R, B, 16, 1);
         for (int i = 0; i < 5; i++) { float x = L + cw * i + 17, z = 1 + bump[i] * .3f; icon(g, ICON[i], x, (T + B) / 2, 25 * z); String s = Progress.num((long) shown[i]); g.text(s, x + 14, (T + B) / 2 + 5, fit(g, s, 15.5f, cw - 32, Gfx.TITLE), CREAM, Gfx.LEFT, Gfx.TITLE, 0xe046303c); }
         read("Gold " + k.gold + ", Wood " + k.wood + ", Stone " + k.stone + ", Food " + k.food + ", Iron " + k.iron, L, T, R, B);
         // ruler
         float fx = inL + 34, fy = B + 36; face(g, "king", fx, fy, 50); String men = (int) shown[5] + "/" + k.capacity(); float cr = fx + 128 + g.width(men, 13, Gfx.TITLE); nine(g, "chip", fx + 29, fy - 18, cr, fy + 18, 12, 1); g.text(Progress.rank(k.territory), fx + 38, fy - 2.5f, 14, GOLD, Gfx.LEFT, Gfx.TITLE, 0); icon(g, "land", fx + 43, fy + 8.5f, 17); g.text("" + k.territory, fx + 53, fy + 13, 13, CREAM, Gfx.LEFT, Gfx.TITLE, 0); icon(g, "mood", fx + 76, fy + 8.5f, 15); g.text("" + (int) k.mood, fx + 85, fy + 13, 13, k.mood < 35 ? 0xffff9b8a : CREAM, Gfx.LEFT, Gfx.TITLE, 0); icon(g, "army", fx + 111, fy + 8.5f, 17); g.text(men, fx + 121, fy + 13, 13, CREAM, Gfx.LEFT, Gfx.TITLE, 0); read("Lands " + k.territory + ", Happiness " + (int) k.mood + ", Army " + k.troops() + " of " + k.capacity() + " beds", fx - 25, fy - 25, cr, fy + 25);
-        disc(g, "settings", "gear", "round", w - inR - 28, B + 32, 21, "Settings", false, () -> { behind = NONE; open(SETTINGS); }); toast(g, B); if (panel == NONE) dock(g);
+        disc(g, "settings", "gear", "round", w - inR - 28, B + 32, 21, "Settings", false, () -> { behind = NONE; open(SETTINGS); }); disc(g, "tales", "book", "round", w - inR - 28, B + 82, 21, "Story", news, () -> { bookTab = 0; open(TALES); }); toast(g, B); if (panel == NONE) dock(g);
         if (honorT > 0 && honor >= 0) { float a = Puppet.spring(Math.min(1, Math.min(honorT, 4.2f - honorT) * 2.4f)), y = B + 72 - (1 - a) * 170, bw = Math.min(330, w - 24); nine(g, "panel", w / 2 - bw / 2, y, w / 2 + bw / 2, y + 66, 24, 1); icon(g, "trophy", w / 2 - bw / 2 + 40, y + 33, 42); g.text("Achievement earned", w / 2 - bw / 2 + 70, y + 28, 13.5f, INK2, Gfx.LEFT, Gfx.BOLD, 0); String s = (String) Progress.ACH[honor][2]; g.text(s, w / 2 - bw / 2 + 70, y + 50, fit(g, s, 20, bw - 90, Gfx.TITLE), INK, Gfx.LEFT, Gfx.TITLE, 0); read("Achievement earned: " + s, w / 2 - bw / 2, y, w / 2 + bw / 2, y + 66); }
     }
     private void dock(Gfx g) {
@@ -201,9 +215,19 @@ final class Game extends Ui {
         if (k.canUpgrade(i) && world.building[i] <= 0) { float b = Math.abs(Puppet.sin(t * 2.6f + i)) * 4, X = x + r + 8 * s, Y = y - 7 * s - b; g.circle(X, Y, 8.6f * s, 0xffffffff); g.circle(X, Y, 6.8f * s, 0xff4fae4d); g.line(X, Y + 3.2f * s, X, Y - 2.6f * s, 2.2f * s, 0xffffffff); g.line(X - 3 * s, Y, X, Y - 3.2f * s, 2.2f * s, 0xffffffff); g.line(X + 3 * s, Y, X, Y - 3.2f * s, 2.2f * s, 0xffffffff); }
         if (panel == NONE) { final int me = i; hit(Progress.ID[i] + "_site", Kingdom.NAMES[i] + ", level " + n, x - 24, y - 24, x + 24, y + 24, () -> select(me)); drawing.get(drawing.size() - 1).scrolls = true; }
     }
+    /** Stars over people with a tale to tell, a visitor on the square, and what folk are saying. */
+    private void markers(Gfx g) {
+        if (world.intro < 1.6f || !os.ready("props")) return; float z = World.clamp(world.zoom / d * 2.4f, .55f, 1.1f);
+        for (Story.Tale t : stars) { String who = teller(t); for (World.Walker q : world.folk) if (q.kind.equals(who)) { mark(g, "tale", "tale_" + t.id, "Hear a tale: " + t.title, q.x, q.y, 100, z, () -> play(t, false)); break; } }
+        Story.Tale v = st.guest == null ? null : st.find(st.guest); if (v != null) { float[] c = world.site.get("monument"); float x = c[0] + 150, y = c[1] + 50; String look = ""; for (Story.Line l : v.lines) if (l.op == '+' && !l.who.equals("king") && !l.who.equals("pip") && !l.who.equals("wren")) { look = l.who; break; } if (look.isEmpty()) look = "pip"; g.push(); g.scale(1 / d, 1 / d); world.dolls.draw(g, look, world.dolls.rest(t, 3), world.sx(x), world.sy(y), world.zoom, -1, 1); g.pop(); mark(g, "bang", "guest", "Visitor: " + v.title, x, y, 100, z, () -> play(v, false)); }
+        World.Walker b = world.barker; if (b != null && world.barkT > 0) { float x = world.sx(b.x) / d, y = world.sy(b.y - 104 * Puppet.size(b.kind)) / d, e = Puppet.spring(Math.min(1, (3.6f - world.barkT) * 2.6f)) * Math.min(1, world.barkT * 5); if (e > .03f && y > inT + 120 && y < h - 170) { float tw = g.width(world.bark, 13, Gfx.BOLD) + 20; x = World.clamp(x, tw / 2 + 8, w - tw / 2 - 8); g.push(); g.move(x, y); g.scale(e, e); g.line(0, -10, 0, 0, 8, EDGE); g.round(-tw / 2 - 2, -30, tw / 2 + 2, -4, 13, EDGE); g.line(0, -10, 0, -1, 4.6f, 0xfffffdf6); g.round(-tw / 2, -28, tw / 2, -6, 11, 0xfffffdf6); g.text(world.bark, 0, -12.4f, 13, INK, Gfx.CENTER, Gfx.BOLD, 0); g.pop(); } }
+    }
+    private void mark(Gfx g, String icon, String id, String label, float mx, float my, float up, float z, Runnable a) {
+        float x = world.sx(mx) / d, y = world.sy(my - up) / d; if (x < 16 || x > w - 16 || y < inT + 96 || y > h - 150) return; float q = 1 + .06f * Puppet.sin(t * 5); g.push(); g.move(x, y - 4 * Math.abs(Puppet.sin(t * 3))); g.scale(q, q); g.sprite(world.s(icon), 0, 0, .74f * z, 1, false); g.pop(); hit(id, label, x - 24, y - 46, x + 24, y + 6, a);
+    }
     private void toast(Gfx g, float top) { if (toastT <= 0) return; float a = Puppet.spring(Math.min(1, (2.6f - toastT) * 3)) * Math.min(1, toastT * 5); if (a <= .02f) return; float bw = Math.min(w - 16, g.width(toast, 16, Gfx.TITLE) + 36), y = top + 84; g.push(); g.move(w / 2, y); g.scale(a, 1); nine(g, "chip", -bw / 2, -16, bw / 2, 16, 12, 1); g.text(toast, 0, 5.5f, fit(g, toast, 16, bw - 24, Gfx.TITLE), CREAM, Gfx.CENTER, Gfx.TITLE, 0); g.pop(); }
     private void effects(Gfx g) {
-        if (screen != PLAY || stage != null) return; float[] q = purse();
+        if (screen != PLAY || stage != null || show != null) return; float[] q = purse();
         for (float[] c : coins) if (c != null && c[4] > 0) { float u = c[4], e = u * u * (3 - 2 * u), s = Puppet.sin(Math.min(1, u * 1.6f) * 3.1416f), tx = q[0] + q[2] * c[5] + 17, ty = inT + 22; g.push(); g.move(c[0] + (tx - c[0]) * e + c[2] * s, c[1] + (ty - c[1]) * e + c[3] * s); g.scale((float) Math.cos(u * 14 + c[2]) * .5f + .6f, 1); icon(g, ICON[(int) c[5]], 0, 0, 23 - 5 * u); g.pop(); }
         for (int i = 0; i < floats.length; i++) if (floats[i] != null) { float[] f = floats[i]; float a = Math.min(1, f[2] * 1.6f); g.text(floatText[i], f[0], f[1] - (1.5f - f[2]) * 34, 18, World.fade(floatText[i].startsWith("-") ? 0xffffd0b8 : 0xffffffff, a), Gfx.CENTER, Gfx.TITLE, World.fade(EDGE, a)); }
     }
@@ -224,11 +248,11 @@ final class Game extends Ui {
 
     private void drawPanel(Gfx g) {
         int first = panel == BUILDING ? drawing.size() : 0; g.push(); switch (panel) {
-            case BUILDING: building(g); break; case WORKS: works(g); break; case PEOPLE: people(g); break; case ARMY: army(g); break; case WAR: war(g); break; case QUESTS: quests(g); break; case HONORS: honors(g); break; case MARKET: trade(g); break; case SETTINGS: settings(g); break; case CREDITS: credits(g); break; case SUMMARY: summary(g); break;
+            case BUILDING: building(g); break; case WORKS: works(g); break; case PEOPLE: people(g); break; case ARMY: army(g); break; case WAR: war(g); break; case QUESTS: quests(g); break; case HONORS: honors(g); break; case MARKET: trade(g); break; case SETTINGS: settings(g); break; case CREDITS: credits(g); break; case SUMMARY: summary(g); break; case TALES: tales(g); break;
             case SAVES: { sheet(g, "Your Kingdoms", 272, true); float c = (X0 + X1) / 2, y = Y0 + 36; boolean b = os.has("backup_last"); card(g, y, "Current kingdom", hasSave ? k.territory : 0, k.levels[5]); y += 78; card(g, y, "Previous kingdom", b ? os.getInt("backup_territory", 1) : 0, os.getInt("backup_level5", 1)); y += 82; button(g, "restore", "Swap kingdoms", b ? "amber" : "gray", c - 95, y, c + 95, y + 46, "Restore previous kingdom", b ? this::restore : () -> no("No previous kingdom yet")); break; }
             case CONFIRM: { sheet(g, "A New Beginning", 236, true); float c = (X0 + X1) / 2; face(g, "king", X0 + 54, Y0 + 78, 66); para(g, "Found a new kingdom? Your current one is kept under Saves, and it replaces any older one there.", X0 + 100, Y0 + 56, X1 - X0 - 122, 15.5f, INK, Gfx.LEFT, Gfx.BODY); button(g, "cancel", "Go back", "gray", X0 + 20, Y1 - 66, c - 6, Y1 - 20, null, this::close); button(g, "confirm_new", "Begin", "green", c + 6, Y1 - 66, X1 - 20, Y1 - 20, "Begin new kingdom", this::newKingdom); break; }
             case AWAY: { sheet(g, "Welcome Back", 266, true); float c = (X0 + X1) / 2; face(g, "trader", X0 + 54, Y0 + 76, 66); para(g, "While you were away, sire, your people kept busy. Here is what changed.", X0 + 100, Y0 + 58, X1 - X0 - 122, 15.5f, INK, Gfx.LEFT, Gfx.BODY); if (away != null) gains(g, away, Y0 + 148); button(g, "collect", "Collect", "green", c - 80, Y1 - 66, c + 80, Y1 - 20, null, this::close); break; }
-            case REWARD: { sheet(g, "Quest Complete", 254, true); float c = (X0 + X1) / 2; rays(g, c, Y0 + 94); icon(g, "chest", c, Y0 + 92, 88); g.text(rewardTitle, c, Y0 + 156, 21, INK, Gfx.CENTER, Gfx.TITLE, 0); icon(g, "gold", c - 26, Y0 + 173, 26); g.text("+" + rewardGold, c - 9, Y0 + 180, 20, INK, Gfx.LEFT, Gfx.TITLE, 0); button(g, "collect", "Splendid", "green", c - 80, Y1 - 62, c + 80, Y1 - 18, null, this::close); break; }
+            case REWARD: { sheet(g, rewardGold == 0 ? "A Torn Page!" : "Quest Complete", 254, true); float c = (X0 + X1) / 2; rays(g, c, Y0 + 94); if (rewardGold == 0) g.sprite(world.s("page"), c, Y0 + 134, 1.35f, 1, false); else icon(g, "chest", c, Y0 + 92, 88); g.text(rewardTitle, c, Y0 + 156, 21, INK, Gfx.CENTER, Gfx.TITLE, 0); if (rewardGold > 0) { icon(g, "gold", c - 26, Y0 + 173, 26); g.text("+" + rewardGold, c - 9, Y0 + 180, 20, INK, Gfx.LEFT, Gfx.TITLE, 0); } else for (int i = 0; i < 6; i++) if (Story.PAGE[i].equals(rewardTitle)) g.text(Story.PAGE_GIVES[i], c, Y0 + 178, 15, GOOD, Gfx.CENTER, Gfx.TITLE, 0); button(g, "collect", "Splendid", "green", c - 80, Y1 - 62, c + 80, Y1 - 18, null, this::close); break; }
             default: }
         g.pop(); if (shrink < 1) for (int i = first; i < drawing.size(); i++) { Hit q = drawing.get(i); q.l *= shrink; q.t *= shrink; q.r *= shrink; q.b *= shrink; }
     }
@@ -281,7 +305,7 @@ final class Game extends Ui {
         icon(g, "sword", X0 + 34, Y1 - 32, 26); g.text("Strength " + Battle.strength(k), X0 + 52, Y1 - 26, 16, INK, Gfx.LEFT, Gfx.TITLE, 0); g.text("Upkeep " + rate(-k.upkeep()), X1 - 26, Y1 - 26, 14, INK2, Gfx.RIGHT, Gfx.BOLD, 0);
     }
     private void war(Gfx g) {
-        sheet(g, "Conquest", 408, true); float c = (X0 + X1) / 2; if (k.territory >= 100) { icon(g, "trophy", c, Y0 + 150, 110); para(g, "Every land is yours. There is no one left to fight.", c, Y0 + 240, X1 - X0 - 60, 17, INK, Gfx.CENTER, Gfx.BODY); return; }
+        sheet(g, "Conquest", 408, true); Stage.prepare(os, world, Stage.country(k.territory)); float c = (X0 + X1) / 2; if (k.territory >= 100) { icon(g, "trophy", c, Y0 + 150, 110); para(g, "Every land is yours. There is no one left to fight.", c, Y0 + 240, X1 - X0 - 60, 17, INK, Gfx.CENTER, Gfx.BODY); return; }
         Battle.Squad[] f = Battle.foes(k.territory); int us = Battle.strength(k), them = Battle.strength(f); g.text("Land " + (k.territory + 1) + (f[0].boss ? ": " + f[0].name : ""), c, Y0 + 52, 20, INK, Gfx.CENTER, Gfx.TITLE, 0);
         g.round(X0 + 16, Y0 + 64, X1 - 16, Y0 + 172, 9, 0xff8fd6ee); g.push(); g.clip(X0 + 17, Y0 + 40, X1 - 17, Y0 + 171); g.round(X0 + 16, Y0 + 142, X1 - 16, Y0 + 190, 0, 0xff86cf58); float cw = (X1 - X0 - 50) / f.length; for (int i = 0; i < f.length; i++) { float x = X0 + 25 + cw * (i + .5f); world.dolls.draw(g, f[i].look, world.dolls.rest(t, i), x, Y0 + 152, f[i].boss ? .74f : f[i].kind == Battle.HORSE ? .48f : .6f, -1, 1); } g.pop();
         for (int i = 0; i < f.length; i++) { float x = X0 + 25 + cw * (i + .5f); String s = f[i].boss ? "Champion" : "" + f[i].men; float q = g.width(s, 14, Gfx.TITLE) + (f[i].boss ? 14 : 30); g.round(x - q / 2 - 2, Y0 + 153, x + q / 2 + 2, Y0 + 175, 10, 0xffffffff); g.round(x - q / 2, Y0 + 155, x + q / 2, Y0 + 173, 9, 0xffb04a5f); if (!f[i].boss) icon(g, new String[] {"spear", "bow", "horse"}[f[i].kind], x - q / 2 + 11, Y0 + 163, 17); g.text(s, f[i].boss ? x : x + 8, Y0 + 169, 14, CREAM, Gfx.CENTER, Gfx.TITLE, 0); read(f[i].boss ? f[i].name : f[i].men + " " + f[i].name, x - cw / 2, Y0 + 90, x + cw / 2, Y0 + 175); }
@@ -313,13 +337,21 @@ final class Game extends Ui {
             float y = top; int slots = m.slots(k); for (int i = 0; i < slots; i++) { final int n = i; Trade.Caravan a = m.caravans[i]; if (a == null) continue; row(g, y, 46, now >= a.back ? ROW_ON : ROW); icon(g, "caravan", X0 + 38, y + 22, 34); g.text((String) Trade.TOWN[a.town][0], X0 + 64, y + 20, 15, INK, Gfx.LEFT, Gfx.TITLE, 0); if (now >= a.back) button(g, "unload_" + i, "Unload", "green", X1 - 106, y + 2, X1 - 20, y + 42, "Unload caravan", () -> unload(n)); else { bar(g, X0 + 66, y + 28, X1 - 100, y + 39, (now - a.leaves) / (float) (a.back - a.leaves)); g.text(clock((a.back - now) / 1000 + 1), X1 - 26, y + 27, 14, INK2, Gfx.RIGHT, Gfx.TITLE, 0); } y += 50; }
             boolean free = m.freeSlot(k) >= 0; float cw = (X1 - X0 - 32) / 5; String[] sz = {"Small", "Large", "Huge"}; for (int i = 0; i < 3; i++) { final int n = i; float l = X0 + 16 + cw * i; button(g, "load_" + i, sz[i], size == i ? "amber" : "gray", l + 2, y, l + cw - 2, y + 38, sz[i] + " load" + (size == i ? ", selected" : ""), () -> size = n); } escort = Math.min(escort, k.soldiers); icon(g, "spear", X0 + 16 + cw * 3.9f, y + 11, 19); g.text("" + escort, X0 + 16 + cw * 4.2f, y + 17, 15, INK, Gfx.LEFT, Gfx.TITLE, 0); g.text("escort", X0 + 16 + cw * 4.05f, y + 33, 12, INK2, Gfx.CENTER, Gfx.BOLD, 0); step(g, "escort_less", X0 + 16 + cw * 3.32f, y + 18, 13, false, "Smaller escort", () -> escort = Math.max(0, escort - 1)); step(g, "escort_more", X1 - 31, y + 18, 13, true, "Larger escort", () -> { if (escort < Math.min(8, k.soldiers)) escort++; else no(escort >= 8 ? "Eight is plenty" : "No spearmen to spare"); }); y += 45;
             float lt_ = y; list(g, lt_, bot, 5 * 66); for (int i = 0; i < 5; i++) { final int n = i; Object[] tn = Trade.TOWN[i]; float q = lt_ + i * 66 - scroll; boolean open = k.territory >= (Integer) tn[6]; int want = Trade.wants(i), pay = Trade.pays(i); long cargo = Trade.load(size, k); row(g, q, 61, open ? ROW : ROW_DIM); g.text((String) tn[0], X0 + 24, q + 20, 16, open ? INK : INK2, Gfx.LEFT, Gfx.TITLE, 0); g.text((String) tn[1], X0 + 24, q + 35, 12, INK2, Gfx.LEFT, Gfx.BODY, 0); if (!open) { g.text("Opens at " + tn[6] + " lands", X0 + 24, q + 52, 13, INK2, Gfx.LEFT, Gfx.BOLD, 0); icon(g, "lock", X1 - 46, q + 30, 28); continue; }
-                float x = cost(g, ICON[want], cargo, k.get(want), X0 + 18, q + 54); g.line(x, q + 49, x + 9, q + 49, 2, GOOD); g.line(x + 5, q + 45, x + 9, q + 49, 2, GOOD); g.line(x + 5, q + 53, x + 9, q + 49, 2, GOOD); x = cost(g, ICON[pay], m.payFor(i, cargo), Long.MAX_VALUE, x + 12, q + 54); int risk = Trade.risk(i, escort); g.text(clock((Integer) tn[5]) .replace(" 0s", "").replace(" 0m", ""), X1 - 106, q + 20, 13, INK2, Gfx.RIGHT, Gfx.TITLE, 0); g.text("Bandits " + risk + "%", X1 - 106, q + 54, 12.5f, risk > 12 ? BAD : GOOD, Gfx.RIGHT, Gfx.BOLD, 0); button(g, "row_send_" + i, "Send", free && k.get(want) >= cargo ? "green" : "gray", X1 - 96, q + 9, X1 - 20, q + 51, "Send caravan to " + tn[0], () -> send(n)); } endList(g, lt_, bot);
+                float x = cost(g, ICON[want], cargo, k.get(want), X0 + 18, q + 54); g.line(x, q + 49, x + 9, q + 49, 2, GOOD); g.line(x + 5, q + 45, x + 9, q + 49, 2, GOOD); g.line(x + 5, q + 53, x + 9, q + 49, 2, GOOD); x = cost(g, ICON[pay], m.payFor(i, cargo), Long.MAX_VALUE, x + 12, q + 54); int risk = Trade.risk(i, escort, k); g.text(clock((Integer) tn[5]) .replace(" 0s", "").replace(" 0m", ""), X1 - 106, q + 20, 13, INK2, Gfx.RIGHT, Gfx.TITLE, 0); g.text("Bandits " + risk + "%", X1 - 106, q + 54, 12.5f, risk > 12 ? BAD : GOOD, Gfx.RIGHT, Gfx.BOLD, 0); button(g, "row_send_" + i, "Send", free && k.get(want) >= cargo ? "green" : "gray", X1 - 96, q + 9, X1 - 20, q + 51, "Send caravan to " + tn[0], () -> send(n)); } endList(g, lt_, bot);
         } else if (tradeTab == 2) {
             face(g, "trader", X0 + 52, top + 34, 64); para(g, "Three bargains, and then I must be off. No haggling!", X0 + 96, top + 20, X1 - X0 - 122, 15.5f, INK, Gfx.LEFT, Gfx.BODY); g.text("New goods in " + clock(m.offerLeft(now)), X0 + 96, top + 64, 13.5f, INK2, Gfx.LEFT, Gfx.BOLD, 0);
             for (int i = 0; i < 3; i++) { final int n = i; long[] o = m.offer(i, k); boolean done = m.taken(i); float y = top + 82 + i * 92; row(g, y, 86, done ? ROW_DIM : ROW); icon(g, ICON[(int) o[0]], X0 + 48, y + 32, 40); g.text(Progress.num(o[1]), X0 + 48, y + 70, 17, k.get((int) o[0]) >= o[1] || done ? INK : BAD, Gfx.CENTER, Gfx.TITLE, 0); float ax = X0 + 96; g.line(ax, y + 40, ax + 30, y + 40, 4, 0xfff28a2e); g.line(ax + 20, y + 30, ax + 30, y + 40, 4, 0xfff28a2e); g.line(ax + 20, y + 50, ax + 30, y + 40, 4, 0xfff28a2e); icon(g, ICON[(int) o[2]], X0 + 172, y + 32, 40); g.text(Progress.num(o[3]), X0 + 172, y + 70, 17, GOOD, Gfx.CENTER, Gfx.TITLE, 0); if (done) g.text("Sold", X1 - 62, y + 48, 18, INK2, Gfx.CENTER, Gfx.TITLE, 0); else button(g, "swap_" + i, "Swap", k.get((int) o[0]) >= o[1] ? "green" : "gray", X1 - 110, y + 21, X1 - 22, y + 65, "Swap " + o[1] + " " + WARE[(int) o[0]] + " for " + o[3] + " " + WARE[(int) o[2]], () -> { if (m.swap(n, k)) { os.sound("coin", effects * .08f); buzz(2); say("A fine bargain!"); shower((int) o[2], 6, w / 2, h / 2); changed(); } else no("Not enough " + WARE[(int) o[0]]); }); }
         } else {
             list(g, top, bot, 5 * 74); for (int i = 0; i < 5; i++) { final int n = i; float y = top + i * 74 - scroll; boolean own = (p.decor >> i & 1) == 1; row(g, y, 69, own ? ROW_ON : ROW); Sprite s = world.s(Progress.DECOR[i]); g.push(); g.clip(X0 + 16, y + 2, X0 + 88, y + 66); g.sprite(s, X0 + 50, y + 60, 54f / Math.max(s.up(), 76), 1, false); g.pop(); g.text(Progress.DECOR_NAME[i], X0 + 92, y + 28, 16.5f, INK, Gfx.LEFT, Gfx.TITLE, 0); if (own) g.text("Placed. +4 happiness", X0 + 92, y + 50, 13.5f, GOOD, Gfx.LEFT, Gfx.BOLD, 0); else { cost(g, "gold", Progress.DECOR_COST[i], k.gold, X0 + 88, y + 52); button(g, "row_buy_" + i, "Buy", k.gold >= Progress.DECOR_COST[i] ? "green" : "gray", X1 - 92, y + 13, X1 - 22, y + 55, "Buy " + Progress.DECOR_NAME[i], () -> buy(n)); } } endList(g, top, bot);
         }
+    }
+    // ---- the chronicle: chapters, townsfolk and torn pages
+    private void tales(Gfx g) {
+        sheet(g, "The Chronicle", 486, true); tabs(g, new String[] {"Chapters", "Townsfolk", "Pages"}, bookTab, Y0 + 32, v -> { bookTab = v; scroll = 0; }); float top = Y0 + 74, bot = Y1 - 14;
+        if (bookTab == 2) { for (int i = 0; i < 6; i++) { float y = top + i * 64; boolean got = (st.pages >> i & 1) == 1; row(g, y, 59, got ? ROW_ON : ROW_DIM); if (got) g.sprite(world.s("page"), X0 + 42, y + 52, .62f, 1, false); else icon(g, "lock", X0 + 42, y + 29, 30); g.text(got ? Story.PAGE[i] : "A missing page", X0 + 72, y + 26, 16.5f, got ? INK : INK2, Gfx.LEFT, Gfx.TITLE, 0); g.text(got ? Story.PAGE_GIVES[i] : "Follow the story to find it", X0 + 72, y + 45, 13.5f, got ? GOOD : INK2, Gfx.LEFT, Gfx.BOLD, 0); read((got ? Story.PAGE[i] + ", " + Story.PAGE_GIVES[i] : "A missing page"), X0 + 14, y, X1 - 14, y + 59); } return; }
+        List<Story.Tale> list = new ArrayList<>(); for (Story.Tale t : st.tales) if (bookTab == 0 ? t.main() : !t.main() && (!t.guest() || st.seen(t.id))) list.add(t); list(g, top, bot, list.size() * 56);
+        for (int i = 0; i < list.size(); i++) { Story.Tale t = list.get(i); float y = top + i * 56 - scroll; if (y > bot || y + 56 < top) continue; boolean seen = st.seen(t.id), ready = !seen && st.ready(t, k, p); row(g, y, 51, ready ? ROW_ON : seen ? ROW : ROW_DIM); String who = t.guest() ? "" : teller(t); if (!seen && !ready) icon(g, "lock", X0 + 42, y + 25, 27); else if (who.isEmpty()) icon(g, "bubble", X0 + 42, y + 25, 32); else face(g, who, X0 + 42, y + 25, 41); String title = seen || ready ? t.title : t.main() ? "Chapter " + (i + 1) : st.name(who) + "'s tale", sub = seen ? t.main() ? "Chapter " + (i + 1) : t.guest() ? "A visitor" : st.name(who) : ready ? "Ready to hear!" : Story.hint(t, k, p); g.text(title, X0 + 72, y + 23, fit(g, title, 16, X1 - X0 - 168, Gfx.TITLE), seen || ready ? INK : INK2, Gfx.LEFT, Gfx.TITLE, 0); g.text(sub, X0 + 72, y + 41, 13, ready ? GOOD : INK2, Gfx.LEFT, Gfx.BOLD, 0); read("\u200b" + title + ", " + sub, X0 + 14, y, X1 - 100, y + 51); if (seen || ready) button(g, "row_tale_" + t.id, ready ? "Play" : "Again", ready ? "green" : "blue", X1 - 92, y + 5, X1 - 20, y + 46, (ready ? "Play " : "Play again ") + t.title, () -> play(t, seen)); }
+        endList(g, top, bot);
     }
     private void settings(Gfx g) {
         boolean play = screen == PLAY; sheet(g, "Settings", play ? 420 : 362, true); float y = Y0 + 44, c = (X0 + X1) / 2; slider(g, "music", "Music", "music", music, y, v -> { music = v; os.put("vol_music", v); track = null; }); slider(g, "ambience", "Ambience", "leaf", ambience, y + 48, v -> { ambience = v; os.put("vol_ambience", v); bed = null; }); slider(g, "effects", "Effects", "sfx", effects, y + 96, v -> { effects = v; world.sfx = v / 10f; os.put("vol_effects", v); });
@@ -328,8 +360,8 @@ final class Game extends Ui {
         if (play) button(g, "main_menu", "Main menu", "amber", c - 90, Y1 - 62, c + 90, Y1 - 18, null, () -> { panel = NONE; back(); });
     }
     private void slider(Gfx g, String id, String nm, String ic, int v, float y, Pick s) { icon(g, ic, X0 + 36, y + 19, 29); g.text(nm, X0 + 60, y + 24, 16, INK, Gfx.LEFT, Gfx.TITLE, 0); float l = X0 + 184, r = X1 - 68; bar(g, l, y + 10, r, y + 28, v / 10f); g.text(v * 10 + "%", (l + r) / 2, y + 23.5f, 12.5f, CREAM, Gfx.CENTER, Gfx.TITLE, 0xd046303c); step(g, id + "_down", l - 26, y + 19, 17, false, nm + " quieter", () -> s.to(Math.max(0, v - 1))); step(g, id + "_up", r + 26, y + 19, 17, true, nm + " louder", () -> s.to(Math.min(10, v + 1))); }
-    private static final String[] CREDIT = {"#Tiny Kingdom", "Game, art, music and code made for this game.", "#Art", "Every building, tree and paper puppet was drawn for Tiny Kingdom.", "#Music and sound", "Original score. Instruments: FluidR3 GM by Frank Wen, CC BY 3.0, via midi-js-soundfonts by Benjamin Gleitzman. Effects and ambience are synthesised.", "#Lettering", "Lilita One and Baloo 2, SIL Open Font License 1.1.", "#Promise", "No ads. No purchases. No internet needed."};
-    private void credits(Gfx g) { sheet(g, "Credits", 420, true); float top = Y0 + 38, bot = Y1 - 16, y = top + 18 - scroll; list(g, top, bot, 470); for (String s : CREDIT) { if (s.startsWith("#")) { g.text(s.substring(1), (X0 + X1) / 2, y + 6, 19, INK, Gfx.CENTER, Gfx.TITLE, 0); y += 26; } else y = para(g, s, (X0 + X1) / 2, y, X1 - X0 - 60, 14.5f, INK2, Gfx.CENTER, Gfx.BODY) + 12; } endList(g, top, bot); read("Credits and licences", X0 + 20, top, X1 - 20, bot); }
+    private static final String[] CREDIT = {"#Tiny Kingdom", "Game, art, music and code made for this game.", "#Art", "Every building, tree and paper puppet was drawn for Tiny Kingdom.", "#Story", "Sixty-six tales of the Vale of Folio, written for this game.", "#Music and sound", "Original score. Instruments: FluidR3 GM by Frank Wen, CC BY 3.0, via midi-js-soundfonts by Benjamin Gleitzman. Effects and ambience are synthesised.", "#Lettering", "Lilita One and Baloo 2, SIL Open Font License 1.1.", "#Promise", "No ads. No purchases. No internet needed."};
+    private void credits(Gfx g) { sheet(g, "Credits", 420, true); float top = Y0 + 38, bot = Y1 - 16, y = top + 18 - scroll; list(g, top, bot, 540); for (String s : CREDIT) { if (s.startsWith("#")) { g.text(s.substring(1), (X0 + X1) / 2, y + 6, 19, INK, Gfx.CENTER, Gfx.TITLE, 0); y += 26; } else y = para(g, s, (X0 + X1) / 2, y, X1 - X0 - 60, 14.5f, INK2, Gfx.CENTER, Gfx.BODY) + 12; } endList(g, top, bot); read("Credits and licences", X0 + 20, top, X1 - 20, bot); }
     private void summary(Gfx g) {
         boolean won = fought.won(); String u = won ? Progress.unlockAt(k.territory) : null; sheet(g, won ? "Victory!" : fought.fled ? "Retreat" : "Defeat", 394, true); float c = (X0 + X1) / 2; if (won) rays(g, c, Y0 + 84); icon(g, won ? "land" : "heart", c, Y0 + 82, 76); String head = won ? "Territory conquered" : "Your soldiers come home to rest"; g.text(head, c, Y0 + 142, fit(g, head, 21, X1 - X0 - 40, Gfx.TITLE), INK, Gfx.CENTER, Gfx.TITLE, 0); read(head, X0 + 20, Y0 + 120, X1 - 20, Y0 + 148); String s = won ? u != null ? "New in town: " + u : Progress.rank(k.territory) + " of " + k.territory + " lands" : "Recruit, study and block well. They are not going anywhere."; para(g, s, c, Y0 + 163, X1 - X0 - 50, 14.5f, won ? GOOD : INK2, Gfx.CENTER, Gfx.BOLD);
         float y = Y0 + 182; for (int i = 0; i < 3; i++) { int went = fought.before[i], left = fought.survivors(i), rec = fought.recovered(i); row(g, y + i * 32, 28, ROW); icon(g, new String[] {"spear", "bow", "horse"}[i], X0 + 32, y + i * 32 + 14, 21); g.text(Kingdom.UNITS[i], X0 + 50, y + i * 32 + 19, 14, INK, Gfx.LEFT, Gfx.TITLE, 0); g.text(went == 0 ? "stayed home" : left + rec + " of " + went + (rec > 0 ? ", " + rec + " healed" : ""), X1 - 26, y + i * 32 + 19, 14, went > left + rec ? BAD : GOOD, Gfx.RIGHT, Gfx.TITLE, 0); }

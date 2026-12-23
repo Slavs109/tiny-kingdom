@@ -1,8 +1,8 @@
 # Project state
-Version 3 turns the game into a paper pop-up book and adds workers, taxes, iron, research, trade and turn-based battles. The application ID and all version 1 and 2 save keys are unchanged. Native Java, Android canvas, no runtime dependency, no permissions.
+Version 3 turns the game into a paper pop-up book and adds workers, taxes, iron, research, trade and turn-based battles. Version 3.1 adds the storylines, eight buildings, animals, six battle countries and a sharper map. The application ID and all version 1 and 2 save keys are unchanged. Native Java, Android canvas, no runtime dependency, no permissions.
 
 Shared security and APK workflows are pinned to `554ad7bd9abe105b88c56cc54e63cfaf8f8523bd`. Pull requests are green on lint, unit tests and Maestro at two sizes; see docs/TESTING.md.
 
-**Blocked:** no signed release exists. `main` has never published because the repository has no `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` or `KEY_PASSWORD` secret. Once they are set, a push to `main` signs, tests and publishes `v3.0.<run>`.
+**Blocked:** no signed release exists. `main` has never published because the repository has no `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` or `KEY_PASSWORD` secret. Once they are set, a push to `main` signs, tests and publishes `v3.1.<run>`.
 
 Next: play on a real phone for frame rate, battery, sound balance and touch feel. Quality score withheld until then.

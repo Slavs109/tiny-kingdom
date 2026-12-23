@@ -34,14 +34,13 @@ final class Progress {
     /** Landmarks that appear as lands are won: sprite, site, lands needed, name. */
     static final Object[][] LANDMARK = {
         {"barracks", "barracks", 1, "Barracks"}, {"market", "market", 2, "Marketplace"}, {"blacksmith", "blacksmith", 3, "Blacksmith"},
-        {"windmill", "windmill", 4, "Windmill"}, {"townhall", "townhall", 5, "Town Hall"}, {"watchtower", "watchtower", 6, "Watchtower"},
+        {"bakery", "bakery", 2, "Bakery"}, {"tavern", "tavern", 3, "Tavern"}, {"windmill", "windmill", 4, "Windmill"}, {"stable", "stable", 4, "Stables"}, {"townhall", "townhall", 5, "Town Hall"}, {"school", "school", 5, "School"}, {"fishery", "fishery", 6, "Fishery"}, {"chapel", "chapel", 8, "Chapel"}, {"apothecary", "apothecary", 11, "Apothecary"}, {"library", "library", 12, "Library"}, {"watchtower", "watchtower", 6, "Watchtower"},
         {"gatehouse", "gatehouse", 7, "Gatehouse and walls"}, {"watchtower", "watchtower2", 9, "Eastern watchtower"}};
-    static final int WALL_WOOD = 7, WALL_STONE = 10;
+    static final int WALL_WOOD = 7, WALL_STONE = 10, LAST_UNLOCK = 12;
     static String unlockAt(int lands) {
-        for (Object[] l : LANDMARK) if ((Integer) l[2] == lands) return (String) l[3];
-        return lands == WALL_STONE ? "Stone town walls" : null;
+        String s = lands == WALL_STONE ? "Stone town walls" : null; for (Object[] l : LANDMARK) if ((Integer) l[2] == lands) s = s == null ? (String) l[3] : s + ", " + ((String) l[3]).toLowerCase(java.util.Locale.ROOT); return s;
     }
-    static int nextUnlock(int lands) { for (int i = lands + 1; i <= WALL_STONE; i++) if (unlockAt(i) != null) return i; return 0; }
+    static int nextUnlock(int lands) { for (int i = lands + 1; i <= LAST_UNLOCK; i++) if (unlockAt(i) != null) return i; return 0; }
 
     static final String[] DECOR = {"well", "garden", "fountain", "goldenoak", "monument"};
     static final String[] DECOR_NAME = {"Village well", "Rose garden", "Marble fountain", "Golden oak", "Founder's statue"};
@@ -68,18 +67,30 @@ final class Progress {
         {"land", 7, 700, "Walls of our own", "With seven lands to guard, the town needs a gate.", "spear1"},
         {"all", 5, 800, "Even hands", "Bring every building to level five. Leave no trade behind.", "king"},
         {"land", 10, 1500, "Duchy of the vale", "Ten lands, and stone walls to match them.", "spear2"},
-        {"l5", 16, 3000, "The royal seat", "Finish the great castle. They will sing of it for ages.", "king"}};
+        {"l5", 16, 3000, "The royal seat", "Finish the great castle. They will sing of it for ages.", "king"},
+        {"tale", 6, 600, "A good listener", "Folk have stories, sire. Look for a star over their heads.", "pip"},
+        {"land", 12, 1800, "Somewhere to keep the books", "Win me two more lands and I shall open a proper library.", "quill"},
+        {"land", 15, 2400, "Past the snow line", "Sir Snip's tower stands beyond the fifteenth land. Wrap up warm.", "wren"},
+        {"page", 5, 3000, "Five torn pages", "Follow the story and the pages will find us, brother.", "vesper"},
+        {"land", 20, 4000, "Something is eating the plot", "The Moth Queen hides in the old wood. Bring a lantern.", "granny"},
+        {"land", 25, 5500, "The edge of the page", "There's a harbour at the margin, and a captain with a paper sail.", "fisher"},
+        {"tale", 30, 6000, "Everybody's story", "I have written down thirty tales. I may need a bigger book.", "quill"},
+        {"land", 31, 9000, "The last page", "Only the Ink Country is left. Whatever happens there, happens to all of us.", "vesper"},
+        {"land", 50, 20000, "Halfway to the cover", "Fifty lands, and I'm baking for all of them.", "baker"}};
     static final Object[][] ACH = {
         {"up", 1, "Foundations", "Upgrade a building"}, {"up", 10, "Master builder", "Upgrade 10 times"}, {"up", 50, "Architect of the realm", "Upgrade 50 times"},
         {"rec", 1, "Call to arms", "Recruit a soldier"}, {"rec", 25, "Drill sergeant", "Recruit 25 soldiers"},
         {"land", 2, "Conqueror", "Win your first battle"}, {"land", 5, "Lord of the vale", "Hold 5 lands"}, {"land", 10, "Duke", "Hold 10 lands"}, {"land", 25, "High king", "Hold 25 lands"},
         {"l5", 3, "Stonemason", "Raise a stone castle"}, {"l5", 16, "Royal seat", "Complete the great castle"}, {"l0", 10, "Breadbasket", "Farm at level 10"},
         {"decor", 5, "Patron of the arts", "Own every ornament"}, {"gold", 10000, "Full coffers", "Hold 10,000 gold"},
-        {"trips", 10, "Merchant prince", "Send 10 caravans"}, {"tech", 18, "Golden age", "Finish every study"}, {"mood", 90, "Beloved ruler", "Reach 90 happiness"}, {"horse", 10, "Round table", "Command 10 knights"}};
+        {"trips", 10, "Merchant prince", "Send 10 caravans"}, {"tech", 18, "Golden age", "Finish every study"}, {"mood", 90, "Beloved ruler", "Reach 90 happiness"}, {"horse", 10, "Round table", "Command 10 knights"},
+        {"tale", 1, "Once upon a time", "Hear your first tale"}, {"tale", 15, "Bookworm", "Hear 15 tales"}, {"tale", 40, "Keeper of tales", "Hear 40 tales"}, {"page", 1, "A torn page", "Find a missing page"}, {"page", 6, "The whole story", "Find all six pages"}, {"land", 31, "Happily, so far", "Reach the last page"}};
 
     int quest, upgrades, recruited, decor, ach;
     /** Caravans sent, kept here so quests can count them. */
     int trips;
+    /** Tales heard and torn pages found, for the same reason. */
+    int tales, pages;
 
     long value(String kind, Kingdom k) {
         switch (kind) {
@@ -88,6 +99,8 @@ final class Progress {
             case "horse": return k.knights;
             case "iron": return k.iron;
             case "trips": return trips;
+            case "tale": return tales;
+            case "page": return Integer.bitCount(pages);
             case "mood": return (long) k.mood;
             case "tech": int n = 0; for (int v : k.tech) n += v; return n;
             case "land": return k.territory;

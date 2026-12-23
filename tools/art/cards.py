@@ -2,7 +2,7 @@
 import random, sys
 from paper import *
 from scenery import BR, G1, G2, stand, oak, pine, bush_at, barrel, crate, sack, hay, cloud, shade_h as sh
-K = 1.5; R1, R2, R3, R4, TH = '#e2483d', '#3f7fd6', '#4fae4d', '#8a55c4', '#f2c552'; ST, ST2, WO, PL = '#c9cfda', '#dfe3ea', '#c98d4d', '#fff1cf'; GO = '#ffc83a'; DX, DY = .62, -.34
+K = 2.0; R1, R2, R3, R4, TH = '#e2483d', '#3f7fd6', '#4fae4d', '#8a55c4', '#f2c552'; ST, ST2, WO, PL = '#c9cfda', '#dfe3ea', '#c98d4d', '#fff1cf'; GO = '#ffc83a'; DX, DY = .62, -.34
 class Card(Cut):
     def __init__(s, w, h, ox, oy): super().__init__(w, h, ox, oy, K, 2.4); s.an = []; s.r = random.Random(4)
     def anchor(s, k, x, y): s.an.append((k, x, y))
@@ -13,6 +13,9 @@ class Card(Cut):
         s.anchor('w', x, y-h/2)
         if shut: s.quad(x-w/2-7, y, x-w/2, y-h).fill(shut, crease=1); s.quad(x+w/2, y, x+w/2+7, y-h).fill(shut, crease=1)
         (s.blob([(x-w/2, y), (x-w/2, y-h*.75), (x, y-h*1.06), (x+w/2, y-h*.75), (x+w/2, y)], .35) if arch else s.quad(x-w/2, y, x+w/2, y-h)).fill('#ffe27a', crease=1); s.line(x, y-1, x, y-h+1, INK, 1.8); s.line(x-w/2, y-h*.45, x+w/2, y-h*.45, INK, 1.8)
+        if w >= 14 and h < 24:
+            [s.poly((x+q*(w/2-1), y-h+3), (x+q*w*.12, y-h+3), (x+q*(w/2-1), y-h*.42)).fill('#ffffff', line=False, crease=1) for q in (-1, 1)]
+            if s.r.random() < .75: s.quad(x-w/2-3, y+5, x+w/2+3, y-1).fill('#b5713f', crease=1); [s.oval(x-w/2+(w)*i/3, y-3, 2.7).fill(s.r.choice(['#ff8fab', '#ef5350', '#ffd24a', '#ffffff']), line=False, crease=1) for i in range(4)]
     def door(s, x, y, w=22, h=34, col=BR): s.c.new_path(); s.c.move_to(x-w/2, y); s.c.line_to(x-w/2, y-h+w/2); s.c.arc(x, y-h+w/2, w/2, PI, 0); s.c.line_to(x+w/2, y); s.c.close_path(); s.fill(col); s.line(x, y-2, x, y-h+3, sh(col, .7), 1.6); s.oval(x+w*.25, y-h*.42, 2).flat(GO)
     def timber(s, x, y, w, h, n=2, col='#a5683c'):
         for i in range(n+1): s.bar(x+2+(w-4)*i/n, y-2, x+2+(w-4)*i/n, y-h+2, 3, col)
@@ -28,12 +31,15 @@ class Card(Cut):
                 if straw: s.line(m[0], m[1], m[0]+2, m[1]-d*.7, sh(col, .8), 1.8)
                 else: s.c.new_path(); s.c.arc(m[0], m[1]-d*.35, abs(b[0]-a[0])/n/2, 0, PI) if abs(b[1]-a[1]) < 6 else (s.c.move_to(m[0], m[1]), s.c.line_to(m[0]+(t[0]-p[0])/rows, m[1]-d)); s.stroke(sh(col, .74), 1.8)
             if not straw and i: s.line(*a, *b, sh(col, 1.25), 1.6)
+            if not straw and rows > 2:
+                m = L(a, b, s.r.uniform(.1, .85)); tw = (b[0]-a[0])/n; th = abs(t[1]-p[1])/rows; s.quad(m[0], m[1]-1, m[0]+tw, m[1]-th*.8).fill(sh(col, s.r.choice([.86, 1.2])), line=False, crease=1)
         s.c.restore(); s.poly(p, q, r, t).stroke()
     def long(s, x, y, w, h, dep, rh, wall=PL, roof=R1, tim=0, straw=False, base=0):
         """House whose ridge runs left to right: front wall, right flap, front roof slope."""
         X = x+w; ex, ey = dep*DX, dep*DY; o = 9; s.poly((X, y), (X+ex, y+ey), (X+ex, y+ey-h), (X+ex/2, y+ey/2-h-rh), (X, y-h)).fill(sh(wall, .80), crease=1); s.quad(x, y, X, y-h).fill(wall)
         if base: s.quad(x, y, X, y-base).fill(ST); s.bricks(x, y, w, base+8, ST, int(w/22)); s.poly((X, y), (X+ex, y+ey), (X+ex, y+ey-base), (X, y-base)).fill(sh(ST, .8), crease=1)
         if tim: s.timber(x, y-base, w, h-base, tim)
+        if h > 36: s.ivy(x+1, y, h*.8, 13)
         s.poly((X+4, y-h+7), (X+ex/2+2, y+ey/2-h-rh), (X+ex+o, y+ey-h+6), (X+ex+o, y+ey-h-2), (X+ex/2, y+ey/2-h-rh-9), (X, y-h-3)).fill(sh(roof, .72), crease=1); s.shingles((x-o, y-h+7), (X+o*.5, y-h+7), (X+ex/2, y+ey/2-h-rh-5), (x-o+ex/2+5, y+ey/2-h-rh-5), roof, max(3, int(rh/11)), straw)
     def gable(s, x, y, w, h, dep, rh, wall=PL, roof=R1, tim=0, straw=False, base=0):
         """House whose gable faces the viewer."""
@@ -41,6 +47,11 @@ class Card(Cut):
         if base: s.quad(x, y, X, y-base).fill(ST); s.bricks(x, y, w, base+8, ST, int(w/22)); s.poly((X, y), (X+ex, y+ey), (X+ex, y+ey-base), (X, y-base)).fill(sh(ST, .8), crease=1)
         if tim: s.timber(x, y-base, w, h-base, tim)
         s.shingles((X+7, y-h+8), (X+7+ex, y-h+8+ey), (m+ex, y-h-rh+ey-4), (m, y-h-rh-4), roof, 4, straw); s.poly((x-8, y-h+8), (m, y-h-rh-6), (m, y-h-rh+7), (x-2, y-h+15)).fill(sh(roof, 1.12), crease=1); s.poly((X+8, y-h+8), (m, y-h-rh-6), (m, y-h-rh+7), (X+2, y-h+15)).fill(roof, crease=1)
+    def ivy(s, x, y, h, w=16, side=1):
+        for i in range(int(h/4.2)): u = i/(h/4.2); s.oval(x+side*s.r.uniform(0, w*(1-u*.8)), y-u*h+s.r.uniform(-2, 2), s.r.uniform(3, 4.6), 3.2, s.r.uniform(-1, 1)).fill(s.r.choice([G1, G2, '#3f9a4a']), line=False, crease=.85)
+    def signboard(s, x, y, icon, col=WO):
+        """A hanging shop sign on an iron bracket."""
+        s.bar(x, y, x+24, y, 2.6, '#606b7e'); [s.line(x+q, y, x+q, y+7, INK, 1.6) for q in (7, 21)]; s.round(x+2, y+7, 24, 19, 4).fill(col); icon(x+14, y+16.5)
     def chimney(s, x, y, h=24, w=13): s.quad(x, y, x+w, y-h).fill('#d9785c'); s.quad(x-2, y-h, x+w+2, y-h-6).fill('#e99a7e', crease=1); s.anchor('s', x+w/2, y-h-6)
     def pole(s, x, y, h=30): s.bar(x, y, x, y-h, 2.6, BR); s.oval(x, y-h-1, 3.4).fill(GO, crease=1); s.anchor('f', x+2, y-h+2)
     def tower(s, x, y, w, h, wall=ST, roof=R2, rh=0, cren=True, win=1, flag=0):
@@ -150,6 +161,35 @@ def market(c):
         [c.bar(x+d, y, x+d, y-62, 3.6, BR) for d in (-38, 38)]; c.quad(x-36, y, x+36, y-22).fill(WO); [c.oval(x-27+18*i, y-27, 8).fill(goods[i % len(goods)]) for i in range(4)]
         for i in range(6): a, b = x-48+16*i, x-48+16*(i+1); q = col if i % 2 == 0 else '#ffffff'; c.poly((a, y-58), (b, y-58), (x+(b-x)*.8, y-88), (x+(a-x)*.8, y-88)).fill(q, crease=1); c.c.new_path(); c.c.arc((a+b)/2, y-58, 8, 0, PI); c.c.close_path(); c.fill(q, crease=.92)
     stall(-66, -34, R1, ['#ef5350', '#ffd24a', '#97d455']); stall(48, -40, R2, ['#8a55c4', '#f28a2e']); stall(-10, 14, R3, ['#f28a2e', '#ef5350', '#ffd24a']); crate(c, 60, 16); crate(c, 88, 14, .9); crate(c, 72, -14, .8); sack(c, -76, 14); barrel(c, -104, 12, .9)
+def bakery(c):
+    c.chimney(24, -92, 40, 18); c.long(-74, -4, 116, 52, 56, 44, '#ffe4c0', '#f28a2e', 3, False, 10); c.door(-46, -4, 24, 36, R1); c.window(-14, -20, 17, 20, R1); c.quad(4, -12, 38, -40).fill('#ffe27a', crease=1); [c.oval(x, -17, 6, 4.4).fill('#e9a24a') for x in (12, 22, 32)]; [c.oval(x, -29, 5, 3.6).fill('#d9843a') for x in (15, 28)]
+    for i in range(5): a = 0+8.6*i; c.poly((a, -40), (a+8.6, -40), (a+10, -28), (a-1.4, -28)).fill(R1 if i % 2 else '#ffffff', crease=1)
+    c.signboard(-76, -48, lambda x, y: c.oval(x, y, 8, 5).fill('#e9a24a')); c.quad(52, 12, 100, -4).fill(WO); [c.oval(x, y, 9, 6).fill(m) for x, y, m in ((62, -8, '#e9a24a'), (78, -9, '#d9843a'), (92, -8, '#e9a24a'))]; sack(c, -92, 12); sack(c, -70, 15); c.torch(48, 14)
+def tavern(c):
+    c.chimney(-52, -128, 40, 18); c.long(-88, -4, 140, 88, 62, 48, PL, R3, 4, False, 14); c.gable(-20, 6, 56, 84, 26, 40, '#ffe4c0', R3, 1, False, 12); c.door(8, 6, 28, 42, '#8a4a3a'); c.window(8, -56, 18, 22, R1); [c.window(x, -20, 16, 20, R1) for x in (-68, -40)]; [c.window(x, -58, 15, 19, R1) for x in (-68, -40)]
+    c.signboard(38, -62, lambda x, y: (c.round(x-6, y-6, 10, 13, 2).fill('#ffc83a'), c.oval(x-1, y-7, 6, 3).fill('#ffffff', crease=1))); barrel(c, 74, 12); barrel(c, 100, 14, .9); barrel(c, 87, -8, .85); c.quad(-104, 16, -52, 6).fill(WO); [c.round(x, -4, 9, 11, 2).fill('#e0ad69') for x in (-96, -72)]; c.torch(-38, 16)
+def school(c):
+    c.long(-88, -4, 150, 58, 60, 46, '#e9b79a', '#3f7fd6', 0, False, 12); c.bricks(-88, -4, 148, 56, '#e9b79a', 12); c.gable(-38, 4, 54, 62, 26, 34, PL, '#3f7fd6'); c.door(-11, 4, 26, 40, R1); [c.window(x, -20, 17, 22, None) for x in (-72, 34)]; c.oval(-11, -66, 11).fill('#ffffff', crease=1); c.line(-11, -66, -11, -73, INK, 2); c.line(-11, -66, -5, -64, INK, 2)
+    c.quad(-24, -96, 2, -122).fill(PL); c.quad(-18, -98, -4, -118).fill('#5a4152', crease=1); c.oval(-11, -106, 6).fill(GO); c.poly((-32, -121), (10, -121), (-11, -146)).fill('#3f7fd6'); c.pole(-11, -144, 22); c.quad(72, 14, 112, -20).fill('#2f5d50'); c.quad(72, 14, 112, -20).stroke(BR, 4); [c.line(78, y, x, y, '#ffffff', 2) for y, x in ((-12, 100), (-4, 106), (4, 92))]; bush_at(c, -106, 10, G2, '#ffd24a')
+def chapel(c):
+    c.tower(58, -8, 44, 112, ST2, R4, 70, False, 2, 0); c.star(57, -193, 9).fill(GO); c.gable(-70, 0, 88, 60, 66, 52, ST2, R4); c.bricks(-70, 0, 86, 58, ST2, 9); c.door(-26, 0, 30, 46, '#8a4a3a'); c.oval(-26, -74, 14).fill('#ffe27a', crease=1); [c.poly((-26, -74), (-26+14*math.cos(a), -74+14*math.sin(a)), (-26+14*math.cos(a+PI/6), -74+14*math.sin(a+PI/6))).fill(m, crease=1) for a, m in zip([i*PI/3 for i in range(6)], (R1, R2, R3, R4, '#f28a2e', '#ff8fab'))]; c.oval(-26, -74, 14).stroke(INK, 2.4); c.anchor('w', -26, -74); [c.window(x, -14, 13, 26) for x in (-56, 4)]
+    bush_at(c, -90, 10, G2, '#ffffff'); bush_at(c, 96, 10, G2, '#c08bf0'); c.torch(26, 14)
+def stable(c):
+    c.long(-94, -4, 160, 48, 60, 42, WO, TH, 0, True); [c.line(-94, -4-y, 66, -4-y, '#a9713a', 2.2) for y in (12, 24, 36)]
+    for i, x in enumerate((-80, -30, 20)):
+        c.quad(x, -4, x+38, -44).fill('#4b3648', crease=1); c.quad(x, -4, x+38, -20).fill('#d99a56'); c.line(x+2, -6, x+36, -18, '#a9713a', 3)
+        if i != 1: q = '#b9794a' if i == 0 else '#e8d3a4'; c.blob([(x+10, -18), (x+12, -32), (x+18, -44), (x+26, -38), (x+36, -28), (x+32, -21), (x+24, -24), (x+24, -17)], .5).fill(q); c.oval(x+24, -34, 1.7, 2.4).flat(INK); c.blob([(x+9, -20), (x+10, -34), (x+18, -46), (x+18, -36), (x+14, -22)], .5).fill(BR)
+    c.c.save(); c.c.translate(92, 10); hay(c); c.c.restore(); c.quad(-112, 14, -66, 2).fill('#606b7e'); c.quad(-109, 4, -69, -1).fill('#5fc9ee', crease=1); c.pole(64, -84, 24)
+def library(c):
+    c.long(-84, -4, 146, 74, 62, 48, ST2, '#2fa7a0', 0, False, 16); [c.window(x, -26, 16, 34, None) for x in (-66, -44, 26, 46)]; [c.window(x, -66, 13, 14, None, False) for x in (-66, -44, 26, 46)]; c.poly((-38, -72), (18, -72), (-10, -102)).fill('#ffffff'); [c.quad(x-4, 6, x+4, -72).fill('#ffffff', crease=.9) for x in (-34, -18, -2, 14)]; c.door(-10, 0, 13, 40); c.quad(-44, 8, 24, 0).fill(ST); c.quad(-40, -70, 20, -78).fill(GO, crease=1)
+    c.poly((-20, -84), (-10, -81), (0, -84), (0, -93), (-10, -90), (-20, -93)).fill(R2, crease=1); c.tower(78, 2, 42, 96, ST2, '#2fa7a0', 0, False, 1); c.c.new_path(); c.c.arc(78, -94, 24, PI, 0); c.c.close_path(); c.fill('#2fa7a0'); c.c.save(); c.c.translate(82, -106); c.c.rotate(.9); c.quad(-7, 6, 7, -30).fill(GO); c.quad(-9, -28, 9, -34).fill('#606b7e'); c.c.restore(); bush_at(c, -98, 12, G2, '#7fb0ff')
+def fishery(c):
+    [c.bar(x, 20, x, -4, 5, BR) for x in (14, 54, 94)]; c.quad(6, 6, 106, -4).fill(WO); [c.line(x, 5, x, -3, '#a9713a', 2) for x in range(16, 104, 12)]; c.long(-86, -4, 92, 44, 52, 38, '#7fc4d8', '#f28a2e', 0, False, 10); [c.line(-86, y, 6, y, sh('#7fc4d8', .84), 2) for y in (-22, -32, -42)]; c.door(-60, -4, 22, 34); c.window(-24, -16, 16, 18, '#ffffff'); c.bar(80, -4, 80, -70, 4, BR); c.bar(44, -4, 44, -70, 4, BR); c.bar(40, -66, 84, -66, 3, BR)
+    for x in (52, 62, 72): c.line(x, -65, x, -58, INK, 1.4); c.blob([(x, -58), (x+5, -48), (x, -36), (x-5, -48)], .6).fill('#8fb4d6'); c.poly((x, -38), (x+5, -30), (x-5, -30)).fill('#8fb4d6')
+    c.oval(-34, -52, 0.1).flat(INK); c.oval(-98, 0, 13).fill('#ffffff', crease=1); c.oval(-98, 0, 13).stroke(R1, 4); c.oval(-98, 0, 6).fill('#7fc4d8', crease=1); barrel(c, 24, 16, .8); crate(c, 98, -4, .7)
+def apothecary(c):
+    c.blob([(-52, 0), (-58, -44), (-44, -78), (28, -80), (46, -46), (42, 0)], .5).fill('#c9a184'); [c.line(x, -4, x+3, -62, '#a07a5e', 2.4) for x in (-40, -20, 24)]; c.door(-4, 0, 28, 42, R3); c.window(-32, -28, 17, 20, None); c.window(27, -26, 14, 17, None)
+    c.blob([(-94, -62), (-74, -104), (-14, -138), (50, -110), (76, -66), (0, -54)], .8).fill(R4); [c.oval(x, y, r, r*.72).fill('#fff1cf', crease=1) for x, y, r in ((-52, -84, 11), (-14, -112, 13), (34, -88, 12), (-4, -74, 8))]; c.chimney(30, -112, 26, 12); [c.oval(x, 6, 5, 7).fill(m, crease=.9) for x, m in ((62, '#7be0c8'), (76, '#ff8fab'), (90, '#ffd24a'))]; c.quad(54, 18, 98, 10).fill(WO); [bush_at(c, x, 10, G2, m) for x, m in ((-80, '#c08bf0'),)]; c.torch(-52, 16)
 def watchtower(c): c.tower(0, 0, 70, 132, ST, R2, 0, False, 1); c.door(-2, 0, 24, 38); c.quad(-46, -130, 46, -146).fill(WO); [c.bar(x, -146, x, -180, 4, BR) for x in (-38, 38)]; c.quad(-34, -146, 34, -180).fill('#5a4152', crease=1); c.anchor('t', 0, -160); c.quad(-46, -146, 46, -160).fill(WO); b = -178; c.poly((-56, b), (56, b), (0, b-62)).fill(R2); c.poly((8, b), (56, b), (0, b-62)).fill(sh(R2, .8), line=False, crease=1); c.poly((-56, b), (56, b), (0, b-62)).stroke(); c.pole(0, b-60, 32)
 def gatehouse(c): c.quad(-46, 0, 46, -104).fill(ST); c.bricks(-46, 0, 92, 100, ST, 7); c.c.new_path(); c.c.move_to(-34, 0); c.c.line_to(-34, -34); c.c.arc(0, -34, 34, PI, 0); c.c.line_to(34, 0); c.c.close_path(); c.fill('#f2d49b', crease=1); [c.line(x, -40, x, -64+abs(x)*.3, '#606b7e', 3) for x in (-20, -7, 7, 20)]; [c.quad(x, -104, x+15, -116).fill(ST2) for x in (-44, -20, 4, 28)]; [c.tower(s*80, 4, 66, 112, ST, R1, 66, True, 1, 28) for s in (-1, 1)]; c.banner(0, -104, 30, 32, R2); [c.torch(s*42, 14) for s in (-1, 1)]
 def palisade(c): [c.poly((x-8, 0), (x-8, -52-(i*7 % 5)), (x, -66-(i*7 % 5)), (x+8, -52-(i*7 % 5)), (x+8, 0)).fill(WO) for i, x in enumerate(range(-96, 97, 16))]; [c.quad(-104, y, 104, y-7).fill(BR, crease=1) for y in (-14, -36)]
@@ -159,8 +199,8 @@ def bridge(c):
     z = lambda x: -26*(1-(x/152)**2); [c.poly((x, z(x)-4), (x+17, z(x+17)-4), (x+17, z(x+17)-50), (x, z(x)-50)).fill('#e0ad69' if i % 2 else '#d49b57', crease=1) for i, x in enumerate(range(-152, 150, 17))]
     for y, q in ((-46, 1), (4, 0)): [c.bar(x, z(x)+y, x, z(x)+y-26, 4.4, BR) for x in range(-144, 145, 48)]; [c.bar(x, z(x)+y-23, x+24, z(x+24)+y-23, 4, '#f0cf96') for x in range(-144, 143, 24)]
 def scaffold(c): [c.bar(x, 0, x, -170, 4.4, '#f0cf96') for x in (-112, -38, 38, 112)]; [c.quad(-122, y, 122, y-7).fill(WO) for y in (-52, -108, -160)]; c.bar(-112, 0, -38, -52, 3.6, '#f0cf96'); c.bar(38, -56, 112, -108, 3.6, '#f0cf96'); crate(c, -86, 12); sack(c, 84, 12)
-SIX = dict(farm=(farm, 190, 250, 24), lumber=(lumber, 160, 220, 24), quarry=(quarry, 172, 170, 24), mine=(mine, 176, 240, 48), house=(house, 150, 290, 28), castle=(castle, 214, 470, 36))
-LAND = dict(townhall=(townhall, 128, 236, 26), barracks=(barracks, 146, 206, 26), blacksmith=(blacksmith, 134, 170, 26), market=(market, 128, 136, 26), watchtower=(watchtower, 66, 290, 14), gatehouse=(gatehouse, 130, 240, 24), palisade=(palisade, 110, 76, 8), wall=(wallseg, 110, 90, 8), windmill=(windmill, 62, 190, 14), bridge=(bridge, 170, 124, 22), scaffold=(scaffold, 130, 182, 22))
+SIX = dict(farm=(farm, 206, 250, 24), lumber=(lumber, 160, 220, 24), quarry=(quarry, 172, 170, 24), mine=(mine, 176, 240, 48), house=(house, 150, 290, 28), castle=(castle, 214, 470, 36))
+LAND = dict(bakery=(bakery, 128, 170, 26), tavern=(tavern, 136, 196, 28), school=(school, 134, 186, 26), chapel=(chapel, 130, 220, 26), stable=(stable, 136, 126, 26), library=(library, 134, 186, 26), fishery=(fishery, 122, 126, 28), apothecary=(apothecary, 116, 164, 28), townhall=(townhall, 128, 236, 26), barracks=(barracks, 146, 206, 26), blacksmith=(blacksmith, 134, 170, 26), market=(market, 128, 136, 26), watchtower=(watchtower, 66, 290, 14), gatehouse=(gatehouse, 130, 240, 24), palisade=(palisade, 110, 76, 8), wall=(wallseg, 110, 90, 8), windmill=(windmill, 62, 190, 14), bridge=(bridge, 170, 124, 22), scaffold=(scaffold, 130, 182, 22))
 def make(name):
     if name in LAND: (f, w, u, d), a = LAND[name], ()
     else: (f, w, u, d), a = SIX[name[:-1]], (int(name[-1]),)
@@ -173,4 +213,4 @@ if __name__ == '__main__':
             if w+im.shape[1] > W: R.append(row); row, w = [], 0
             row.append(im); w += im.shape[1]
         R.append(row); o = np.vstack([np.hstack([np.pad(i, ((max(j.shape[0] for j in r)-i.shape[0], 0), (0, 0), (0, 0))) for i in r]+[np.zeros((max(j.shape[0] for j in r), W-sum(i.shape[1] for i in r), 4), np.uint8)]) for r in R]).astype(np.float32); a = o[..., 3:]/255; cv2.imwrite(out, cv2.resize((o[..., :3]*a+np.array([96, 205, 150])*(1-a)).astype(np.uint8), None, fx=q, fy=q, interpolation=cv2.INTER_AREA))
-    sheet([k+str(t) for k in SIX for t in range(5)], '/tmp/c1.jpg', 3300, .6); sheet(list(LAND), '/tmp/c2.jpg', 2400, .6)
+    sheet([k+str(t) for k in SIX for t in range(5)], '/tmp/c1.jpg', 4400, .42); sheet(list(LAND), '/tmp/c2.jpg', 3000, .6)

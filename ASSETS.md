@@ -8,7 +8,7 @@
 | `title.ttf`: Lilita One | Juan Montoreano, via [Fontsource](https://fontsource.org/fonts/lilita-one) | SIL OFL 1.1, text in `licenses/` |
 | `body.ttf`, `bold.ttf`: Baloo 2 | Ek Type, via [Fontsource](https://fontsource.org/fonts/baloo-2) | SIL OFL 1.1, text in `licenses/` |
 
-The look is a paper pop-up book, a genre shared by many games and picture books. No character, logo, name, sound or image comes from another game.
+The look is a paper pop-up book, a genre shared by many games and picture books. The story, its characters and all words in it were written for this game. No character, logo, name, sound or image comes from another game.
 
 ## Considered and not used
 

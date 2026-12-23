@@ -7,10 +7,14 @@ Core loop: people make goods, goods raise buildings and soldiers, battles win la
 
 **Battle.** Turn-based. Spears beat horses, horses beat bows, bows beat spears. Each squad may attack, use its special, guard or rally; specials cost courage. A tap as the ring closes strengthens a blow or softens one. Every fifth land has a champion. Auto and Flee are always there. A lost battle costs no land, and three in ten of the fallen recover. The odds are shown before you march.
 
-Progress you can see: each building has five designs, at levels 1, 3, 6, 10 and 16. Lands 1 to 10 bring barracks, market, blacksmith, windmill, town hall, watchtowers, gate and walls. 20 quests, 18 achievements.
+**Story.** 66 tales in `assets/story.txt`, a plain text script whose rules are at the top of the file. A main story of 19 chapters follows the lands won, from the missing last page to Mother Inkblot's real name. Nine townsfolk have three-part tales tied to their building or trade. Twenty visitors call at the square every few minutes of play. Tales with a choice change goods, happiness or a later scene; at least one answer is always free. Six torn pages each give a small lasting bonus. Everything can be skipped, and replayed from the chronicle without paying twice. A star over somebody's head means a tale is ready.
+
+**Countries.** Battles move every five lands: hills, marsh, snow, forest, coast, the Ink Country, each with its champion.
+
+Progress you can see: each building has five designs, at levels 1, 3, 6, 10 and 16. Lands 1 to 12 bring sixteen landmarks, from the barracks to the library. Named people move in as their tales are told. Animals, balloons, butterflies and chatter fill the valley. 29 quests, 24 achievements.
 
 Look: a paper pop-up book. Puppets are jointed paper pieces moved every frame, so there are no sprite frames to step through. Buildings fold up, panels unfold, battles play in a toy theatre. Original art only; no characters, names or marks from other games.
 Controls: tap, drag, pinch. Touch targets are at least 38 dp, except that tall panels shrink to fit a phone held sideways.
 Saves: SharedPreferences `kingdom`. Every key from versions 1 and 2 is kept and new keys sit beside them. One replaced kingdom is kept under `backup_*`.
-Budgets: 30 MiB APK. At least 60 fps on even beats of 60, 90 and 120 Hz screens, up to 120 on Ultra, 30 on Low, after 60 s without a touch, or when the device falls behind.
+Budgets: 60 MiB APK. At least 60 fps on even beats of 60, 90 and 120 Hz screens, up to 120 on Ultra, 30 on Low, after 60 s without a touch, or when the device falls behind.
 Release: shared security and APK gates; review screenshots and play on a real phone before claiming visual quality.

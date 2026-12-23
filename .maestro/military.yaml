@@ -8,6 +8,10 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
     timeout: 90000
 - tapOn: "New Kingdom"
 - extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
     visible: "Conquer"
     timeout: 30000
 - tapOn: "Conquer"
@@ -52,6 +56,11 @@ name: Refused march, recruit, fight a battle by hand and on auto, keep the land
     timeout: 120000
 - takeScreenshot: 08c-victory
 - tapOn: "Onward"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- takeScreenshot: 08d-chapter-two
+- tapOn: "Skip story"
 - extendedWaitUntil:
     visible: "Trade"
     timeout: 15000

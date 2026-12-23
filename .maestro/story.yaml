@@ -1,0 +1,49 @@
+appId: com.slavs109.tinykingdom
+name: Read the first chapter by tapping, then replay it from the chronicle
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "New Kingdom"
+    timeout: 90000
+- tapOn: "New Kingdom"
+- extendedWaitUntil:
+    visible: ".*folded a sheet of paper.*"
+    timeout: 60000
+- takeScreenshot: 21-prologue
+- tapOn: "Continue story"
+- tapOn: "Continue story"
+- tapOn: "Continue story"
+- tapOn: "Continue story"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 15000
+- takeScreenshot: 22-story
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "Build"
+    timeout: 60000
+- tapOn: "Story"
+- extendedWaitUntil:
+    visible: "Play again Once Upon a Fold"
+    timeout: 15000
+- takeScreenshot: 23-chronicle
+- tapOn: "Play again Once Upon a Fold"
+- extendedWaitUntil:
+    visible: "Skip story"
+    timeout: 60000
+- tapOn: "Skip story"
+- extendedWaitUntil:
+    visible: "Townsfolk"
+    timeout: 60000
+- tapOn: "Townsfolk"
+- extendedWaitUntil:
+    visible: "Barley's tale, Farm level 3"
+    timeout: 15000
+- takeScreenshot: 24-townsfolk
+- tapOn: "Pages"
+- extendedWaitUntil:
+    visible: "A missing page"
+    timeout: 15000
+- takeScreenshot: 25-pages
+- tapOn: "Close"

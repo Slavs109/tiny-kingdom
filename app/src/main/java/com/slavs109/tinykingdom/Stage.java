@@ -15,7 +15,7 @@ final class Stage {
     private final float[] flash = new float[8], shownHp = new float[8];
     float vw, vh; private float ground, unit;
 
-    Stage(Battle b, World world, Platform os, Ui ui) { this.b = b; this.world = world; this.os = os; this.ui = ui; dolls = world.dolls; java.util.Arrays.fill(shownHp, 1); }
+    Stage(Battle b, World world, Platform os, Ui ui) { this.b = b; this.world = world; this.os = os; this.ui = ui; dolls = world.dolls; prepare(os, world, country(b.land)); java.util.Arrays.fill(shownHp, 1); }
     private void sound(String s, float v) { os.sound(s, v * world.sfx); }
 
     // ------------------------------------------------------------------ flow
@@ -71,15 +71,28 @@ final class Stage {
     // ------------------------------------------------------------------ drawing, in dp
     void draw(Gfx g, float w, float h, float top, float bottom) {
         vw = w; vh = h; boolean wide = w > h; ground = wide ? h * .40f : Math.min(h * .48f, h - ui.inB - 420); unit = wide ? .66f : World.clamp(w / 411, .8f, 1.5f) * .66f; float k = shake > 0 ? Puppet.sin(time * 60) * shake * 3 : 0;
-        g.push(); g.move(k, 0); scene(g, w, h, ground, time, world); int[] ord = {0, 4, 1, 5, 2, 6, 3, 7}; for (int n : ord) if (n % 4 != actor() || n / 4 != (phase == FOE ? 1 : 0) || phase != ACT && phase != FOE) group(g, n); if (phase == ACT || phase == FOE) group(g, phase == FOE ? 4 + who : who);
+        g.push(); g.move(k, 0); scene(g, w, h, ground, time, world, country(b.land), 0); int[] ord = {0, 4, 1, 5, 2, 6, 3, 7}; for (int n : ord) if (n % 4 != actor() || n / 4 != (phase == FOE ? 1 : 0) || phase != ACT && phase != FOE) group(g, n); if (phase == ACT || phase == FOE) group(g, phase == FOE ? 4 + who : who);
         for (int n : ord) meter(g, n); effects(g); g.pop(); curtains(g, w, h, curtain); hud(g, top, bottom);
     }
     private int actor() { return who; }
-    static void scene(Gfx g, float w, float h, float ground, float time, World world) {
-        g.gradient(0, 0, w, h, 0xff7fd3f2, 0xffe4f7ff); float z = Math.max(.42f, w / 1440 * 1.1f); g.sprite(world.s("sun"), w * .5f, ground - 250 * z * 1.5f, .42f * z / .42f * (1 + .012f * Puppet.sin(time * 2)), 1, false);
-        for (int i = 0; i < 4; i++) { float x = (time * (5 + i * 2) + i * 190) % (w + 260) - 130; g.sprite(world.s("cloud" + i % 3), x, ground - (210 + i * 34) * z * 1.6f, .8f, 1, false); }
-        tile(g, world.s("hills1"), w, ground - 6, z, time * 2); tile(g, world.s("hills2"), w, ground + 2, z, 200 + time * 3.2f); tile(g, world.s("hills3"), w, ground + 14, z, 90 + time * 5);
-        Sprite f = world.s("boards"); float bw = Math.max(w * 1.25f, 520), bh = h - ground + 40; g.part(f, 0, 0, f.w, f.h, w / 2 - bw / 2, ground - 8, w / 2 + bw / 2, ground - 8 + bh, 1); g.rect(0, ground - 11, w, ground - 7, 0xffffffff); g.rect(0, ground - 8, w, ground - 5, Ui.EDGE);
+    /** Which country a battle is fought in: five lands to each, following the story. */
+    static String country(int land) { return new String[] {"hills", "marsh", "snow", "forest", "coast", "ink"}[(land - 1) / 5 % 6]; }
+    /** Asks for the painted scenery early, so it is there when the curtain opens. */
+    static void prepare(Platform os, World world, String place) { if (!place.equals("hills")) os.ready("bio_" + place); os.ready("stage"); os.ready("cast"); }
+    static void scene(Gfx g, float w, float h, float ground, float time, World world, String place, float dark) {
+        Platform os = world.os; float z = Math.max(Math.max(.42f, w / 1440 * 1.1f), w > h ? 0 : ground / 900); boolean hills = place.equals("hills"), ink = place.equals("ink"), room = place.equals("hall") || place.equals("library_in") || place.equals("inn"); if (!os.ready("stage")) return;
+        if (room) { g.rect(0, 0, w, h, 0xffc9a7d8); Sprite s = world.s(place); if (os.ready(s.page)) { float q = Math.max(ground / s.h, w / s.w); g.part(s, 0, 0, s.w, s.h, w / 2 - s.w * q / 2, ground - s.h * q, w / 2 + s.w * q / 2, ground, 1); } }
+        else {
+            int a = 0xff7fd3f2, b = 0xffe4f7ff; switch (place) { case "forest": a = 0xff8fd8d2; b = 0xfff0fbe0; break; case "marsh": a = 0xffa9b9d6; b = 0xfff3e9d2; break; case "snow": a = 0xff9cc4ee; b = 0xfff4f8ff; break; case "coast": a = 0xff5cc2f2; b = 0xfffff3d6; break; case "ink": a = 0xff4c3f78; b = 0xffb493c9; break; default: }
+            g.gradient(0, 0, w, h, World.mix(a, 0xff27325f, dark), World.mix(b, 0xff6c78b8, dark)); if (dark > .4f || ink) for (int i = 0; i < 26; i++) g.circle((i * 97.3f + 31) % w, (i * 53.7f) % (ground * .7f), 1.4f + .8f * Math.abs(Puppet.sin(time * 1.4f + i)), (int) (200 * Math.max(dark, ink ? .6f : 0)) << 24 | 0xfff6d8);
+            boolean moon = dark > .5f || ink; g.sprite(world.s(moon ? "moon" : "sun"), w * (hills ? .5f : .72f), ground - 250 * z * (hills ? 1.5f : 1.75f), moon ? .62f : (.42f * z / .42f) * (1 + .012f * Puppet.sin(time * 2)), 1, false);
+            if (!ink) for (int i = 0; i < 4; i++) { float x = (time * (5 + i * 2) + i * 190) % (w + 260) - 130; g.sprite(world.s("cloud" + i % 3), x, ground - (210 + i * 34) * z * 1.6f, .8f, 1, false); }
+            if (hills) { tile(g, world.s("hills1"), w, ground - 6, z, time * 2); tile(g, world.s("hills2"), w, ground + 2, z, 200 + time * 3.2f); tile(g, world.s("hills3"), w, ground + 14, z, 90 + time * 5); }
+            else if (os.ready("bio_" + place)) { float sway = Puppet.sin(time * .25f); tile(g, world.s(place + "1"), w, ground - 30, z * 1.1f, 60 + 6 * sway); tile(g, world.s(place + "2"), w, ground - 10, z * 1.1f, 240 + 11 * sway); tile(g, world.s(place + "3"), w, ground + 10, z * 1.1f, 120 + 17 * sway); }
+            if (place.equals("snow")) for (int i = 0; i < 34; i++) { float u = (time * (.10f + i % 4 * .02f) + i * .618f) % 1; g.circle((i * 61.7f + 22 * Puppet.sin(time + i)) % w, u * ground, 1.8f + i % 3, 0xf0ffffff); } if (place.equals("forest")) for (int i = 0; i < 9; i++) { float u = (time * .07f + i * .618f) % 1; g.push(); g.move((i * 83.1f + 40 * Puppet.sin(time * .8f + i)) % w, u * ground); g.turn(time * 60 + i * 40); g.rect(-4, -2.2f, 4, 2.2f, i % 2 == 0 ? 0xffb5e07a : 0xffffd24a); g.pop(); }
+        }
+        if (dark > .02f) g.rect(0, 0, w, h, (int) (dark * 96) << 24 | 0x1c2560);
+        Sprite f = world.s("boards"); float bw = Math.max(w * 1.25f, 520), bh = h - ground + 40; g.part(f, 0, 0, f.w, f.h, w / 2 - bw / 2, ground - 8, w / 2 + bw / 2, ground - 8 + bh, 1); g.rect(0, ground - 11, w, ground - 7, 0xffffffff); g.rect(0, ground - 8, w, ground - 5, Ui.EDGE); if (dark > .02f) g.rect(0, ground - 8, w, h, (int) (dark * 60) << 24 | 0x1c2560);
     }
     static void tile(Gfx g, Sprite s, float w, float y, float z, float shift) { float W = s.w * z, x = -(shift % W); while (x < w) { g.part(s, 0, 0, s.w, s.h, x, y - s.h * z, x + W + .6f, y, 1); x += W; } }
     static void curtains(Gfx g, World world, float w, float h, float c, float time) {

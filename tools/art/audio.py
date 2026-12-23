@@ -1,7 +1,7 @@
 """Original score, ambience and effects for Tiny Kingdom.
 
 The music is composed here and played with FluidR3 GM note samples (Frank Wen, CC BY 3.0).
-Ambience and most effects are synthesised from scratch.   usage: audio.py <FluidR3_GM dir> <out dir>
+Ambience and most effects are synthesised from scratch.   usage: audio.py <FluidR3_GM dir> <out dir> [parts, comma separated]
 """
 import sys, os, re, subprocess, numpy as np
 SF, OUT = sys.argv[1:3]; SR = 44100; os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(3); _c = {}
@@ -76,6 +76,24 @@ def battle():
         for q in (2, 3, 4): s.note('tremolo_strings', v[q]+12, t, 4, .13, .3, rel=.2)
     M = 'D4:1.5 E4:.5 F4:1 A4:1 | G4:1 F4:1 E4:1 D4:1 | F4:1.5 G4:.5 Bb4:2 | G4:1 A4:1 C5:2 | D5:1.5 C5:.5 A4:1 F4:1 | A4:1 G4:.5 F4:.5 D4:2 | Bb4:1 A4:1 G4:2 | A4:2 C#5:2 '
     s.line('french_horn', M, 0, .5, -.1, rel=.15); s.line('french_horn', M, 32, .45, -.1, rel=.15); s.line('trumpet', M, 32, .2, .2, tr=12, rel=.1); s.out('music_battle')
+def story():      # "Once, on Paper": harp and music box, unhurried
+    prog = 'F C Dm Bb F Am Bb C | Dm Am Bb F Gm Dm Bb C'.replace('|', '').split(); s = Song(76, len(prog)*4)
+    for i, c in enumerate(prog):
+        v = voicing(c, 41); t = i*4
+        for k, q in enumerate((0, 2, 3, 4, 5, 4, 3, 2)): s.note('orchestral_harp', v[q]+12, t+k*.5, 1.6, .30 if k else .42, -.25, rel=.9)
+        s.note('cello', v[0], t, 3.9, .22, .2, rel=.5, att=.12)
+        for q in (2, 3, 4): s.note('synth_strings_1', v[q]+12, t, 4, .09, .15, rel=.7, att=.5)
+    s.line('tinkle_bell', 'A5:1.5 C6:.5 F6:2 | E6:1.5 D6:.5 C6:2 | D6:1 F6:1 A5:2 | Bb5:3 r:1 | A5:1.5 C6:.5 F6:2 | E6:1 G6:1 C6:2 | D6:1.5 C6:.5 Bb5:2 | C6:3 r:1', 0, .05, .3, wet=.6)
+    s.line('recorder', 'F5:1.5 E5:.5 D5:2 | C5:1.5 D5:.5 E5:2 | F5:1 G5:1 D5:2 | C5:3 r:1 | D5:1.5 Eb5:.5 D5:1 Bb4:1 | A4:2 D5:2 | D5:1 F5:1 Bb5:1 A5:1 | G5:3 r:1', 32, .24, -.05, rel=.2, att=.05, wet=.55); s.out('music_story')
+def ink():        # "Spilled": low strings and a limping bell for Mother Inkblot
+    prog = 'Dm Dm Gm A Dm Bb Gm A'.split()*2; s = Song(112, len(prog)*4)
+    for i, c in enumerate(prog):
+        v = voicing(c, 38); t = i*4
+        for k, d in ((0, 0), (1, 0), (2, 0), (2.5, 1), (3, 0)): s.note('pizzicato_strings', v[0]+d*6, t+k, .5, .5 if k == 0 else .34, -.2, rel=.2)
+        for q in (2, 3, 4): s.note('tremolo_strings', v[q]+12, t, 4, .12, .3, rel=.3, att=.2)
+        s.note('taiko_drum', 43, t, 1, .5, .1); s.note('taiko_drum', 48, t+2.5, 1, .35, .1); s.note('tubular_bells', v[2]+12, t+3.5, 1, .07, .4)
+    M = 'D4:1 F4:.5 E4:.5 Eb4:1 D4:1 | A4:2 Ab4:1 G4:1 | Bb4:1 A4:.5 G4:.5 F#4:1 G4:1 | C#4:3 r:1 | D4:1 F4:.5 A4:.5 D5:2 | Bb4:1 A4:1 F4:2 | G4:1 Bb4:.5 A4:.5 G4:1 E4:1 | A3:3 r:1 '
+    s.line('cello', M, 0, .5, -.1, rel=.2); s.line('cello', M, 32, .4, -.1, rel=.2); s.line('violin', M, 32, .22, .25, tr=12, rel=.2, wet=.5); s.out('music_ink')
 def stings():
     s = Song(120, 13); s.line('trumpet', 'D5:.5 D5:.25 D5:.25 G5:1 F#5:.5 G5:.5 A5:3', 0, .32); s.line('french_horn', 'B3:1 B3:1 D4:1 F#4:3', 0, .5); s.line('french_horn', 'G3:1 G3:1 B3:1 D4:3', 0, .4)
     [s.note('timpani', m, t, 1, .5) for m, t in ((43, 0), (43, 1), (50, 3), (50, 3.5))]; [s.note('orchestral_harp', m, 3+i*.09, 2, .3) for i, m in enumerate((62, 66, 69, 74, 78, 81, 86))]; s.note('tubular_bells', 74, 3, 3, .25); s.out('sting_victory', 4)
@@ -127,4 +145,4 @@ def ambience():
             for k in range(int(42/r)): t = tt(.32); add(y, np.sin(2*np.pi*f*t)*(np.sin(2*np.pi*14*t) > 0)*np.sin(np.pi*t/.32)*.035, k*r, p)
         for t0 in (7, 26): [add(y, np.sin(2*np.pi*(410-30*tt(d))*tt(d))*np.sin(np.pi*tt(d)/d)*.13, t0+o, .5) for o, d in ((0, .28), (.45, .6))]
     save('amb_day', loop(42, day), 2, .6); save('amb_night', loop(42, night), 2, .5)
-menu(); village(); battle(); stings(); effects(); ambience()
+for f in (sys.argv[3].split(',') if len(sys.argv) > 3 else 'menu village battle story ink stings effects ambience'.split()): globals()[f]()

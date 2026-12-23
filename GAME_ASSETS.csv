@@ -5,3 +5,4 @@ app/src/main/assets/audio/music_* sting_* sfx_upgrade sfx_achievement sfx_recrui
 app/src/main/assets/audio/amb_* and other sfx_*,,Project original audio,Project-owned original audio,,,Synthesised in tools/art/audio.py
 app/src/main/assets/fonts/title.ttf,https://fontsource.org/fonts/lilita-one,Juan Montoreano,OFL-1.1,https://openfontlicense.org,Lilita One,Latin subset converted from WOFF2
 app/src/main/assets/fonts/body.ttf bold.ttf,https://fontsource.org/fonts/baloo-2,Ek Type,OFL-1.1,https://openfontlicense.org,Baloo 2,Latin subset converted from WOFF2
+app/src/main/assets/story.txt barks.txt,,Project original writing,Project-owned original writing,,,Written for Tiny Kingdom
