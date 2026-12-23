@@ -1,0 +1,19 @@
+appId: com.slavs109.tinykingdom
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element: 'Conquer territory'
+- tapOn: 'Conquer territory'
+- scrollUntilVisible:
+    element: 'Need more soldiers and food'
+- scrollUntilVisible:
+    element: 'Recruit soldier'
+- tapOn: 'Recruit soldier'
+- tapOn: 'Recruit soldier'
+- tapOn: 'Recruit soldier'
+- scrollUntilVisible:
+    element: 'Conquer territory'
+- tapOn: 'Conquer territory'
+- scrollUntilVisible:
+    element: 'Territory conquered'
