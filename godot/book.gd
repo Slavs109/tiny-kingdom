@@ -676,6 +676,11 @@ func preferences():
 		game.stage.low=not game.stage.low
 		game.settings(true)
 		refresh(),TEAL)
+	if not game.stage.low:
+		button(options,"Motion • "+("120" if game.fluid else "60"),func():
+			game.fluid=not game.fluid
+			game.settings(true)
+			refresh(),TEAL)
 	button(options,"Joystick • "+("On" if game.joystick else "Off"),func():
 		game.joystick=not game.joystick
 		game.settings(true)

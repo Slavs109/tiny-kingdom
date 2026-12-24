@@ -37,6 +37,8 @@ var marks: Array=[]         # rising words
 var shakes:={}
 var shake:=0.0
 var hold:=0.0
+var glide:={}
+var mill_turn:=0.0
 var fetch:={}
 var inside:=false
 var chest:=0.0
@@ -62,7 +64,45 @@ const BULK={16:0.98,18:1.0,20:0.9,21:1.35,22:0.9,46:1.6}
 const NEAR=1.85          # how much closer the side views stand than the town
 const YIELD={"oak":"wood","pine":"wood","rocks":"stone","apple":"food","bush":"food"}
 
+## The landscape lies on a sheet of its own behind everything, so that a shader can move its water, leaves and grass.
+const SHORES={"Grasslands":[Vector4(0.55,0.355,0.85,0.460),Vector4(),Vector4()],"Forest":[Vector4(),Vector4(0.762,0.46,0.804,0.565),Vector4()],
+	"Desert":[Vector4(0.48,0.425,0.83,0.490),Vector4(),Vector4()],"Magic woods":[Vector4(),Vector4(0.605,0.43,0.660,0.61),Vector4()],
+	"Islands":[Vector4(0.13,0.475,1.0,0.655),Vector4(0.160,0.39,0.220,0.54),Vector4(0.695,0.315,0.730,0.42)],"Swamp":[Vector4(0.18,0.44,1.0,0.60),Vector4(),Vector4()]}
+var land:Node2D
+var sheet_of:="?"
+
+func lay(tex:Texture2D, rect:Rect2, tint:=Color.WHITE, from:=Rect2()):
+	var real: Texture2D=tex.atlas if tex is AtlasTexture else tex
+	if from.size==Vector2.ZERO: from=tex.region if tex is AtlasTexture else Rect2(Vector2.ZERO,tex.get_size())
+	RenderingServer.canvas_item_add_texture_rect_region(land.get_canvas_item(),rect,real.get_rid(),from,tint)
+
+func scene_of(key:String):
+	var look:=key+str(low)+str(snappedf(wind(),0.25))
+	if look==sheet_of: return
+	sheet_of=look
+	var mat: ShaderMaterial=land.material
+	mat.set_shader_parameter("town",key=="town")
+	mat.set_shader_parameter("rich",not low)
+	mat.set_shader_parameter("gale",clampf(snappedf(wind(),0.25),0.75,1.75))
+	if key!="town":
+		var tex=art.backdrop(key)
+		var f:=Vector4(0,0,1,1)
+		if tex is AtlasTexture:
+			var whole: Vector2=tex.atlas.get_size()
+			f=Vector4(tex.region.position.x/whole.x,tex.region.position.y/whole.y,tex.region.size.x/whole.x,tex.region.size.y/whole.y)
+		var shore: Array=SHORES.get(key,[Vector4(),Vector4(),Vector4()])
+		mat.set_shader_parameter("frame",f)
+		mat.set_shader_parameter("pool",shore[0])
+		mat.set_shader_parameter("fall_a",shore[1])
+		mat.set_shader_parameter("fall_b",shore[2])
+		mat.set_shader_parameter("hot",key=="Volcano")
+
 func _ready():
+	land=Node2D.new()
+	land.show_behind_parent=true
+	land.material=ShaderMaterial.new()
+	land.material.shader=preload("res://land.gdshader")
+	add_child(land)
 	glow=Node2D.new()
 	var add:=CanvasItemMaterial.new()
 	add.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
@@ -253,6 +293,7 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if frozen and frame_time<0.066:
 		return
 	frame_time=0
+	mill_turn+=dt*0.62*wind()
 	drift(dt)
 	own_line[1]+=dt
 	if c==null:
@@ -261,6 +302,7 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	var fight: bool=c.battle.active or linger
 	if fight and not was_fight:
 		puppet.forget_soldiers()
+		glide.clear()
 		shout({"Boss":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
 	was_fight=fight
 	if fight:
@@ -564,18 +606,18 @@ func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swi
 	var paint:=ambient*tint
 	if hurt>0:
 		paint=Color(1.9,1.35,1.25)
+	puppet.manner=with
 	puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
 	if with!="":
 		held(with,size,turn)
 
 func dante(at:Vector2, size:float, pose:String, key:="dog", swing:=0.0, hurt:=0.0):
-	# Dante has his own drawn steps, so he runs in frames and only bends a little.
 	var young: float=[1.0,0.45,0.0,0.0][Pets.stage(c,"Dante")] if c else 1.0
 	var tex=art.dog(pose,elapsed)
-	var body:="Playing" if pose=="Celebrating" else ("Idle" if pose in ["Running","Walking","Sleeping","Playing"] else pose)
-	actor(tex,at,size,key,body,Color.WHITE,swing,hurt,young)
+	actor(tex,at,size,key,pose,Color.WHITE,swing,hurt,young)
 
 func _draw():
+	RenderingServer.canvas_item_clear(land.get_canvas_item())
 	hits.clear()
 	lamps.clear()
 	ambient=Color.WHITE
@@ -607,7 +649,8 @@ func draw_title():
 	actor(art.outfit(0,"Patched shirt"),Vector2(252,588),232,"him","Idle")
 	held("stick",232,1)
 	shade(Vector2(395,600),34)
-	puppet.draw(self,art.dog("Playing",elapsed),Vector2(395,600),96,"pup","Idle",1.0,Color.WHITE,0,0,1.0)
+	puppet.manner=""
+	puppet.draw(self,art.dog("Idle",elapsed),Vector2(395,600),96,"pup","Idle",1.0,Color.WHITE,0,0,1.0)
 	actor(art.outfit(1,"Patched shirt"),Vector2(1010,590),228,"her","Idle")
 	sprite(art.part("logo"),Vector2(645,316+sin(elapsed*1.7)*6),Vector2(495,267),sin(elapsed)*0.02)
 
@@ -678,16 +721,18 @@ func draw_town():
 	var near:=view.grow(150)
 	var season: String=c.town.season
 	ambient={"Winter":Color(0.90,0.95,1.0),"Autumn":Color(1.0,0.94,0.86)}.get(season,Color.WHITE)
+	scene_of("town")
+	RenderingServer.canvas_item_add_set_transform(land.get_canvas_item(),m)
 	draw_set_transform_matrix(m)
-	var land: Color={"Winter":Color(0.86,0.90,0.98),"Autumn":Color(1.12,0.92,0.72),"Summer":Color(1.04,1.0,0.9)}.get(season,Color.WHITE)
+	var soil: Color={"Winter":Color(0.86,0.90,0.98),"Autumn":Color(1.12,0.92,0.72),"Summer":Color(1.04,1.0,0.9)}.get(season,Color.WHITE)
 	var grown:=clampf((c.town.buildings.size()+c.town.projects.size())/5.0,0,1)
-	draw_texture_rect(preload("res://art/meadow.webp"),Rect2(Vector2.ZERO,town.SIZE),false,land)
+	lay(preload("res://art/meadow.webp"),Rect2(Vector2.ZERO,town.SIZE),soil)
 	if grown>0:
-		draw_texture_rect(preload("res://art/town.webp"),Rect2(Vector2.ZERO,town.SIZE),false,Color(land,grown))
+		lay(preload("res://art/town.webp"),Rect2(Vector2.ZERO,town.SIZE),Color(soil,grown))
 	# The land goes on past the edge of the painting, mirrored, so no screen ever sees the end of it.
 	var edge=preload("res://art/town.webp") if grown>0.5 else preload("res://art/meadow.webp")
-	draw_texture_rect_region(edge,Rect2(0,town.SIZE.y,town.SIZE.x,-240),Rect2(0,town.SIZE.y-240,town.SIZE.x,240),land)
-	draw_texture_rect_region(edge,Rect2(0,-240,town.SIZE.x,-240),Rect2(0,0,town.SIZE.x,240),land)
+	lay(edge,Rect2(0,town.SIZE.y,town.SIZE.x,-240),soil,Rect2(0,town.SIZE.y-240,town.SIZE.x,240))
+	lay(edge,Rect2(0,-240,town.SIZE.x,-240),soil,Rect2(0,0,town.SIZE.x,240))
 	if season=="Winter":
 		draw_rect(Rect2(-400,-240,town.SIZE.x+800,town.SIZE.y+480),Color(0.90,0.95,1.0,0.68))
 	river(view)
@@ -870,7 +915,7 @@ func house(m:Transform2D, kind:String):
 	var rank: int=c.town.level(kind)
 	var full: float=town.house_size(kind,rank)*magnify
 	var size:=full
-	var picture=art.house(kind)
+	var picture=art.still(kind)
 	var job:={}
 	for q in c.town.projects:
 		if q.kind==kind: job=q
@@ -883,9 +928,12 @@ func house(m:Transform2D, kind:String):
 		var t: float=elapsed-shakes["up"+kind]
 		pop=1.0+0.22*exp(-t*5)*sin(t*16)
 	shade(pt+Vector2(0,-4)*magnify,size*0.5,0.40)
+	var paint:=ambient if kind in ["Bridge","Gate"] else veil(at,size/magnify*0.42,size/magnify*0.86)
+	if job.is_empty(): machinery(kind,pt,size,paint,true)
 	draw_set_transform(pt,0,Vector2(2.0-pop,pop))
-	draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,ambient if kind in ["Bridge","Gate"] else veil(at,size/magnify*0.42,size/magnify*0.86))
+	draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,paint)
 	draw_set_transform(Vector2.ZERO)
+	if job.is_empty(): machinery(kind,pt,size,paint,false)
 	if not job.is_empty():
 		crane(pt+Vector2(-88,2)*magnify,magnify,int(at.x))
 		var w:=94*magnify
@@ -902,6 +950,99 @@ func house(m:Transform2D, kind:String):
 		if light>0.2:
 			lamp(pt+Vector2(0,-size*0.24),size*0.52,Color(1.0,0.66,0.26,light*0.72))
 	hits.append([Rect2(pt-Vector2(size*0.44,size*0.86),Vector2(size*0.88,size*0.86)),"build",kind])
+
+## How hard the wind blows: gently always, in gusts, and hard in a storm.
+func wind() -> float:
+	return {"Thunder":2.2,"Rain":1.5,"Fog":0.4,"Snow":0.8}.get(c.town.weather if c else "",1.0)*(1.0+0.35*sin(elapsed*0.37)+0.2*sin(elapsed*1.13))
+
+## Everything on a building that turns, swings, waves or burns.
+func machinery(kind:String, pt:Vector2, size:float, paint:Color, under:bool):
+	var unit:=size/254.0
+	var origin:=pt+Vector2(-size*0.5,-size*0.93)-Vector2(unit,unit)
+	var sheet=preload("res://art/homes_parts.webp")
+	var blow:=wind()
+	var n:=0
+	for p in art.Move.PARTS.get(kind,[]):
+		n+=1
+		if p[11]!=under: continue
+		draw_set_transform(Vector2.ZERO)
+		var hub: Vector2=origin+Vector2(p[6],p[7])*unit
+		var region:=Rect2(p[0],p[1],p[2],p[3])
+		var spot:=Rect2(Vector2(p[4]-p[6],p[5]-p[7])*unit,Vector2(p[2],p[3])*unit)
+		var phase:=n*1.7+kind.length()
+		match p[8]:
+			"spin":
+				var speed: float=p[10]
+				if under: draw_circle(hub,minf(spot.size.x,spot.size.y)*0.52,Color(0.20,0.13,0.10,paint.a)*Color(ambient,1),true,-1,true)
+				draw_set_transform(hub,mill_turn if kind=="Mill" else (elapsed*speed if kind!="Sawmill" or p[7]>162 else elapsed*speed*(0.35+0.65*smoothstep(-0.3,0.3,sin(elapsed*0.8)))))
+				draw_texture_rect_region(sheet,spot,region,paint)
+			"swing","nod":
+				var push: float=p[9]*(0.35+0.65*blow) if p[8]=="swing" and kind!="Mine" else p[9]
+				if kind in ["Church","School"]: push=p[9]*(1.0 if c.town.hour in [6,12,18] else 0.12)
+				draw_set_transform(hub,deg_to_rad(push*(sin(elapsed*p[10]+phase)+0.35*sin(elapsed*p[10]*2.3+phase))))
+				draw_texture_rect_region(sheet,spot,region,paint)
+				if kind=="Mine" : lamp(hub+Vector2(0,26*unit),size*0.30,Color(1,0.72,0.3,0.45+0.1*sin(elapsed*9)))
+			"flag","line","hang": cloth(sheet,hub,spot,region,p,paint,phase,blow,unit)
+			"clock":
+				var hour: float=c.town.hour+(clampf(game.clock/5.0,0,1) if game else 0.0)
+				for h in [[hour/12.0*TAU,0.52,3.4],[hour*TAU,0.80,2.2]]:
+					draw_line(hub,hub+Vector2.UP.rotated(h[0])*p[9]*h[1]*unit,Color(INK,paint.a),h[2]*unit,true)
+				draw_circle(hub,1.8*unit,Color("8a5a2b"),true,-1,true)
+	draw_set_transform(Vector2.ZERO)
+	if under: return
+	match kind:
+		"Sawmill":           # water pouring over the wheel
+			var bed:=[Vector2(66,122),Vector2(84,129),Vector2(94,146),Vector2(99,170),Vector2(102,194),Vector2(92,204),Vector2(84,228)]
+			for i in 15:
+				var t:=fposmod(elapsed*0.85+i*0.381,1.0)
+				var side:=(i%5-2)*4.2
+				var line:=PackedVector2Array()
+				for k in 4:
+					var q:=clampf(t+k*0.030,0,1)*(bed.size()-1.001)
+					line.append(origin+(bed[int(q)].lerp(bed[int(q)+1],fmod(q,1.0))+Vector2(side*(0.5+0.5*minf(q,1.6)),0))*unit)
+				draw_polyline(line,Color(0.93,1,1,0.80*sin(t*PI)*paint.a),(1.6+i%3*0.6)*unit,true)
+			for i in 6:
+				var t:=fposmod(elapsed*1.6+i*0.17,1.0)
+				draw_circle(origin+Vector2(84+(i-2.5)*7*(0.6+t),227-9*sin(t*PI))*unit,(3.4-2.4*t)*unit,Color(0.95,1,1,0.75*(1-t)*paint.a),true,-1,true)
+			if not low and randf()<0.05 and sin(elapsed*0.8)>0.3: bit(ground(origin+Vector2(186,158)*unit),Vector2(randf_range(-30,30),-40),0.5,"wood",3.5)
+		"Forge":
+			var heart:=origin+Vector2(168,187)*unit
+			flame(heart,size*0.055)
+			flame(heart+Vector2(-13,1)*unit,size*0.036)
+			flame(heart+Vector2(13,1)*unit,size*0.036)
+		"Mage tower":
+			var star:=origin+Vector2(123,17)*unit
+			var glint:=0.5+0.5*sin(elapsed*2.1)
+			draw_line(star-Vector2(0,17*glint)*unit,star+Vector2(0,17*glint)*unit,Color(1,1,0.8,0.8*glint),2*unit,true)
+			draw_line(star-Vector2(17*glint,0)*unit,star+Vector2(17*glint,0)*unit,Color(1,1,0.8,0.8*glint),2*unit,true)
+			if not low and randf()<0.06: bit(ground(star+Vector2(randf_range(-60,60),randf_range(20,150))*unit),Vector2(0,-16),1.2,"star",7)
+		"Mine":
+			if not low and randf()<0.03: bit(ground(origin+Vector2(randf_range(100,150),randf_range(165,178))*unit),Vector2.ZERO,0.6,"star",9)
+
+## Flags, bunting and hanging things: a strip of cloth cut into slices, each a little behind the last.
+func cloth(sheet:Texture2D, hub:Vector2, spot:Rect2, region:Rect2, p:Array, paint:Color, phase:float, blow:float, unit:float):
+	var pts:=PackedVector2Array()
+	var uvs:=PackedVector2Array()
+	var order:=PackedInt32Array()
+	var whole:=sheet.get_size()
+	const N:=7
+	for i in N+1:
+		var k:=float(i)/N
+		if p[8]=="hang":         # held at the top
+			var off:=Vector2(p[9]*k*k*sin(elapsed*p[10]*(0.6+0.4*blow)+phase-k*1.2)*unit,0)
+			for side in 2:
+				pts.append(hub+spot.position+off+Vector2(spot.size.x*side,spot.size.y*k))
+				uvs.append((region.position+Vector2(region.size.x*side,region.size.y*k))/whole)
+		else:
+			var free: float=(k if p[9]>0 else 1.0-k) if p[8]=="flag" else sin(k*PI)
+			var beat: float=elapsed*p[10]*(0.55+0.45*blow)+phase-(k if p[9]>0 else 1.0-k)*4.2
+			var wave: float=sin(beat)*free*(3.4*minf(blow,1.8) if p[8]=="flag" else p[9]*blow)*unit
+			var pull: float=cos(beat)*free*1.6*unit*signf(p[9])
+			for side in 2:
+				pts.append(hub+spot.position+Vector2(spot.size.x*k-pull,spot.size.y*side+wave))
+				uvs.append((region.position+Vector2(region.size.x*k,region.size.y*side))/whole)
+		if i<N: order.append_array([i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),order,pts,PackedColorArray([paint]),uvs,PackedInt32Array(),PackedFloat32Array(),sheet.get_rid())
 
 func cottage(m:Transform2D, i:int):
 	var at: Vector2=town.homes[i][0]
@@ -1112,7 +1253,8 @@ func backdrop(biome:String, shift:float, jolt:Vector2):
 	if need>1:
 		size*=need
 		at=Vector2(640-size.x/2+shift*0.4,732+margin.y-size.y+(need-1)*170)+jolt*0.5
-	draw_texture_rect(tex,Rect2(at,size),false)
+	scene_of(biome)
+	lay(tex,Rect2(at,size))
 
 func room(kind:String, jolt:Vector2):
 	var tex=art.room(kind)
@@ -1343,7 +1485,10 @@ func landmark(r:Dictionary):
 	var house_kind: String={"Village":"House","Cave":"Mine","Ruins":"Gate","Dungeon":"Gate","Lost temple":"Church","Old keep":"Castle","Dragon lair":"Mine","Buried vault":"Quarry","Fey court":"Mage tower","Sunken city":"Port"}[r.site]
 	var at:=Vector2(900,FLOOR+22)
 	shade(at,150,0.5)
-	sprite(art.house(house_kind),at+Vector2(0,14),Vector2.ONE*272,0,ambient)
+	var stand:=at+Vector2(0,14-272*0.07)
+	machinery(house_kind,stand,272,ambient,true)
+	sprite(art.still(house_kind),at+Vector2(0,14),Vector2.ONE*272,0,ambient)
+	machinery(house_kind,stand,272,ambient,false)
 	if ROOMS.has(r.site):
 		lamp(at-Vector2(0,66),90+8*sin(elapsed*3),Color(1,0.5,0.2,0.42))
 	var s: String=r.site+("  •  cleared" if r.cleared else "  •  %d of 3 cleared"%r.depth)
@@ -1369,6 +1514,7 @@ func draw_fight(jolt:Vector2):
 	for i in b.fighters.size():
 		line.append([b.fighters[i].at.y,i])
 	line.sort()
+	var part: float=clampf(game.tick_bank,0.0,1.0/30) if game else 0.0
 	for item in line:
 		var f: Dictionary=b.fighters[item[1]]
 		if f.hp<=0 and f.fall<=0:
@@ -1377,7 +1523,11 @@ func draw_fight(jolt:Vector2):
 		var enter:=0.0 if flow and f.role in ["ruler","dog","pet","foe","boss"] else rush
 		var key: String={"ruler":"ruler","dog":"dog","pet":"friend"}.get(f.role,"war%d"%f.id)
 		facing[key]=f.get("face",1.0 if f.side==0 else -1.0)
-		var at: Vector2=f.at+jolt+Vector2(enter*(-1 if f.side==0 else 1),0)
+		# Battles are reckoned thirty times a second; what is seen glides between those moments.
+		var seen: Vector2=glide.get(f.id,f.at)
+		seen=f.at if seen.distance_to(f.at)>150 else seen.lerp(f.at,1.0-exp(-puppet.step_dt*26.0))
+		glide[f.id]=seen
+		var at: Vector2=seen+jolt+Vector2(enter*(-1 if f.side==0 else 1),0)
 		var k:=depth(f.at.y)
 		var size:=float(250 if f.role=="boss" else 116*BULK.get(f.art,1.0))*k
 		var pose: String="Walking" if f.moving or enter>4 else "Idle"
@@ -1401,7 +1551,7 @@ func draw_fight(jolt:Vector2):
 		if f.hp<=0:
 			pose="Fallen"
 			tint=Color(1,1,1,clampf(f.fall/0.4,0,1))
-		var swing: float=1.0-f.swing/b.SWING if f.swing>0 else 0.0
+		var swing: float=clampf(1.0-(f.swing-part)/b.SWING,0.0,1.0) if f.swing>0 else 0.0
 		if f.name in ["Cavalry","Rider"]:
 			facing[key+"h"]=facing[key]
 			actor(art.frame(24),at,size*1.05,key+"h","Running" if f.moving else "Idle",tint)
@@ -1461,7 +1611,7 @@ func missile(m:Dictionary, b, jolt:Vector2):
 	for foe in b.fighters:
 		if foe.id==m.to: end=foe.at-Vector2(0,48)
 	var way: Vector2=(end-m.from).normalized()
-	var at: Vector2=m.from+jolt
+	var at: Vector2=m.from+way*(clampf(game.tick_bank,0.0,1.0/30) if game else 0.0)*550.0+jolt
 	if m.magic:
 		for i in 6:
 			draw_texture_rect(art.GLOW,Rect2(at-way*i*15-Vector2.ONE*(23-i*3),Vector2.ONE*(46-i*6)),false,Color(0.62,0.86,1,0.7-i*0.1) if m.damage<17 else Color(1,0.72,0.3,0.75-i*0.1))

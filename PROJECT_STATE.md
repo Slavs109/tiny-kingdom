@@ -47,3 +47,8 @@ Build 2.0.10030 was exported and signed outside CI with a local test key at the 
 Feel: `world.buzz()` vibrates (Settings has a switch; adds the VIBRATE permission, the only one), `stage.hold` stops the picture for a blink on heavy blows and tool strikes, footsteps follow `theatre.surface()` and the actual foot, and `book.fly()` carries earnings to their counter.
 
 Build 2.0.10040 is arm64 only (40,902,962 bytes), exported and signed locally at the owner's request without an emulator run. Vibration has never been felt on a device by the author.
+
+## Everything moves
+`rig.py` now also cuts heads, eyelids, tails, wings and near arms; legs bend at the knee. `puppet.gd` drives them continuously (no frame lists; Dante's four run drawings were replaced by his standing painting with moving parts). `strike()` shapes a blow per tool. Battles still step at 30 a second but are drawn gliding between steps. `homes.py` writes `homes3.webp` (buildings without their moving parts), `homes_parts.webp` and `homes_move.gd`; `theatre.machinery()` turns, swings and waves them, `wind()` follows the weather. `land.gdshader` lies on its own sheet behind the stage and moves water, lava, leaves and grass; Graphics Low turns it off. Settings has Motion 60/120. `tests/motion.gd` and `tests/parade.gd` take pictures.
+
+Build 2.0.10050 (arm64, 41,550,731 bytes): full local suite, plus the packed files drawn on OpenGL and on Vulkan (llvmpipe) on Linux. Not run on Android; speed on a phone is unmeasured.

@@ -5,7 +5,7 @@ from PIL import Image
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..'); A=ROOT+'/godot/art/'
 def orig(n,rev='dbd64e4'): return np.asarray(Image.open(io.BytesIO(subprocess.run(['git','-C',ROOT,'show',rev+':godot/art/'+n],capture_output=True,check=True).stdout)).convert('RGBA')).copy()
 rng=np.random.default_rng(4); H=orig('homes.webp'); INK=(46,28,26)
-H[8:68,256+143:512]=0; H[256+4:256+33,512+146:512+216]=0            # the game makes its own smoke
+H[8:68,256+143:512]=0; H[256+4:256+36,512+146:512+216]=0            # the game makes its own smoke
 Image.fromarray(H).save(A+'homes.webp',quality=94,method=6,exact=True)
 items=np.asarray(Image.open(A+'items.webp').convert('RGBA')); cast=np.asarray(Image.open(A+'cast.webp').convert('RGBA'))
 def cell(k,s=H): return s[k//4*256:k//4*256+256,k%4*256:k%4*256+256].copy()
@@ -60,8 +60,9 @@ for i in range(9):
     put(b,f(s),x,88)
 base=np.nonzero(b[...,3].any(0))[0]; b[96:228,base[0]:base[0]+3]=(*INK,255); b[96:228,base[-1]-2:base[-1]+1]=(*INK,255)
 for x in (44,184): put(b,cut(bar,poly=[(126,130),(163,130),(163,166),(144,180),(126,166)],box=(124,130,164,181)),x-6,122)
-bush=cut(cas,(38,204,86,242)); grass=cut(bar,(150,226,250,242))
-for x in (-4,60,130,196): put(b,size(grass,96,18),x,220)
+bush=cut(cas,poly=[(38,236),(38,222),(46,212),(56,206),(68,206),(78,212),(84,224),(84,238),(60,242)],box=(36,204,88,243)); grass=cut(bar,(150,226,250,242))
+for i in range(9): put(b,(lambda q:flip(q) if i%2 else q)(lowr)[:34],6+i*27,190)
+for x in (-4,60,130,196): put(b,size(grass,96,18),x,216)
 put(b,bush,96,198); put(b,size(flip(bush),40,34),212,204); put(b,size(bush,36,30),-2,208); out['Wall']=b
 b=np.zeros((256,256,4),np.uint8); T=np.zeros((256,100,4),np.uint8); put(T,cut(cas,poly=[(37,186),(76,186),(78,204),(88,216),(88,242),(8,242),(8,208),(34,204)],box=(8,186,92,242)),0,200); body=cut(cas,poly=[(37,134),(75,134),(75,192),(35,192)],box=(34,134,78,192)); body[:,41:43]=np.where(body[:,41:43,3:]>0,np.array([*INK,255]),0); put(T,size(body,48,58),24,116); put(T,size(body,50,58),23,152)
 put(T,cut(tower,(20,48,92,136)),12,36); T=dye(T,104,.86,.92,box=(0,0,100,112)); put(b,size(T,112,256),70,-6); out['Watchtower']=b
@@ -76,6 +77,76 @@ b=flip(cell(2)); b=dye(b,13,.62,.74,box=(0,70,200,256)); put(b,barrel,146,204); 
 sheet=np.zeros((768,1024,4),np.uint8); order=['Bakery','Gate','School','Library','Wall','Watchtower','Port','Hospital','Warehouse']
 for i,k in enumerate(order): sheet[i//4*256:i//4*256+256,i%4*256:i%4*256+256]=out[k]
 Image.fromarray(sheet).save(A+'homes2.webp',quality=94,method=6,exact=True)
+# ---- what moves. The still painting loses the part; the part is kept whole and drawn over (or under) it.
+still={}; parts=[]; moves={}
+def base(kind):
+    if kind not in still: still[kind]=out[kind].copy() if kind in out else cell({'Castle':0,'House':1,'Mill':3,'Sawmill':4,'Quarry':5,'Market':7,'Tavern':8,'Church':9,'Mage tower':10,'Barracks':11,'Mine':13,'Stables':14,'Town hall':15}[kind])
+    return still[kind]
+def m_(poly): z=np.zeros((256,256),np.uint8); cv2.fillPoly(z,[np.array(poly,np.int32)],255); return z>0
+def box_(x0,y0,x1,y1): return m_([(x0,y0),(x1,y0),(x1,y1),(x0,y1)])
+def circ(x,y,r): yy,xx=np.mgrid[0:256,0:256]; return (xx-x)**2+(yy-y)**2<r*r
+def keep(kind,piece,joint,motion,amp,speed,under=False):
+    ys,xs=np.nonzero(piece[...,3]>8); x0,y0,x1,y1=xs.min(),ys.min(),xs.max()+1,ys.max()+1; parts.append(piece[y0:y1,x0:x1]); moves.setdefault(kind,[]).append([len(parts)-1,int(x0),int(y0),*joint,motion,amp,speed,under])
+def take(kind,mask,fill=None):
+    b=base(kind); mask=mask&(b[...,3]>0); p=b.copy(); p[~mask]=0
+    if fill is None: b[mask]=0
+    elif isinstance(fill,tuple): b[mask]=(*fill,255)
+    else: b[mask]=fill[mask]
+    return p
+def inpaint(kind,mask):
+    b=base(kind); return np.dstack([cv2.inpaint(b[...,:3].copy(),cv2.dilate((mask|(b[...,3]<100)).astype(np.uint8),np.ones((3,3),np.uint8)),4,cv2.INPAINT_TELEA),np.full((256,256),255,np.uint8)])
+def tile(src): h,w=src.shape[:2]; r=np.vstack([np.hstack([src,flip(src)]*(256//w//2+2))]*(256//h+2)); return r[:256,:256]
+# the mill: four sails on one hub, tower and roof made good behind them
+sail=m_([(60,54),(84,18),(94,20),(136,70),(140,88),(146,90),(150,92),(178,18),(190,18),(216,38),(214,46),(172,96),(170,102),(228,136),(228,144),(208,170),(200,170),(162,128),(158,112),(150,112),(124,176),(116,176),(88,160),(88,152),(130,106),(144,104),(136,88),(66,62)])|circ(153,97,13)
+mill=base('Mill'); roof=m_([(66,120),(70,112),(100,82),(142,62),(150,62),(182,116),(170,122)]); tower=m_([(82,118),(168,118),(176,168),(176,172),(72,172),(72,166)])
+back=np.zeros((256,256,4),np.uint8); red=tile(np.dstack([cell(4)[62:92,88:138,:3],np.full((30,50),255,np.uint8)])); stone=tile(np.dstack([cas[136:182,40:74,:3],np.full((46,34),255,np.uint8)]))
+back[tower]=stone[tower]; back[roof]=red[roof]; sh=np.zeros((256,256),np.uint8); sh[roof|tower]=1; rim=(sh>0)&(cv2.erode(sh,np.ones((5,5),np.uint8))==0); back[rim]=(*INK,255); back[118:122][:, 84:170]=(*INK,255)
+wide=cv2.dilate(sail.astype(np.uint8),np.ones((9,9),np.uint8))>0; blades=take('Mill',sail,back); mb=base('Mill'); rest=wide&~sail; sky=rest&~(roof|tower)&(np.mgrid[0:256,0:256][0]<175); mb[sky]=0; fix=rest&(roof|tower)&(np.mgrid[0:256,0:256][0]<166); mb[fix]=back[fix]
+n,lab,st,_=cv2.connectedComponentsWithStats((mb[...,3]>60).astype(np.uint8),connectivity=8)
+for i in range(1,n):
+    if st[i,4]<300: mb[lab==i]=0
+keep('Mill',blades,(153,97),'spin',1,.55)
+# the sawmill: a wheel under the water, and the blade behind its beam
+b=base('Sawmill'); seen=m_([(14,168),(18,140),(38,120),(58,118),(70,128),(82,145),(87,170),(87,196),(66,199),(60,178),(56,173),(30,172),(18,180)])&circ(52,168,38); src=b.copy(); src[~seen]=0; whole=np.zeros_like(b)
+for k in range(8):
+    M=cv2.getRotationMatrix2D((52,168),45*k,1); r=cv2.warpAffine(src,M,(256,256)); g=(whole[...,3]<200)&(r[...,3]>200); whole[g]=r[g]
+whole[~circ(52,168,36)]=0; take('Sawmill',seen&circ(52,168,37)); keep('Sawmill',whole,(52,168),'spin',1,1.1,True)
+blade=m_([(156,160),(156,146),(166,134),(182,130),(200,136),(210,148),(211,160)]); src=base('Sawmill').copy(); src[~(blade&circ(183,160,29))]=0; lum=src[...,:3].astype(int); src[(lum.max(-1)<78)&~circ(183,160,22)]=0
+full=src.copy(); r=cv2.warpAffine(src,cv2.getRotationMatrix2D((183,160),180,1),(256,256)); g=(full[...,3]<200)&(r[...,3]>200); full[g]=r[g]; take('Sawmill',blade&circ(183,160,29)); keep('Sawmill',full,(183,160),'spin',1,9.0,True)
+keep('Quarry',take('Quarry',m_([(214,66),(224,66),(225,100),(234,118),(243,127),(243,160),(195,160),(195,127),(210,116),(214,100)])),(219,64),'swing',5,1.1)
+for k,x in (('Church',155),('School',155)): keep(k,take(k,m_([(x-6,63),(x+6,63),(x+11,92),(x-11,92)]),(52,34,34)),(x,64),'swing',16,2.6)
+for k,cx,cy,r in (('School',155,147,13),('Town hall',137,113,13)): b=base(k); g=circ(cx,cy,r); b[g]=(250,238,206,255); moves.setdefault(k,[]).append([-1,0,0,cx,cy,'clock',r,0,False])
+for k,x0,y0,x1,y1,pole in (('Castle',62,58,88,75,0),('Castle',133,16,185,42,0),('Castle',196,58,231,76,0),('Barracks',69,40,113,63,0),('Barracks',194,53,235,73,0),('Town hall',130,16,171,37,0),
+    ('Gate',61,33,92,51,0),('Gate',164,33,195,51,1),('School',159,11,199,32,0),('Library',133,17,172,38,0),('Watchtower',130,41,161,57,0)): keep(k,take(k,box_(x0,y0,x1,y1)),(x1 if pole else x0,(y0+y1)//2),'flag',-1 if pole else 1,6.5)
+def board(kind,x0,y0,x1,y1,jx,jy):
+    q=box_(x0,y0,x1,y1); keep(kind,take(kind,q),(jx,jy),'swing',3.2,1.7)
+board('Tavern',193,99,251,165,221,96); board('Bakery',193,99,251,165,221,96); board('Hospital',4,99,63,165,34,96); board('Port',209,115,246,154,227,112); board('Stables',209,115,246,154,227,112)
+for k in ('Port','Stables'): pass
+q=m_([(147,98),(157,98),(163,118),(162,146),(142,146),(141,118)]); keep('Mine',take('Mine',q,inpaint('Mine',q)),(152,99),'swing',7,1.9)
+q=circ(188,123,27)&(np.mgrid[0:256,0:256][0]<144); keep('Mage tower',take('Mage tower',q),(187,123),'spin',1,.8)
+for q,j,sp in ((m_([(88,172),(94,152),(100,142),(112,136),(120,136),(124,146),(136,164),(132,172)]),(98,172),1.3),(m_([(152,172),(158,152),(166,142),(174,136),(182,136),(186,146),(196,162),(192,171)]),(162,172),1.0)):
+    b=base('Stables'); p=b.copy(); q&=(b[...,:3].max(-1)>76)|(cv2.dilate((b[...,:3].max(-1)>110).astype(np.uint8),np.ones((5,5),np.uint8))>0); keep('Stables',take('Stables',q,(58,38,30)),j,'nod',5,sp)
+for z in ((89,137,141,171),(155,137,196,171)): base('Stables')[box_(*z)]=(52,34,27,255)
+b=base('Port')
+for x0,x1 in ((89,142),(154,195)): keep('Port',take('Port',box_(x0,136,x1,169),(48,30,24)),((x0+x1)//2,135),'hang',2.2,1.6)
+q=m_([(84,48),(205,58),(205,92),(84,88)])&box_(84,48,205,92); mk=base('Market'); low_=cv2.cvtColor(mk[...,:3],cv2.COLOR_RGB2HSV); hue=((low_[...,0]>84)&(low_[...,0]<112)&(low_[...,1]>90))|((low_[...,0]>17)&(low_[...,0]<27)&(low_[...,1]>150)); q=box_(82,46,207,97)&((cv2.dilate(hue.astype(np.uint8),np.ones((7,7),np.uint8))>0)|(q&box_(84,48,205,74))); q&=~box_(84,46,90,60); red_=(low_[...,0]<8)&(low_[...,1]>150); q&=~(red_&box_(84,84,207,97)); keep('Market',take('Market',q),(144,56),'line',2.4,2.6)
+kinds=sorted(still); S3=np.zeros((1280,1024,4),np.uint8)
+assert len(kinds)<=20,len(kinds)
+for i,k in enumerate(kinds): S3[i//4*256:i//4*256+256,i%4*256:i%4*256+256]=still[k]
+Image.fromarray(S3).save(A+'homes3.webp',quality=94,method=6,exact=True)
+idx=sorted(range(len(parts)),key=lambda i:-parts[i].shape[0]); at={}; x=y=h=0
+for i in idx:
+    p=parts[i]
+    if x+p.shape[1]+2>512: x=0; y+=h+2; h=0
+    at[i]=(x,y); x+=p.shape[1]+2; h=max(h,p.shape[0])
+PS=np.zeros((y+h+2,512,4),np.uint8)
+for i,(px,py) in at.items(): p=parts[i]; PS[py:py+p.shape[0],px:px+p.shape[1]]=p
+Image.fromarray(PS).save(A+'homes_parts.webp',quality=94,method=6,exact=True)
+with open(ROOT+'/godot/homes_move.gd','w') as f:
+    f.write('extends RefCounted\n## Written by tools/godot-art/homes.py. Part: atlas x, y, w, h, place x, y, joint x, y, motion, how far, how fast, under the painting.\nconst STILL=%s\nconst PARTS={\n'%str(kinds).replace("'",'"'))
+    for k in moves: f.write('\t"%s":[%s],\n'%(k,','.join('[%d,%d,%d,%d,%d,%d,%d,%d,"%s",%s,%s,%s]'%(*(at[m[0]] if m[0]>=0 else (0,0)),*((parts[m[0]].shape[1],parts[m[0]].shape[0]) if m[0]>=0 else (0,0)),m[1],m[2],m[3],m[4],m[5],m[6],m[7],str(m[8]).lower()) for m in moves[k])))
+    f.write('}\n')
+z=np.zeros((1280,1536,4),np.uint8)+np.array([150,185,140,255],np.uint8); put(z,S3,0,0); put(z,PS,1024,0); Image.fromarray(z[...,:3]).save('/tmp/v/move.jpg',quality=90); print(len(kinds),PS.shape)
 # the bridge, plank by plank
 B=size(orig('bridge.webp','1f8fab9'),560,560); a=B[...,3]; g=B[...,:3].min(-1); solid=((g>70)&(a>150)).astype(np.uint8); n,lab,st,_=cv2.connectedComponentsWithStats(solid,connectivity=4)
 yy,xx=np.mgrid[0:560,0:560]; P=np.zeros((560,560,3),float)+np.array(INK); grain=cv2.GaussianBlur(rng.normal(0,1,(560,560)).astype(np.float32),(0,0),sigmaX=1.1,sigmaY=14)*9; fleck=cv2.GaussianBlur(rng.normal(0,1,(560,560)).astype(np.float32),(0,0),1.2)*2.4

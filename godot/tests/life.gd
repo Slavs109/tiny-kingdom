@@ -145,6 +145,17 @@ func _initialize():
 		check(rig.has(code) and rig[code].legs.size()>=2 and art.frame(code).get_meta("rig")==code,"Figure %d has legs"%code)
 	for code in [0,6,11,12,13,14,15,17,18,20,21,23,36,37,38,40,41,42,44,45,46]:
 		check(rig[code].arm.size()>=11 and absf(rig[code].arm[8]-rig[code].arm[9])>10,"Figure %d can strike"%code)
+	for code in [0,1,4,6,7,8,9,10,11,14,16,24,25,26,28,29,30,31,34,35,37,39,69,73]: check(rig[code].has("head"),"Figure %d turns its head"%code)
+	for code in [3,16,24,25,27,31,47,69,73]: check(rig[code].has("tail"),"Figure %d has a tail to wag"%code)
+	for kind in art.Move.PARTS: check(kind in art.Move.STILL and art.still(kind)!=art.house(kind),"%s has moving parts"%kind)
+	var puppet=preload("res://puppet.gd").new()
+	var last:=0.0
+	var leap:=0.0
+	for i in 201:
+		var now: float=puppet.strike(i/200.0)
+		leap=maxf(leap,absf(now-last))
+		last=now
+	check(leap<0.16 and absf(last)<0.02,"A blow has no jumps in it: %.3f"%leap)
 	for who in 2:
 		for outfit in ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"]:
 			check(rig.has(art.outfit(who,outfit).get_meta("rig")),"%s moves"%outfit)

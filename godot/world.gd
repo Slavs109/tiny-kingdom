@@ -17,6 +17,7 @@ var pending:=""
 var foot:=0.0
 var joystick:=false
 var vibration:=true
+var fluid:=false            # up to 120 pictures a second on screens that can show them
 var buzzed:=0
 var stepped:=0
 var stick:=Vector2.ZERO
@@ -74,6 +75,7 @@ func settings(write:bool):
 		cfg.set_value("play","low",stage.low)
 		cfg.set_value("play","stick",joystick)
 		cfg.set_value("play","buzz",vibration)
+		cfg.set_value("play","fluid",fluid)
 		cfg.set_value("play","tips",tutorial)
 		if not testing:
 			cfg.save("user://settings.cfg")
@@ -86,8 +88,9 @@ func settings(write:bool):
 		stage.low=cfg.get_value("play","low",false)==true
 		joystick=cfg.get_value("play","stick",false)==true
 		vibration=cfg.get_value("play","buzz",true)==true
+		fluid=cfg.get_value("play","fluid",false)==true
 		tutorial=cfg.get_value("play","tips",true)==true
-	Engine.max_fps=30 if stage.low else 60
+	Engine.max_fps=30 if stage.low else (120 if fluid else 60)
 
 ## A touch of vibration, never a rattle: at most one every 60 milliseconds.
 func buzz(ms:int, strength:float):
@@ -537,7 +540,7 @@ func _input(event):
 		return
 	if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
 		last_input=0
-		Engine.max_fps=30 if stage.low else 60
+		Engine.max_fps=30 if stage.low else (120 if fluid else 60)
 	if event.is_action_pressed("ui_cancel"):
 		book.back()
 	if pads(event):

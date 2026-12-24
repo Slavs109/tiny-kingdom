@@ -10,8 +10,8 @@ class Stage extends Node2D:
 		draw_rect(Rect2(0,0,1680,1000),Color(0.55,0.72,0.48))
 		puppet.tick(1/30.0,time)
 		for i in list.size():
-			var at:=Vector2(70+i%12*140,150+i/12*165)
-			var tex=art.frame(list[i]) if list[i]<48 else art.outfit((list[i]-48)/8,["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"][(list[i]-48)%8])
+			var at:=Vector2(66+i%13*128,150+i/13*165)
+			var tex=art.frame(list[i]) if list[i]<48 else art.dog("Running" if list[i]==69 else "Idle",3.0) if list[i]>=64 else art.outfit((list[i]-48)/8,["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"][(list[i]-48)%8])
 			puppet.draw(self,tex,at,135,i,"Idle" if strike else ("Running" if i%2 else "Walking"),-1.0 if i%5==4 else 1.0,Color.WHITE,fmod(time*1.1,1.0) if strike else 0.0,0,0)
 func _initialize(): call_deferred("run")
 func run():
@@ -21,7 +21,7 @@ func run():
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	var s:=Stage.new()
 	for code in s.puppet.Rig.FIGURES: s.list.append(code)
-	for code in [3,30]: s.list.append(code)
+	s.list.append(30) if not 30 in s.list else null
 	root.add_child(s)
 	for shot in [["walk",12],["walk2",18],["swing",38],["swing2",43]]:
 		while s.time*30<shot[1]:

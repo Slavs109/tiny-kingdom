@@ -4,7 +4,7 @@ Run figures.py first when the paintings change. usage: rig.py [preview.jpg]"""
 import cv2, numpy as np, os, sys
 from PIL import Image
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../godot/'); A=R+'art/'
-S={k:np.asarray(Image.open(A+n+'.webp').convert('RGBA')) for k,n in enumerate(['cast','wild','folk','wear'])}
+S={k:np.asarray(Image.open(A+n+'.webp').convert('RGBA')) for k,n in enumerate(['cast','wild','folk','wear','dante'])}
 def cell(c): s=S[c//16]; k=c%16; return s[k//4*256:k//4*256+256,k%4*256:k%4*256+256].copy()
 def B(x0,y0,x1,y1): return [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]
 W=48  # wear.webp follows the three sheets
@@ -59,6 +59,33 @@ P={0:([(188,132),(206,134),(206,148),(201,160),(207,178),(202,188),(190,185),(18
 def moved(a,d): return ([(x+d,y) for x,y in a[0]],(a[1][0]+d,a[1][1]),*a[2:5],a[5] and (a[5][0]+d,a[5][1]))
 P[W]=moved(P[34],-1)
 for k,o in {1:23,2:40,3:12,4:43,5:32,6:0,10:40,11:12,12:43,13:32}.items(): P[W+k]=P[o]
+DOG=64      # dante.webp: 5 stands, 9 sits
+L[DOG+5]=[B(48,186,71,212),B(163,184,192,216),B(70,184,121,221),B(127,184,163,221)]
+# heads: chin height, then what beside the head to leave alone: (x0,y0) low on the left, x1 on the right
+HEAD={0:(117,0,0,256),1:(113,0,0,256),4:(99,0,0,256),5:(103,0,0,172),6:(97,0,0,256),7:(94,0,0,184),8:(99,0,0,180),9:(110,0,0,256),
+11:(97,74,74,256),12:(108,0,0,256),13:(103,74,66,256),14:(98,0,0,256),15:(109,0,0,256),17:(127,0,0,178),23:(125,0,0,256),32:(119,0,0,256),33:(113,0,0,256),
+34:(119,0,0,256),35:(121,0,0,256),36:(112,72,66,256),37:(98,0,0,256),38:(117,0,0,256),39:(113,0,0,256),40:(109,0,0,256),41:(106,0,0,256),42:(97,0,0,256),43:(107,0,0,256),44:(92,0,0,256),45:(114,0,0,256)}
+HP={10:([(30,0),(215,0),(196,62),(166,66),(160,102),(30,102)],(135,102)),18:([(76,40),(95,12),(172,12),(188,60),(188,108),(142,111),(118,101),(108,86),(92,62)],(132,96)),
+20:([(18,70),(60,28),(140,26),(204,64),(204,125),(165,141),(140,136),(110,123),(95,113),(60,106),(26,90)],(132,126)),21:([(50,5),(120,5),(184,40),(189,116),(160,123),(125,119),(105,93),(84,72),(50,50)],(132,106)),
+22:([(88,4),(196,4),(200,50),(192,109),(150,119),(125,106),(96,92),(92,70),(100,45)],(146,106)),46:([(0,0),(165,0),(166,72),(152,119),(125,119),(97,86),(76,62),(0,102)],(132,98)),
+16:([(140,48),(215,48),(252,120),(230,172),(160,182),(140,146),(150,110),(134,82)],(150,130)),24:([(130,20),(162,3),(216,3),(242,82),(230,109),(198,109),(190,118),(136,109),(106,96),(110,60)],(155,112)),
+25:([(98,58),(128,18),(160,30),(205,8),(254,35),(254,130),(205,137),(175,134),(150,112),(133,90),(100,84)],(150,102)),26:([(112,72),(124,48),(165,36),(217,48),(247,90),(237,112),(216,140),(168,141),(150,126),(100,137),(96,115),(120,102)],(148,115)),
+27:([(132,34),(200,32),(226,90),(216,131),(196,130),(175,119),(150,113),(145,86),(133,82)],(160,114)),28:([(62,0),(226,0),(226,111),(165,113),(125,113),(118,86),(100,60)],(142,110)),
+29:([(148,48),(206,43),(248,95),(243,157),(190,153),(160,137),(128,120),(128,70)],(152,102)),30:([(52,18),(172,18),(174,85),(211,115),(208,152),(150,160),(126,147),(114,112),(60,72)],(150,146)),
+31:([(123,63),(165,58),(196,68),(227,88),(224,124),(190,127),(150,127),(118,109)],(150,120)),3:([(78,46),(160,28),(204,28),(206,60),(234,90),(232,125),(195,152),(140,150),(98,132),(93,100)],(150,142)),
+47:([(150,95),(158,28),(200,28),(250,70),(238,103),(216,114),(190,142),(160,122)],(167,106)),19:([(118,8),(215,10),(254,75),(254,110),(226,142),(200,132),(185,97),(150,101),(128,90)],(166,100)),
+DOG+5:([(93,38),(207,38),(229,110),(226,136),(198,152),(165,153),(140,139),(121,135),(122,120),(104,86)],(150,134)),DOG+9:([(68,18),(187,18),(210,90),(202,119),(185,131),(150,131),(125,119),(106,113),(99,95),(76,62)],(136,118))}
+TAIL={16:([(8,93),(64,93),(68,186),(16,192)],(64,165)),24:([(0,90),(62,90),(72,102),(60,115),(42,130),(45,192),(0,192)],(64,104)),25:([(0,90),(28,80),(31,95),(19,125),(28,150),(28,197),(0,197)],(29,92)),
+27:([(23,68),(95,72),(101,95),(63,125),(63,197),(23,172)],(82,124)),31:([(15,128),(70,136),(86,160),(60,181),(46,214),(12,207)],(73,165)),3:([(26,126),(89,128),(93,200),(96,232),(58,230),(48,190),(26,180)],(86,222)),
+47:([(5,140),(70,142),(60,180),(45,200),(85,165),(100,165),(90,185),(60,215),(20,214),(3,185)],(93,170)),19:([(0,156),(60,156),(62,184),(46,196),(60,195),(70,215),(65,234),(18,234),(0,200)],(66,212)),
+22:([(0,163),(42,163),(45,195),(60,200),(62,238),(18,242),(0,215)],(62,217)),DOG+5:([(28,93),(77,96),(77,118),(83,136),(72,151),(62,162),(34,152)],(77,148)),DOG+9:([(46,148),(80,150),(81,170),(86,185),(79,206),(60,214),(46,190)],(83,198))}
+WING={19:([(0,140),(0,88),(60,28),(127,28),(127,45),(113,70),(121,100),(140,130),(135,143),(110,141),(90,151),(60,146),(40,160),(28,125)],(126,126)),
+47:([(0,0),(62,0),(116,46),(126,80),(146,110),(141,131),(115,152),(78,150),(18,115)],(136,126))}
+NEAR={34:([(74,126),(112,126),(116,150),(106,170),(103,197),(70,197),(70,160)],(100,136)),32:([(98,158),(122,156),(126,176),(126,198),(98,198),(98,176)],(111,160)),41:([(32,142),(66,142),(66,160),(72,170),(70,194),(32,194)],(52,140))}
+for T in (HEAD,NEAR):
+    if 34 in T: T[W]=T[34]
+    for k,o in {1:23,2:40,3:12,4:43,5:32,6:0,8:4,9:7,10:40,11:12,12:43,13:32,14:1}.items():
+        if o in T: T[W+k]=T[o]
 def mask(poly):
     m=np.zeros((256,256),np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],255); return m>0
 def lift(im,m,root=0):
@@ -87,7 +114,29 @@ def patch(im,m,joint,was):
     full=cv2.inpaint(rgb,void*255,5,cv2.INPAINT_TELEA)
     im[hole,:3]=full[hole]; im[hole,3]=255
     ring=hole&(cv2.erode(((im[...,3]>100)).astype(np.uint8),np.ones((5,5),np.uint8))==0); im[ring,:3]=(44,28,30)
-codes=sorted(set(L)|set(P)|set(SHOES)); parts=[]; bodies={}; rig={}
+def loose(im,m,keep=12):
+    """Lift a part but leave a hidden margin of it on the body, so no gap shows when it turns."""
+    solid=im[...,3]>60; thin=cv2.distanceTransform(cv2.copyMakeBorder(solid.astype(np.uint8),1,1,1,1,cv2.BORDER_CONSTANT),cv2.DIST_L2,5)[1:-1,1:-1]<6
+    m=m|((cv2.dilate(m.astype(np.uint8),np.ones((13,13),np.uint8))>0)&(im[...,3]>0)&thin)          # the ink line goes with it
+    piece=im.copy(); piece[~m]=0; rest=(solid&~m).astype(np.uint8)
+    far=cv2.distanceTransform((1-rest).astype(np.uint8),cv2.DIST_L2,5); im[m&(far>keep)]=0; return piece
+def lids(head):
+    """Eyes are the two round dark spots inside a face. Paint them shut."""
+    rgb=head[...,:3].astype(int); dark=((rgb.max(-1)<62)&(head[...,3]>200)).astype(np.uint8); n,lab,st,ce=cv2.connectedComponentsWithStats(dark,connectivity=4); eyes=[]
+    for i in range(1,n):
+        x,y,w,h,a=st[i]
+        if not(35<=a<=330 and 4<=w<=17 and 7<=h<=25 and h>=w*1.05 and a>w*h*.55): continue
+        ring=cv2.dilate((lab==i).astype(np.uint8),np.ones((9,9),np.uint8)).astype(bool)&~cv2.dilate((lab==i).astype(np.uint8),np.ones((5,5),np.uint8)).astype(bool); q=rgb[ring]
+        eyes.append((a,i,x,y,w,h,q))
+    if not eyes: return None
+    eyes.sort(key=lambda e:-e[0]); best=[eyes[0]]+[e for e in eyes[1:] if abs(e[3]-eyes[0][3])<8 and abs(e[2]-eyes[0][2])>9 and e[0]>eyes[0][0]*.35][:1]
+    out=np.zeros_like(head)
+    for a,i,x,y,w,h,q in best:
+        m=cv2.dilate((lab==i).astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool); col=np.median(q[q.max(-1)>70],axis=0) if (q.max(-1)>70).any() else np.array([60,50,52])
+        out[m,:3]=col; out[m,3]=255; big=np.zeros((1024,1024,4),np.uint8); cv2.ellipse(big,(int((x+w/2)*4),int((y+h*.52)*4)),(int(w*2.3),int(h*.95)),0,15,165,(52,32,34,255) if col.sum()>200 else (190,170,150,255),9,cv2.LINE_AA)
+        big=cv2.resize(big,(256,256),interpolation=cv2.INTER_AREA); k=big[...,3:]/255.; rgb2=(52,32,34) if col.sum()>200 else (190,170,150); out[...,:3]=(out[...,:3]*(1-k)+np.array(rgb2)*k).astype(np.uint8); out[...,3]=np.maximum(out[...,3],big[...,3])
+    return out
+codes=sorted(set(L)|set(P)|set(SHOES)|set(HP)|set(HEAD)); parts=[]; bodies={}; rig={}
 def add(piece):
     ys,xs=np.nonzero(piece[...,3]>8); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1
     parts.append(piece[y0:y1,x0:x1]); return [len(parts)-1,int(x0),int(y0)]
@@ -111,6 +160,17 @@ for c in [4]+[c for c in codes if c!=4]:
         for i,x in enumerate((a,b)):
             s=shoe[i]; xs=np.nonzero((s[...,3]>8).any(0))[0]; M=np.float32([[1,0,x-xs.mean()],[0,1,y-240]]); p=cv2.warpAffine(s,M,(256,256))
             r['legs'].append(add(p)+[int(x),y-14,i])
+    for name,T in (('near',NEAR),('wing',WING),('tail',TAIL)):
+        if c in T: q,j=T[c]; r[name]=add(loose(im,mask(q)&(im[...,3]>0)))+[*j]; crumbs(im)
+    if c in HP or c in HEAD:
+        if c in HP: q,j=HP[c]; m=mask(q)
+        else:
+            line,x0,y0,x1=HEAD[c]; m=np.zeros((256,256),bool); m[:line,:x1]=True
+            if x0: m[y0:,:x0]=False
+            if c in (12,43,W+3,W+4,W+11,W+12): m[93:,170:]=False
+            xs=np.nonzero(im[line,60:190,3]>100)[0]; j=(int(60+xs.mean()) if len(xs) else 128,line-6)
+        h=loose(im,m&(im[...,3]>0),24 if len(L.get(c,[]))>2 or c in (3,27,30,31) else 12); crumbs(h,80); crumbs(im); r['head']=add(h)+[*j]; l=None if c in (12,17,W+3,W+11) else lids(h)
+        if l is not None: r['lid']=add(l)+[*j]
     bodies[c]=im; rig[c]=r
 order=sorted(bodies); n=len(order)
 for s in range(0,n,16):
@@ -118,7 +178,7 @@ for s in range(0,n,16):
     for k,c in enumerate(order[s:s+16]): sh[k//4*256:k//4*256+256,k%4*256:k%4*256+256]=bodies[c]; rig[c]['body']=s+k
     Image.fromarray(sh).save(A+'rig_body%d.webp'%(s//16),quality=93,method=6,exact=True)
 # shelf-pack the pieces
-idx=sorted(range(len(parts)),key=lambda i:-parts[i].shape[0]); at={}; x=y=h=0; WW=1536
+idx=sorted(range(len(parts)),key=lambda i:-parts[i].shape[0]); at={}; x=y=h=0; WW=2048
 for i in idx:
     p=parts[i]
     if x+p.shape[1]+2>WW: x=0; y+=h+2; h=0
@@ -129,7 +189,7 @@ Image.fromarray(sheet).save(A+'rig_parts.webp',quality=93,method=6,exact=True); 
 def spot(e): i=e[0]; return [*at[i],parts[i].shape[1],parts[i].shape[0],e[1],e[2]]+e[3:]
 with open(R+'rig.gd','w') as f:
     f.write('extends RefCounted\n## Written by tools/godot-art/rig.py. Leg: atlas x, y, w, h, place x, y, joint x, y, beat. Arm: the same to the joint, then draw back, strike, push, fist x, y.\nconst FIGURES={\n')
-    for c in order: f.write('\t%d:{"body":%d,"legs":%s,"arm":%s},\n'%(c,rig[c]['body'],[spot(l) for l in rig[c]['legs']],spot(rig[c]['arm']) if 'arm' in rig[c] else []))
+    for c in order: f.write('\t%d:{"body":%d,"legs":%s,"arm":%s%s},\n'%(c,rig[c]['body'],[spot(l) for l in rig[c]['legs']],spot(rig[c]['arm']) if 'arm' in rig[c] else [],''.join(',"%s":%s'%(k,spot(rig[c][k])) for k in ('head','lid','tail','wing','near') if k in rig[c])))
     f.write('}\n')
 if len(sys.argv)>1:
     def put(dst,p,x,y,j,deg,dx=0,dy=0,dim=1):
@@ -139,7 +199,11 @@ if len(sys.argv)>1:
         d=np.zeros((384,384,3),np.uint8)+np.array([150,185,140],np.uint8); r=rig[c]
         for k,l in enumerate(r['legs']):
             f=ph+l[5]*np.pi; put(d,parts[l[0]],l[1],l[2],(l[3],l[4]),-np.sin(f)*24,np.sin(f)*7,-max(0,np.cos(f))*9,.86 if k<len(r['legs'])/2 else 1)
+        for k,g in (('tail',14),):
+            if k in r: q=r[k]; put(d,parts[q[0]],q[1],q[2],(q[3],q[4]),g*(1 if swing>0 else -1))
         b=np.zeros((384,384,4),np.uint8); b[64:320,64:320]=bodies[c]; a=b[...,3:]/255.; d[:]=(d*(1-a)+b[...,:3]*a).astype(np.uint8)
+        for k,g in (('wing',14),('near',18),('head',8),('lid',8)):
+            if k in r and (k!='lid' or swing>0): q=r[k]; put(d,parts[q[0]],q[1],q[2],(q[3],q[4]),g*(1 if swing>0 else -1 if swing<0 else 0))
         if 'arm' in r: q=r['arm']; put(d,parts[q[0]],q[1],q[2],(q[3],q[4]),q[5]*max(0,-swing)+q[6]*max(0,swing),q[7]*max(0,swing))
         return cv2.resize(d[10:374,10:374],(180,180),interpolation=cv2.INTER_AREA)
     rows=[np.hstack([pose(c,.4,0),pose(c,1.57,-1),pose(c,4.7,1)]) for c in order]

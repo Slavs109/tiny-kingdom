@@ -64,6 +64,13 @@ func house(kind:String):
 		cache[kind]=load("res://art/"+id+".webp")
 	return cache[kind]
 
+const Move=preload("res://homes_move.gd")
+## The same building without its moving parts, for the town, where they are drawn moving.
+func still(kind:String):
+	var id: int=Move.STILL.find(kind)
+	if id<0: return house(kind)
+	return cut("s"+kind,preload("res://art/homes3.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
+
 func icon(id:int):
 	return frame(48+id)
 
@@ -78,15 +85,16 @@ func backdrop(biome:String):
 	return cut(biome,source,Rect2(code%2*w+2,code%4/2*h+2,w-4,h-4))
 
 func dog(pose:String, elapsed:float):
+	# Two paintings do everything, because their legs, tail and head move: standing and sitting.
 	var id:=9
 	match pose:
-		"Running": id=int(elapsed*11)%4
-		"Walking": id=4+int(elapsed*8)%4
-		"Playing": id=[8,15,10,15][int(elapsed*3)%4]
-		"Sleeping": id=12+int(elapsed*0.33)%2
-		"Eating": id=11
-		_: id=14 if fmod(elapsed,8.0)<0.6 else 9
-	return cut("dog%d"%id,preload("res://art/dante.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
+		"Running","Walking","Playing","Celebrating": id=5
+		"Sleeping": id=12
+		"Eating": id=9
+		_: id=14 if fmod(elapsed,11.0)<0.7 else 9
+	var tile=cut("dog%d"%id,preload("res://art/dante.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
+	tile.set_meta("rig",64+id)
+	return tile
 
 func tool(key:String):
 	var id:=TOOLS.find(key)
