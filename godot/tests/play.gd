@@ -216,20 +216,26 @@ func start():
 	await tap(50,52)
 	expect(w.book.page=="Create","Create")
 	w.book.number="421"
-	await tap(50,67)
+	w.opening=true
+	await press("Begin")
 	if w.c==null:
 		expect(false,"Start new game")
 		quit(1)
 		return
 	var c=w.c
 	expect(c.slot==0 and c.town.people.is_empty() and c.town.gold==0,"Empty valley ready")
-	await tap(8,92)
-	await press("Build   •   14w 6s".replace("   •   ","  •  "))
-	expect(w.book.page=="Site" and w.book.kind=="House","House comes first")
-	await press("Begin construction")
-	expect(c.town.projects.is_empty(),"Not without wood")
-	await press("Back")
-	await press("Back")
+	expect(w.book.page=="Tale" and not w.stage.tale.is_empty(),"The story opens")
+	var hour: int=c.town.hour
+	await create_timer(0.6).timeout
+	await tap(50,50)
+	expect(w.stage.tale.n==1,"A tap turns the page")
+	await create_timer(6).timeout
+	expect(w.stage.tale.n==2,"Or it turns by itself")
+	await press("Skip")
+	await create_timer(3.4).timeout
+	expect(w.stage.tale.is_empty() and w.book.page=="" and c.town.hour==hour,"Skipped into the valley, and no time was lost")
+	await create_timer(1.5).timeout
+	expect(not w.book.menu_buttons.has("Build") and not w.book.menu_buttons.has("Kingdom") and w.book.goal().id=="wood","An empty screen and one thing to do")
 	for what in ["wood","wood","wood","stone","food","food","food"]:
 		var had: int=c.player.gathered
 		await touch_map(w.stage.town.GATHER[what]-Vector2(0,56))
@@ -238,8 +244,11 @@ func start():
 				break
 			await create_timer(0.1).timeout
 		expect(c.player.gathered==had+1,"Gathered "+what)
+	expect(w.book.menu_buttons.has("Build") and w.book.goal().id=="house" and w.book.wanted==w.book.menu_buttons.Build,"Now there is something to build")
 	await tap(8,92)
+	expect(w.book.page=="Build" and is_instance_valid(w.book.wanted),"The right row is marked")
 	await press("Build  •  14w 6s")
+	expect(w.book.page=="Site" and w.book.kind=="House","House comes first")
 	await press("Begin construction")
 	expect(c.town.projects.size()==1,"The first roof")
 	for i in 14:
@@ -252,6 +261,17 @@ func start():
 	for i in 14:
 		c.advance()
 	expect(not c.town.bare and c.town.people.size()==6,"A village")
+	await create_timer(0.3).timeout
+	for title in ["Build","World","Kingdom","Map","Clock"]: expect(w.book.menu_buttons.has(title),title+" has its place")
+	await press("Kingdom")
+	expect(w.book.page=="Kingdom","Six doors")
+	for door in {"Market":"Market","Company":"Company","Court":"Court","Journal":"Journal","You":"Ruler"}:
+		await press(door)
+		expect(w.book.page=={"You":"Ruler"}.get(door,door),"Through the door: "+door)
+		await press("Back")
+		expect(w.book.page=="Kingdom","And back from "+door)
+	await press("Back")
+	expect(w.book.page=="","Out again")
 	c.town.gold=100
 	c.town.wood=80
 	c.town.stone=60
@@ -269,7 +289,8 @@ func start():
 	expect(w.stage.magnify<0.8,"Whole valley")
 	await press("Map")
 	await create_timer(1.2).timeout
-	await tap(85,7)
+	await press("Kingdom")
+	await press("Companions")
 	expect(w.book.page=="Dante","Companions")
 	await press("Play fetch")
 	expect(c.player.bond==30 and w.book.page=="" and not w.stage.fetch.is_empty(),"Fetch is played out in the world")
@@ -298,11 +319,12 @@ func start():
 	expect(w.book.page=="Site" and w.book.kind=="Farm","Upgrade card")
 	await tap(50,50)
 	for i in 3:
-		await tap(64,7)
+		await press("Clock")
 	await create_timer(3.0).timeout
 	expect(c.town.level("Farm")==2,"Upgrade")
-	await tap(36,92)
-	await tap(32,40)
+	await press("Kingdom")
+	await press("Company")
+	await press("Army")
 	expect(w.book.page=="Army","Army from Company")
 	await tap(70,64)
 	expect(c.realms.army==5,"Recruited five")
@@ -318,6 +340,8 @@ func start():
 		return
 	c=w.c
 	expect(c.realms.army==5 and c.town.level("Farm")==2 and c.player.bond==30,"Cold scene restore")
+	expect(c.world.get("hello",false)==true,"Greetings are remembered")
+	await press("Kingdom")
 	await press("Company")
 	await press("Heroes")
 	await press("Mage")
@@ -330,6 +354,7 @@ func start():
 	await press("Starfall")
 	await create_timer(16).timeout
 	expect(not c.battle.active and c.world.won==1,"Won battle")
+	await press("Kingdom")
 	await press("Journal")
 	await press("Quests")
 	await press("Deliver 10 stone   •   Earn 15 gold")

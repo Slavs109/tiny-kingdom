@@ -69,7 +69,7 @@ launch() {
   grep -q 'Status: ok' "$out/launch-$1.log"
   expect TK_TITLE 90; sleep 2; hint
 }
-reign() { step new-kingdom 640 372 'TK_PAGE Create'; drawn "$1-create"; step begin 640 482 'TK_ENTER Kingdom' 40; }
+reign() { step new-kingdom 640 372 'TK_PAGE Create'; drawn "$1-create"; step begin 640 387 'TK_TALE begin' 40; sleep 3; drawn "$1-story"; step skip 1194 49 'TK_TALE over' 60; sleep 6; }
 
 # 1. A wide phone, a fresh kingdom.
 adb shell am force-stop "$pkg"; adb shell pm clear "$pkg" | grep Success; adb logcat -c
@@ -98,22 +98,25 @@ step forage 1127 241 'TK_GATHER food' 60
 step forage2 701 256 'TK_GATHER food' 60
 sleep 3; drawn compact-gather
 step action 1166 512 'TK_GATHER food' 60
-step dante 1086 50 'TK_PAGE Dante'; drawn compact-pets
-step fetch 400 380 'TK_DANTE bond=30'; sleep 5; drawn compact-fetch
-sleep 25
-step builders 103 659 'TK_PAGE Build'; drawn compact-builders
-step house 944 242 'TK_PAGE Site'
+step builders 108 670 'TK_PAGE Build'; drawn compact-builders
+step house 948 244 'TK_PAGE Site'
 step raise 640 363 'TK_BUILD House'; sleep 3; drawn compact-roof
 expect 'TK_FINISHED House level=1' 120
 expect 'TK_SETTLER 1' 120; sleep 6; drawn compact-settlers
-step court 819 659 'TK_PAGE Court'
+step kingdom 484 670 'TK_PAGE Kingdom'; drawn compact-kingdom
+step pets 958 487 'TK_PAGE Dante'; drawn compact-pets
+step fetch 401 380 'TK_DANTE bond=30'; sleep 5; drawn compact-fetch
+sleep 25
+step kingdom2 484 670 'TK_PAGE Kingdom'
+step court 958 281 'TK_PAGE Court'
 step people 949 279 'TK_PAGE People'
 step person 640 175 'TK_PAGE Record'
 step talk 636 336 'TK_PAGE Audience'; sleep 6; drawn compact-talk
 step ask 216 529 'TK_TALK mood'; sleep 3; drawn compact-choices
 step reply 320 584 'TK_TALK mood:kind'
 step bye 1052 669 'TK_HUD'
-step company 461 659 'TK_PAGE Company'
+step kingdom3 484 670 'TK_PAGE Kingdom'
+step company 641 281 'TK_PAGE Company'
 step wilds 640 441 'TK_PAGE Explore'
 step patrol 640 279 'TK_FIGHT begin' 60
 expect 'TK_FIGHT over' 200; sleep 16; drawn compact-after-battle

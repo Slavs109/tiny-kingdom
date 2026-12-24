@@ -38,6 +38,10 @@ var shakes:={}
 var shake:=0.0
 var hold:=0.0
 var glide:={}
+var guide:={}              # where the goal of the moment is
+var tale:={}               # the opening scene, while it plays
+const TALE=[["The Cinder Queen took every crown there was.",5.6],["You left with a patched shirt and a good stick.",5.6],
+	["Then someone small decided you were his.",6.4],["Past the last hill lay a valley nobody had claimed.",6.0]]
 var mill_turn:=0.0
 var fetch:={}
 var inside:=false
@@ -130,6 +134,8 @@ func reset(world):
 	bits.clear()
 	marks.clear()
 	fetch={}
+	tale={}
+	guide={}
 	duel={}
 	inside=false
 	flow=false
@@ -293,6 +299,12 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if frozen and frame_time<0.066:
 		return
 	frame_time=0
+	if not tale.is_empty():
+		tale.t+=dt
+		if tale.t>=TALE[tale.n][1] and game and not tale.get("over",false): game.next_picture()
+		queue_redraw()
+		glow.queue_redraw()
+		return
 	mill_turn+=dt*0.62*wind()
 	drift(dt)
 	own_line[1]+=dt
@@ -625,6 +637,10 @@ func _draw():
 	draw_set_transform(Vector2.ZERO)
 	if not c:
 		draw_title()
+	elif not tale.is_empty():
+		draw_tale()
+		if not passing.is_empty(): draw_passage()
+		return
 	elif not duel.is_empty():
 		draw_duel(jolt)
 	elif c.battle.active or linger:
@@ -634,6 +650,8 @@ func _draw():
 	else:
 		draw_wild()
 	draw_marks()
+	if c and game and guide.has("at") and over() and game.book.page=="" and passing.is_empty() and action_time<=0:
+		beacon()
 	if c and game and game.near and game.near.kind!="dog" and game.book.page=="" and passing.is_empty() and action_time<=0 and not c.battle.active and not linger:
 		pointer(game.near)
 	if banner_time>0 and selected<0:
@@ -653,6 +671,103 @@ func draw_title():
 	puppet.draw(self,art.dog("Idle",elapsed),Vector2(395,600),96,"pup","Idle",1.0,Color.WHITE,0,0,1.0)
 	actor(art.outfit(1,"Patched shirt"),Vector2(1010,590),228,"her","Idle")
 	sprite(art.part("logo"),Vector2(645,316+sin(elapsed*1.7)*6),Vector2(495,267),sin(elapsed)*0.02)
+
+## The goal of the moment, marked in the world, or an arrow at the edge of the screen that points the way.
+func beacon():
+	if game.near and game.near.at.distance_to(guide.at)<30: return
+	var at:=to_screen(guide.at)
+	var view:=Rect2(-margin.x+110,130,1060+margin.x*2,440)
+	var gold:=Color("ffd15c")
+	if view.has_point(at-Vector2(0,40)):
+		if guide.get("tap",false):
+			for i in 2:
+				var k:=fposmod(elapsed*0.8+i*0.5,1.0)
+				draw_arc(at-Vector2(0,66)*magnify,(12+58*k)*magnify,0,TAU,40,Color(1,0.97,0.8,1.0-k),7*(1-k)+2,true)
+		else:
+			draw_set_transform(at,0,Vector2(1,0.42))
+			draw_arc(Vector2.ZERO,(46+5*sin(elapsed*4))*magnify,0,TAU,40,Color(gold,0.75),5,true)
+		draw_set_transform(at-Vector2(0,guide.get("tall",100)*magnify+34+12*absf(sin(elapsed*3.2))))
+		for part in [[INK,1.32],[gold,1.0]]:
+			var z: float=part[1]
+			draw_colored_polygon(PackedVector2Array([Vector2(-10,-44)*z,Vector2(10,-44)*z,Vector2(10,-20)*z,Vector2(24,-20)*z,Vector2(0,6)*z,Vector2(-24,-20)*z,Vector2(-10,-20)*z]) if z==1.0 else PackedVector2Array([Vector2(-16,-50),Vector2(16,-50),Vector2(16,-26),Vector2(35,-26),Vector2(0,14),Vector2(-35,-26),Vector2(-16,-26)]),part[0])
+		draw_set_transform(Vector2.ZERO)
+		return
+	var edge:=at.clamp(view.position,view.end)
+	var way:=(at-edge).angle()
+	draw_circle(edge,31,INK,true,-1,true)
+	draw_circle(edge,27,gold,true,-1,true)
+	draw_set_transform(edge+Vector2.from_angle(way)*(4+4*sin(elapsed*5)),way)
+	draw_colored_polygon(PackedVector2Array([Vector2(-11,-7),Vector2(1,-7),Vector2(1,-15),Vector2(17,0),Vector2(1,15),Vector2(1,7),Vector2(-11,7)]),INK)
+	draw_set_transform(Vector2.ZERO)
+
+## ---- the opening scene: four pictures, one line each
+
+func draw_tale():
+	var n: int=tale.n
+	var t: float=tale.t
+	var long: float=TALE[n][1]
+	var full:=Rect2(-margin-Vector2(60,60),Vector2(1280,720)+margin*2+Vector2(120,120))
+	var me=art.outfit(c.court.state.portrait,"Patched shirt")
+	match n:
+		0:
+			backdrop("Blight",-t*7,Vector2(sin(elapsed*31),cos(elapsed*27))*(2.0 if t>1.6 and t<3.4 else 0.0))
+			living_air("Blight")
+			ambient=Color(0.55,0.38,0.52)
+			for i in 6:
+				facing["run%d"%i]=-1.0
+				actor(art.frame([10,37,4,39,35,9][i]),Vector2(1330-t*(150+i*9)-i*105,560+i%3*34),136,"run%d"%i,"Running")
+			ambient=Color(1,0.86,0.84)
+			facing["queen"]=-1.0
+			puppet.manner=""
+			puppet.draw(self,art.frame(19),Vector2(960-t*62,392-34*sin(t*1.5)),372,"queen","Casting",-1.0,Color(1,0.9,0.86))
+			lamp(Vector2(850-t*62,250),230+40*sin(elapsed*13),Color(1,0.36,0.10,0.55))
+			motes(40,Color(1,0.5,0.15,0.95),-120,5.0,true)
+		1:
+			backdrop("Snowlands",-t*9,Vector2.ZERO)
+			living_air("Snowlands")
+			ambient=Color(0.92,0.95,1.0)
+			facing["me"]=1.0
+			actor(me,Vector2(250+t*78,592),196,"me","Walking")
+			held("stick",196,1)
+			weather_fx("Snow",0.10)
+		2:
+			backdrop("Forest",-t*4,Vector2.ZERO)
+			ambient=Color(0.86,0.86,1.0)
+			facing["me"]=1.0
+			sprite(art.piece("campfire"),Vector2(640,612),Vector2(118,118),0,ambient)
+			flame(Vector2(640,596),30)
+			actor(me,Vector2(500,596),196,"me","Sad" if t<3.6 else "Celebrating" if t<4.6 else "Idle")
+			var k:=clampf((t-1.0)/2.2,0,1)
+			facing["pup"]=-1.0
+			puppet.manner=""
+			puppet.draw(self,art.dog("Running" if k<1 else "Idle",3.0),Vector2(lerpf(1340,742,k*(2-k)),616),112,"pup","Running" if k<1 else "Playing" if t<4.4 else "Idle",-1.0,ambient,0,0,1.0)
+			if t>3.4:
+				for i in 5:
+					var h:=fposmod((t-3.4)*0.42+i*0.21,1.0)
+					sprite(art.icon(12),Vector2(660+i*26+10*sin(t*3+i),520-150*h),Vector2.ONE*(34-10*h),0,Color(1,1,1,minf(1,(1-h)*2)))
+			weather_fx("Rain",0.22)
+		3:
+			backdrop("Grasslands",-t*5,Vector2.ZERO)
+			living_air("Grasslands")
+			ambient=Color(1.0,0.96,0.88)
+			lamp(Vector2(980,330),300,Color(1,0.76,0.36,0.34))
+			var x:=minf(300+t*92,600)
+			var on:=x<600
+			facing["me"]=1.0
+			facing["pup"]=1.0
+			puppet.manner=""
+			puppet.draw(self,art.dog("Running" if on else "Idle",3.0),Vector2(x+128,612),104,"pup","Walking" if on else "Idle",1.0,ambient,0,0,1.0)
+			actor(me,Vector2(x,594),196,"me","Walking" if on else "Idle")
+			held("stick",196,1)
+	# from dark to dark
+	var veil_:=1.0-clampf(t/0.6,0,1)*clampf((long-t)/0.5,0,1)
+	if n==TALE.size()-1: veil_=1.0-clampf(t/0.6,0,1)
+	draw_rect(full,Color(0.07,0.035,0.08,veil_))
+	draw_rect(Rect2(full.position,Vector2(full.size.x,60+margin.y+78)),Color(0.07,0.035,0.08))
+	draw_rect(Rect2(full.position.x,622,full.size.x,full.end.y-622),Color(0.07,0.035,0.08))
+	if game and is_instance_valid(game.book.tale_line):
+		game.book.tale_line.text=TALE[n][0]
+		game.book.tale_line.modulate.a=clampf((t-0.5)/0.7,0,1)*(clampf((long-t)/0.4,0,1) if n<TALE.size()-1 else 1.0)
 
 func pointer(n:Dictionary):
 	var at: Vector2=to_screen(n.at) if over() else n.at

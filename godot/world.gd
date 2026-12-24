@@ -17,6 +17,7 @@ var pending:=""
 var foot:=0.0
 var joystick:=false
 var vibration:=true
+var opening:=false          # tests ask for the opening scene themselves
 var fluid:=false            # up to 120 pictures a second on screens that can show them
 var buzzed:=0
 var stepped:=0
@@ -125,6 +126,35 @@ func enter(game):
 	update_audio()
 	print("TK_ENTER ",c.world.mode," slot=",c.slot," farm=",c.town.level("Farm")," army=",c.realms.army)
 
+## ---- the opening scene
+
+func begin_tale():
+	stage.tale={"n":0,"t":0.0}
+	book.show_page("Tale")
+	print("TK_TALE begin")
+
+func next_picture():
+	if stage.tale.is_empty() or stage.tale.get("over",false):
+		return
+	if stage.tale.n>=stage.TALE.size()-1:
+		end_tale()
+	elif stage.tale.t>0.5:
+		stage.tale={"n":stage.tale.n+1,"t":0.0}
+
+## Out of the picture and into the valley, walking up the road from the south.
+func end_tale():
+	if stage.tale.is_empty() or stage.tale.get("over",false):
+		return
+	stage.tale["over"]=true
+	stage.passage(func():
+		stage.tale={}
+		c.player.pos=stage.town.opening(Vector2(1275,1215))
+		c.player.dog=stage.town.opening(Vector2(1240,1235))
+		stage.camera=c.player.pos
+		book.show_page("")
+		go(Vector2(1235,1010),"")
+		print("TK_TALE over"))
+
 func store_game(announce:=false):
 	if c and not c.protected and c.slot>=0:
 		var ok: bool=archive.save(c,c.slot)
@@ -163,7 +193,7 @@ func update_audio():
 			song="winter"
 		if c.world.regions[c.world.place].biome=="Blight":
 			song="ink"
-		if book.page in ["Court","Chronicle","Family","Audience","Quests"]:
+		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale"]:
 			song="story"
 		if c.battle.active or c.combat.active:
 			song="battle" if c.battle.kind!="Boss" else "boss"
@@ -261,7 +291,7 @@ func _process(delta):
 		destination=trail[0]
 		if was.distance_to(destination)<5: trail.clear()
 	var step: Vector2=trail[0] if trail.size()>0 else destination
-	stage.tick(minf(delta,0.08),step,frozen and book.page!="Audience" and stage.duel.is_empty())
+	stage.tick(minf(delta,0.08),step,frozen and not book.page in ["Audience","Tale"] and stage.duel.is_empty())
 
 	# Leaning on a wall is not walking: give up politely, or use what is within arm's reach.
 	if c and stage.going and not active_stick and stage.passing.is_empty():
@@ -475,7 +505,6 @@ func finish_work():
 	var amount: int=c.gather(what)
 	stage.rise("+%d %s"%[amount,what],spot-Vector2(40,120),Color("fff0b0"),32)
 	book.fly(["gold","food","wood","stone"].find(what),stage.to_screen(spot-Vector2(0,50)) if stage.over() else spot-Vector2(0,50),amount)
-	book.toast("+%d %s   •   +4 XP"%[amount,what])
 	sound.cue({"wood":"wood","stone":"stone","food":"food"}[what])
 	print("TK_GATHER ",what)
 

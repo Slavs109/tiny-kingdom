@@ -31,6 +31,8 @@ Measured against the expansion brief. **Tested** means automated tests cover it.
 | 32 | Sound | Done | Eight tracks, three ambiences, effects, three volume controls |
 | 33, 35 | Saves, tests, Android | See PROJECT_STATE.md | |
 
+The screen starts almost empty. A goal card at the top says the next thing to do and the world marks where it is; Build, World and Kingdom appear when there is a use for them, and Kingdom leads to the market, company, court, journal, ruler and companions. A new reign opens with four short pictures that can be skipped.
+
 New kingdoms start with nothing: no goods, buildings or people. Settlers arrive by themselves once there is a roof and food.
 
 Controls: tap or joystick to walk, and one round action button that uses whatever is nearest (trees, rocks, bushes, river, people, animals, fires, doors, monsters). Doors, fights and journeys share one transition, `passage()` in `theatre.gd`; dungeon fights begin and end where everybody stands.
