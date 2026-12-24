@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/dante.webp-f958408033c0360ae94f299fa7e56de6.c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.83
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
