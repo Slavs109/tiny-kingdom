@@ -53,6 +53,9 @@ var under: Array=[]         # what it rests on
 var push:=Vector2.ZERO
 const STICK:=Vector2(126,497)
 const ACT:=Vector2(1166,512)
+## In battle the right thumb has three pads. [where, how big]
+const PADS={"strike":[Vector2(1150,522),74.0],"guard":[Vector2(996,588),52.0],"dodge":[Vector2(1016,462),47.0]}
+var guard_finger:=-1
 var trail:=PackedVector2Array()     # the way round to where we are going
 var stuck:=0.0
 
@@ -265,8 +268,10 @@ func _process(delta):
 	if c and not frozen:
 		autosave+=delta
 		if c.battle.active:
+			c.battle.steer=stick if active_stick else Vector2.ZERO
+			if guard_finger<0: c.battle.guarding=false
 			if stage.hold<=0:          # a heavy blow stops everything for a blink
-				tick_bank+=minf(delta,0.25)
+				tick_bank+=minf(delta,0.25)*stage.pace()
 			while tick_bank>=1.0/30:
 				c.battle.step(c,1.0/30)
 				tick_bank-=1.0/30
@@ -677,6 +682,22 @@ func pads(event) -> bool:
 				book.press_action()
 				act()
 				return true
+			"strike":
+				act_finger=id
+				book.press_pad("strike")
+				c.battle.command(c,"Strike")
+				return true
+			"dodge":
+				act_finger=id
+				book.press_pad("dodge")
+				if c.battle.command(c,"Dodge"): buzz(18,0.4)
+				c.battle.take_hand()
+				return true
+			"guard":
+				guard_finger=id
+				book.press_pad("guard")
+				c.battle.block(true)
+				return true
 		return false
 	if id==stick_finger:
 		if up:
@@ -689,18 +710,38 @@ func pads(event) -> bool:
 			active_stick=true
 			push_stick(event.position)
 		return true
+	if id==guard_finger:
+		if up:
+			guard_finger=-1
+			if c: c.battle.guarding=false
+		return true
 	if id==act_finger:
 		if up: act_finger=-1
 		return true
 	return false
 
 func push_stick(at:Vector2):
-	stick=((book.transform.affine_inverse()*at-STICK)/58).limit_length()
+	stick=((book.transform.affine_inverse()*at-stick_at())/58).limit_length()
+
+## Wide phones have room at the sides: in a fight the thumbs get it.
+func aside() -> float:
+	return minf(stage.margin.x*0.72,96.0) if c and c.battle.active else 0.0
+
+func stick_at() -> Vector2:
+	return STICK+(Vector2(-aside(),32) if c and c.battle.active else Vector2.ZERO)
+
+func pad_at(what:String) -> Vector2:
+	return PADS[what][0]+Vector2(aside(),0)
 
 func on_pad(at:Vector2) -> String:
-	if not c or book.page!="" or c.battle.active or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
+	if not c or book.page!="" or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
 		return ""
 	var p: Vector2=book.transform.affine_inverse()*at
+	if c.battle.active:
+		if p.distance_to(stick_at())<100: return "stick"
+		for what in PADS:
+			if p.distance_to(pad_at(what))<PADS[what][1]+6: return what
+		return ""
 	if joystick and stage.parlor.is_empty() and p.distance_to(STICK)<92:
 		return "stick"
 	if stage.over() or not stage.parlor.is_empty(): return ""
@@ -732,7 +773,7 @@ func _unhandled_input(event):
 				stage.drift_v=Vector2.ZERO
 				under=hit_at(event.position-stage.position) if stage.over() else []
 				if c.battle.active:
-					choose(event.position-stage.position)
+					choose((event.position-stage.position)/stage.scale)
 					press=Vector2.INF
 			elif not stage.grab.is_empty():
 				press=Vector2.INF
@@ -747,6 +788,14 @@ func _unhandled_input(event):
 
 func choose(point:Vector2):
 	if c.battle.active:
+		c.battle.hands=0
+		for f in c.battle.fighters:       # a tap on an enemy: that one
+			if f.side==1 and f.hp>0 and Rect2(f.at-Vector2(60,170 if f.role!="boss" else 260),Vector2(120,190 if f.role!="boss" else 280)).has_point(point):
+				c.battle.quarry=f.id
+				if c.battle.order in ["Move","Hold"]: c.battle.order="Advance"
+				stage.bits.append([f.at-Vector2(0,40),Vector2.ZERO,0.35,0.35,"ring",90.0,0.0])
+				return
+		c.battle.quarry=-1
 		c.battle.target=point.clamp(Vector2(80,c.battle.TOP),Vector2(1200,c.battle.LOW))
 		c.battle.order="Move"
 		stage.bits.append([c.battle.target,Vector2.ZERO,0.35,0.35,"ring",70.0,0.0])

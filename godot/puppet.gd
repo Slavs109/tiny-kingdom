@@ -29,6 +29,10 @@ const POSES={
 	"Kneeling":[0.0,0.0,0.03,1.0,-0.08,0.0,0.01,1.8,0.0,0.0],
 	"Dancing":[0.55,7.0,0.0,1.02,0.0,0.0,0.07,7.0,0.0,0.07],
 	"Embrace":[0.0,0.0,0.07,1.0,0.05,0.0,0.012,1.6,0.0,0.0],
+	"Ready":[0.0,0.0,0.045,0.965,0.03,0.02,0.022,4.7,0.0,0.014],
+	"Crouched":[0.0,0.0,0.13,0.84,0.02,-0.05,0.012,9.0,0.0,0.0],
+	"Staggered":[0.0,0.0,-0.17,0.95,-0.12,-0.03,0.07,7.5,-0.10,0.0],
+	"Leaping":[0.7,3.0,0.22,1.07,-0.05,0.10,0.0,1.0,0.16,0.0],
 	"Fallen":[0.0,0.0,0.0,0.94,0.0,0.0,0.0,1.0,1.45,0.0]}
 var state:={}
 var indices:=PackedInt32Array()
@@ -71,7 +75,7 @@ func recall(key, face:float, pose:String) -> Dictionary:
 	var dt:=clampf(now-s.seen,0.0,0.1)
 	s.seen=now
 	var goal: Array=POSES.get(pose,POSES.Idle)
-	var k:=1.0-exp(-dt*(16.0 if pose in ["Dodging","Fallen","Casting"] else 8.5))
+	var k:=1.0-exp(-dt*(16.0 if pose in ["Dodging","Fallen","Casting","Blocking","Leaping","Staggered"] else 9.5))
 	var p: Array=s.p
 	for i in 10:
 		p[i]+=(goal[i]-p[i])*k
@@ -93,6 +97,8 @@ var tex_id:=0
 var gait:=1.0
 ## What is in the hand decides how the arm works.
 var manner:=""
+## Which way a blow in battle travels: down, up, spin, thrust and the ways of wild things.
+var style:=""
 
 ## One blow from 0 to 1: a slow wind-up with a held breath, a fast strike, a bounce, and back to rest.
 func strike(t:float) -> float:
@@ -101,6 +107,24 @@ func strike(t:float) -> float:
 		"broom","net": return 0.55*sin(t*TAU*2.0)
 		"basket","sack": return 0.62*sin(t*PI)*(0.8+0.2*sin(t*TAU*2.0))
 		"rod": return -0.45*smoothstep(0.0,0.2,t)+0.75*smoothstep(0.2,0.34,t)-0.30*smoothstep(0.6,1.0,t)
+	match style:
+		"up":        # the back stroke: low first, then up and across
+			if t<0.38: return 0.80*smoothstep(0.0,0.30,t)
+			if t<0.53: return lerpf(0.80,-0.95,pow((t-0.38)/0.15,1.6))
+			return -0.95*(1.0-smoothstep(0.62,1.0,t))
+		"spin","whirl":
+			if t<0.34: return -1.15*smoothstep(0.0,0.34,t)
+			if t<0.52: return lerpf(-1.15,1.35,pow((t-0.34)/0.18,1.7))
+			return 1.35*(1.0-smoothstep(0.66,1.0,t))
+		"slam","cleave","sweep":
+			if t<0.36: return -1.25*smoothstep(0.0,0.36,t)
+			if t<0.42: return -1.25-0.08*sin(t*160.0)
+			if t<0.51: return lerpf(-1.25,1.45,pow((t-0.42)/0.09,2.0))
+			return 1.45*(1.0-smoothstep(0.70,1.0,t))
+		"thrust":
+			if t<0.36: return -0.5*smoothstep(0.0,0.36,t)
+			if t<0.50: return lerpf(-0.5,0.7,pow((t-0.36)/0.14,2.0))
+			return 0.7*(1.0-smoothstep(0.58,1.0,t))
 	if t<0.30: return -0.85*smoothstep(0.0,0.30,t)
 	if t<0.40: return -0.85-0.06*sin((t-0.30)/0.10*PI)
 	if t<0.53:

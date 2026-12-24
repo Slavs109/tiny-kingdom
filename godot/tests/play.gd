@@ -228,6 +228,37 @@ func thumbs(c):
 	w.act()
 	await process_frame
 	expect(c.battle.active and c.battle.fighters[0].at.distance_to(stood)<2,"The fight starts where he stands")
+	# both thumbs: walk, guard, strike
+	var me: Dictionary=c.battle.fighters[0]
+	for f in c.battle.fighters:
+		if f.side==1:
+			f.hp=400
+			f.max=400
+	await create_timer(1.2).timeout
+	pad=w.book.transform
+	await finger(1,pad*w.pad_at("guard"),true)
+	expect(c.battle.guarding and c.battle.hands>0,"Holding the guard")
+	await finger(1,pad*w.pad_at("guard"),false)
+	await process_frame
+	expect(not c.battle.guarding,"And lowering it")
+	var began: float=me.at.x
+	await finger(0,pad*w.stick_at(),true)
+	var walk:=InputEventScreenDrag.new()
+	walk.index=0
+	walk.position=pad*(w.stick_at()+Vector2(-56,0))
+	root.push_input(walk,true)
+	await create_timer(0.5).timeout
+	expect(me.at.x<began-40,"Walks where the thumb points (%d)"%int(me.at.x-began))
+	await finger(0,pad*w.stick_at(),false)
+	me.at=c.battle.nearest(me).at-Vector2(80,0)
+	await finger(1,pad*w.pad_at("strike"),true)
+	await finger(1,pad*w.pad_at("strike"),false)
+	await create_timer(0.7).timeout
+	expect(int(me.get("chain",0))>0,"The strike lands")
+	await finger(1,pad*w.pad_at("dodge"),true)
+	await finger(1,pad*w.pad_at("dodge"),false)
+	expect(c.battle.roll>0,"Dodges")
+	me.hp=me.max
 	for f in c.battle.fighters:
 		if f.side==1: f.hp=1
 	for i in 900:
@@ -274,6 +305,10 @@ func press(title:String):
 		expect(false,"Missing button "+title)
 		return
 	var btn: Button=w.book.menu_buttons[title]
+	if is_instance_valid(w.book.scroll) and w.book.scroll.is_ancestor_of(btn):
+		w.book.scroll.ensure_control_visible(btn)
+		await process_frame
+		await process_frame
 	var pt:=btn.get_global_rect().get_center()
 	await tap(pt.x/12.8,pt.y/7.2)
 
@@ -367,7 +402,9 @@ func start():
 	expect(w.book.page=="Dante","Companions")
 	await press("Play fetch")
 	expect(c.player.bond==30 and w.book.page=="" and not w.stage.fetch.is_empty(),"Fetch is played out in the world")
-	await create_timer(6).timeout
+	for i in 90:       # however crowded the square is, the game always ends
+		if w.stage.fetch.is_empty(): break
+		await create_timer(0.1).timeout
 	expect(w.stage.fetch.is_empty(),"Dante brought it back")
 	w.meet(0)
 	await create_timer(1.5).timeout
@@ -401,7 +438,7 @@ func start():
 	await press("Company")
 	await press("Army")
 	expect(w.book.page=="Army","Army from Company")
-	await tap(70,64)
+	await press("Infantry")
 	expect(c.realms.army==5,"Recruited five")
 	w._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	w.sound.shutdown()

@@ -21,10 +21,27 @@ const Pets=preload("res://pets.gd")
 const TOP:=452.0
 const LOW:=584.0
 const SWING:=0.5
+const LEFT:=130.0
+const RIGHT:=1000.0
 ## Only for the picture on screen. Never saved.
 var events: Array=[]
 var pet_wait:={}
 var ward:=0.0
+
+## ---- the ruler's own hands. What the thumbs are doing is never saved.
+var steer:=Vector2.ZERO
+var hands:=0.0             # how long since the player last did something; then he fights on alone
+var pressed:=0.0           # a strike asked for a moment too early is remembered
+var guarding:=false
+var guard_time:=0.0
+var quarry:=-1
+const HANDS:=4.0
+const PARRY:=0.22
+## How the wild things fight: manner, wind-up, weight of the blow, rest after it.
+const STYLE={16:["pounce",0.46,1.05,1.25],17:["cut",0.42,1.0,1.0],18:["slam",0.86,1.7,2.0],20:["dart",0.30,0.72,0.74],
+	21:["cleave",0.66,1.4,1.5],23:["rush",0.40,1.0,1.1],46:["slam",0.95,1.8,2.2]}
+## Three blows in a row: [weight, whole length, moment it lands]
+const COMBO=[[0.55,0.30,0.11],[0.62,0.30,0.11],[1.25,0.46,0.17]]
 
 func spawn(side:int, title:String, art:int, hp:int, hit:int, reach:int, speed:int, role:String, index:int=-1):
 	var n:=0
@@ -63,6 +80,11 @@ func begin(c, mission:String, rival:int=-1):
 	events.clear()
 	pet_wait.clear()
 	ward=0
+	steer=Vector2.ZERO
+	hands=0
+	pressed=0
+	guarding=false
+	quarry=-1
 	target=Vector2(585,528)
 	morale=c.world.morale
 	var region: Dictionary=c.world.regions[c.world.place]
@@ -80,7 +102,7 @@ func begin(c, mission:String, rival:int=-1):
 		var h: Dictionary=c.heroes.roster[i]
 		if not h.party or h.fate!="Active" or h.hp<=0:
 			continue
-		var art: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":9,"Alchemist":7}.get(h["class"],12)
+		var art: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":39,"Warrior":40,"Alchemist":7}.get(h["class"],12)
 		var gear: int=5+4*h.get("tier",0) if h.weapon!="Training weapon" and h.get("durability",100)>0 else 0
 		spawn(0,h.name,art,h.hp,10+h.level*3+h.skills.size()*3+gear+h.bond/20,260 if art in [13,14,38,44,7] else 68,108,"hero",i)
 	for ally in c.realms.realms:
@@ -143,7 +165,7 @@ func command(c, action:String) -> bool:
 			cooldown=4
 			for f in fighters:
 				if f.side==1 and f.hp>0:
-					missiles.append({"from":Vector2(f.at.x-85,110),"to":f.id,"damage":35 if "Starfall" in c.player.skills else 18,"magic":true})
+					missiles.append({"from":Vector2(f.at.x-150-f.id%3*30,40-f.id%4*70),"to":f.id,"damage":35 if "Starfall" in c.player.skills else 18,"magic":true,"star":true})
 					if "Wildfire" in c.player.skills:
 						f.burn=4
 			sound="spell"
@@ -151,9 +173,20 @@ func command(c, action:String) -> bool:
 		"Dodge":
 			if roll>0:
 				return false
-			roll=1.5
-			events.append(["dust",fighters[0].at])
-			fighters[0]["dash"]=0.24
+			var me: Dictionary=fighters[0]
+			if me.get("stun",0.0)>0 or me.hp<=0:
+				return false
+			roll=0.9
+			var way:=steer.normalized() if steer.length()>0.25 else Vector2(-me.get("face",1.0),0)
+			me["dash"]=0.24
+			me["way"]=Vector2(way.x,way.y*0.6)
+			me.erase("blow")
+			me.swing=0.0
+			events.append(["dust",me.at])
+			sound="step"
+		"Strike":
+			pressed=0.28
+			take_hand()
 		"Pet Dante","Pet friend":
 			return pet_move(c,Pets.party(c)[0 if action=="Pet Dante" else -1])
 		"Advance","Hold","Charge","Rally":
@@ -193,14 +226,18 @@ func pet_move(c, name:String) -> bool:
 	var power: float=skill[3]*(1.0+0.3*Pets.stage(c,name))
 	pet_wait[name]=9.0
 	me["swing"]=SWING
+	me["len"]=SWING
+	me["wind"]=SWING*0.5
+	me.erase("blow")
 	events.append(["shout",me.at,skill[0]])
 	var foes:=fighters.filter(func(f):return f.side==1 and f.hp>0)
 	foes.sort_custom(func(a,b):return me.at.distance_squared_to(a.at)<me.at.distance_squared_to(b.at))
 	match skill[2]:
 		"stun":
 			for f in foes:
-				f.delay=maxf(f.delay,0)+skill[3]
-				f.erase("blow")
+				f.delay=maxf(f.delay,0)
+				f["stun"]=float(skill[3])
+				drop(f)
 				events.append(["stun",f.at])
 		"guard":
 			ward=power
@@ -215,7 +252,7 @@ func pet_move(c, name:String) -> bool:
 		"strike":
 			if foes:
 				events.append(["leap",me.at,foes[0].at,me.id])
-				wound(foes[0],roundi(power))
+				wound(foes[0],roundi(power),Vector2(signf(foes[0].at.x-me.at.x),0),true)
 		"burn":
 			if foes:
 				foes[0].burn=5
@@ -223,10 +260,9 @@ func pet_move(c, name:String) -> bool:
 				wound(foes[0],roundi(power))
 		"push":
 			for f in foes:
-				if f.role!="keep":
-					f.at.x=minf(1210,f.at.x+110)
 				events.append(["dust",f.at])
-				wound(f,roundi(power))
+				wound(f,roundi(power),Vector2(1,0),true)
+				if f.role!="keep": f["knock"]=Vector2(820 if f.role!="boss" else 300,0)
 		"wave":
 			for f in foes:
 				events.append(["fire" if name=="Cinder" else "burst",f.at])
@@ -234,19 +270,76 @@ func pet_move(c, name:String) -> bool:
 	sound="bark" if name=="Dante" else "crash"
 	return true
 
-func wound(f:Dictionary, amount:int):
+## The player has touched something: from now on the ruler does only what he is told.
+func take_hand():
+	if hands<=0:
+		quarry=-1
+	hands=HANDS
+	if order=="Move":
+		order="Advance"
+
+func block(on:bool):
+	if on and not guarding:
+		guard_time=0
+	guarding=on
+	take_hand()
+
+func wound(f:Dictionary, amount:int, way:=Vector2.ZERO, heavy:=false):
 	if f.hp<=0:
 		return
 	f.hp=maxi(0,f.hp-amount)
 	f.hurt=0.19
 	marks.append({"at":f.at,"amount":amount,"life":0.6})
-	events.append(["hit",f.at,amount,f.side])
+	events.append(["hit",f.at,amount,f.side,heavy or f.hp==0,way,f.id])
+	if f.speed>0:
+		f["knock"]=f.get("knock",Vector2.ZERO)+way*(330.0 if f.hp==0 else (250.0 if heavy else 95.0))*(0.22 if f.role=="boss" else 1.0)
+		if heavy and f.role!="boss" and f.hp>0:
+			f["stun"]=maxf(f.get("stun",0.0),0.42 if f.role!="ruler" else 0.2)
+			drop(f)
 	if f.hp==0:
-		f.fall=0.9
-		events.append(["fall",f.at])
+		f.fall=1.3
+		drop(f)
+		events.append(["fall",f.at,f.id])
 		if f.side==0:
 			morale=maxi(0,morale-12)
 	sound="sword"+str(1+int(time*10)%3)
+
+## A blow that was on its way is not coming any more.
+func drop(f:Dictionary):
+	f.erase("blow")
+	f.erase("zones")
+	f.swing=0.0
+
+## Whatever is aimed at the ruler has to get past his feet and his guard first.
+func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
+	if roll>0.5:
+		events.append(["miss",f.at])
+		rouse(f,10)
+		return false
+	if guarding and f.get("stun",0.0)<=0:
+		if guard_time<PARRY:
+			events.append(["parry",f.at+Vector2(26*f.get("face",1.0),0)])
+			rouse(f,25)
+			sound="anvil"
+			if by is Dictionary and by.get("reach",0)<=100 and by.role!="keep":
+				by["stun"]=1.3 if by.role!="boss" else 0.6
+				by["knock"]=-way*180.0
+				drop(by)
+			return false
+		amount=maxi(1,ceili(amount*0.3))
+		events.append(["block",f.at+Vector2(26*f.get("face",1.0),0)])
+		rouse(f,5)
+		f["knock"]=f.get("knock",Vector2.ZERO)+way*(170.0 if heavy else 80.0)
+		f.hp=maxi(0,f.hp-amount)
+		sound="anvil"
+		if f.hp>0:
+			return true
+		f.hp=1
+	wound(f,amount,way,heavy)
+	return true
+
+func rouse(f:Dictionary, amount:float):
+	f["fury"]=clampf(f.get("fury",0.0)+amount,0,100)
 
 func step(c, dt:float):
 	if not active:
@@ -259,6 +352,11 @@ func step(c, dt:float):
 		pet_wait[name]=maxf(0,pet_wait[name]-dt)
 	roll=maxf(0,roll-dt)
 	cooldown=maxf(0,cooldown-dt)
+	pressed=maxf(0,pressed-dt)
+	guard_time+=dt
+	if steer!=Vector2.ZERO or guarding:
+		take_hand()
+	hands=maxf(0,hands-dt)
 	for i in range(marks.size()-1,-1,-1):
 		marks[i].life-=dt
 		if marks[i].life<=0:
@@ -266,167 +364,429 @@ func step(c, dt:float):
 	var alive:=[0,0]
 	var summons: Array=[]
 	for f in fighters:
+		var stood: float=f.at.x
 		f.hurt=maxf(0,f.hurt-dt)
 		f.swing=maxf(0,f.swing-dt)
 		f.fall=maxf(0,f.fall-dt)
+		f["stun"]=maxf(0,f.get("stun",0.0)-dt)
 		f.moving=false
-		if f.hp<=0:
+		if f.hp>0:
+			alive[f.side]+=1
+			var want:=think(c,f,dt,summons)
+			var speed: Vector2=f.get("vel",Vector2.ZERO)
+			f["vel"]=speed.move_toward(want,dt*(1700.0 if f.role=="ruler" else 760.0))
+			f.moving=f.vel.length()>16
+			f.at+=f.vel*dt
+		var knock: Vector2=f.get("knock",Vector2.ZERO)
+		if knock!=Vector2.ZERO:
+			f.at+=knock*dt
+			f["knock"]=knock*exp(-7.5*dt) if knock.length()>6 else Vector2.ZERO
+		if f.speed>0:
+			# Nobody is knocked out of the picture, or in under the player's thumbs.
+			f.at=f.at.clamp(Vector2(minf(stood,LEFT),TOP),Vector2(maxf(stood,RIGHT),LOW))
+	for code in summons:
+		spawn(0,"Familiar",code,35,8,64,128,"summon")
+	fly(dt)
+	# The last one is given time to fall before anybody cheers.
+	var lost: bool=alive[0]==0 or fighters[0].hp<=0 or morale<=0 or time>150
+	if lost or alive[1]==0:
+		if not fighters[0].has("ending"):
+			fighters[0]["ending"]=0.0
+			events.append(["end",fighters[0].at,not lost])
+		fighters[0].ending+=dt
+		if fighters[0].ending>0.85:
+			finish(c,not lost)
+
+func fly(dt:float):
+	for i in range(missiles.size()-1,-1,-1):
+		var m: Dictionary=missiles[i]
+		var gone:=true
+		for foe in fighters:
+			if foe.id==m.to:
+				gone=false
+				var end: Vector2=foe.at-Vector2(0,35)
+				m.from=m.from.move_toward(end,dt*(760.0 if m.get("star",false) else 560.0))
+				if m.from.distance_to(end)<4 or foe.hp==0:
+					missiles.remove_at(i)
+					var way:=Vector2(signf(end.x-m.get("start",m.from-Vector2(1 if foe.side else -1,0)).x),0)
+					if foe.hp>0:
+						events.append(["splash",end,m.magic,m.get("star",false)])
+					if foe.role=="ruler" and foe.hp>0:
+						var shooter=null
+						for f in fighters:
+							if f.id==m.get("by",-1): shooter=f
+						var turned:=guarding and guard_time<PARRY and roll<=0.5
+						reach_ruler(foe,shooter,m.damage,way,false)
+						if turned and shooter!=null and shooter.hp>0:      # caught in time, it goes back where it came from
+							missiles.append({"from":end,"to":shooter.id,"damage":m.damage,"magic":m.magic,"start":end,"by":foe.id})
+					else:
+						wound(foe,m.damage,way,m.get("star",false))
+				break
+		if gone:
+			missiles.remove_at(i)
+
+func nearest(f:Dictionary) -> Dictionary:
+	var near:={}
+	var best:=INF
+	for e in fighters:
+		if e.side==f.side or e.hp<=0:
 			continue
-		f.at.y=clampf(f.at.y,TOP,LOW)
-		if f.get("dash",0.0)>0:
-			f["dash"]=maxf(0,f.dash-dt)
-			f.at.x=maxf(80,f.at.x-105*dt/0.24)
-		alive[f.side]+=1
-		f.delay-=dt
-		var near={}
-		var best:=INF
+		var d: float=f.at.distance_to(e.at)
+		if e.id==f.get("aim",-1): d-=44          # nobody changes his mind for a step's difference
+		if f.role=="ruler" and e.id==quarry: d-=900
+		if d<best:
+			best=d
+			near=e
+	return near
+
+## Where this fighter would like to be going, and whether it is time to swing. Returns the wished-for speed.
+func think(c, f:Dictionary, dt:float, summons:Array) -> Vector2:
+	f.delay-=dt
+	if f.get("dash",0.0)>0:
+		f["dash"]=maxf(0,f.dash-dt)
+		f["vel"]=f.get("way",Vector2.LEFT)*560.0
+		return f.vel
+	var near:=nearest(f)
+	if near.is_empty() or fighters[0].has("ending"):
+		return Vector2.ZERO
+	f["aim"]=near.id
+	apart(f,dt)
+	if f.stun>0:
+		return Vector2.ZERO
+	if f.side==1 and f.at.x>RIGHT+8 and f.speed>0 and f.swing<=0:
+		return Vector2(-f.speed*1.3,0)
+	var way: Vector2=near.at-f.at
+	var best:=way.length()
+	var by_hand: bool=f.role=="ruler" and hands>0
+	if absf(way.x)>6 and not by_hand and f.swing<=0:
+		f["face"]=signf(way.x)
+	var length: float=f.get("len",SWING)
+	var due: float=f.get("wind",SWING*0.5)
+	if f.has("blow"):
+		var gone: float=length-f.swing
+		if gone>=due or f.swing<=0:
+			land(c,f)
+			f["back"]=0.42 if f.get("style","") in ["dart","pounce","rush"] else 0.0
+			return Vector2.ZERO
+		if f.get("style","") in ["pounce","rush"] and gone>due*0.62 and best>50:
+			f["vel"]=way.normalized()*minf(best/0.12,640.0)
+			return f.vel
+		if by_hand:
+			return steer*Vector2(46,30)
+		return Vector2.ZERO
+	if by_hand:
+		return play(c,f,length,due)
+	if f.swing>0:
+		return Vector2.ZERO
+	f["back"]=maxf(0,f.get("back",0.0)-dt)
+	if f.role=="ruler" and order=="Move" and f.at.distance_to(target)>8:
+		if absf(target.x-f.at.x)>6:
+			f["face"]=signf(target.x-f.at.x)
+		return (target-f.at).normalized()*minf(240.0,f.at.distance_to(target)*7.0)
+	# The clever step aside when the ground is about to be hit.
+	if f.role=="ruler" and roll<=0:
+		for foe in fighters:
+			if foe.side==1 and foe.has("zones") and foe.id%2==0 and foe.get("wind",0.0)-(foe.get("len",0.0)-foe.swing)<0.2 and inside(foe.zones,f.at):
+				command(c,"Dodge")
+				return Vector2.ZERO
+	var style: Array=STYLE.get(f.art,[]) if f.side==1 and f.reach<=100 else []
+	var arm: float=f.reach+(80.0 if style and style[0] in ["pounce","rush"] else 0.0)
+	var stays: bool=f.speed<=0 or (order=="Hold" and f.side==0) or (order=="Move" and f.role=="ruler")
+	if best>arm:
+		if stays:
+			return Vector2.ZERO
+		var speed: float=f.speed*(1.55 if order=="Charge" and f.side==0 else 1.0)
+		if terrain=="Swamp" or (terrain=="Mountains" and f.name=="Cavalry"):
+			speed*=0.68
+		if best>250 and f.role in ["army","foe","rebel","support","hero"]: speed*=1.55     # nobody strolls into a battle
+		if f.role=="ruler" and order=="Advance" and c.realms.army>0 and quarry<0:
+			speed=62.0
+		var goal: Vector2=near.at if f.reach>100 else post_by(f,near)
+		var walk: Vector2=goal-f.at
+		if walk.length()<26: walk=way
+		return walk.normalized()*speed
+	if f.delay>0:
+		if stays: return Vector2.ZERO
+		if f.get("back",0.0)>0: return -way.normalized()*f.speed*1.15
+		# Nobody stands and waits: they sidestep, give a little ground and watch.
+		return Vector2(-signf(way.x)*(16.0 if best<f.reach*0.7 else -6.0),30.0*sin(time*1.5+f.id*1.9))
+	if f.burn>0:
+		wound(f,5)
+		f.burn-=1
+		if f.hp==0:
+			return Vector2.ZERO
+	# Around a ruler who fights by hand, two at a time. The rest wait for an opening.
+	if f.side==1 and near.role=="ruler" and hands>0 and f.reach<=100:
+		var busy:=0
 		for e in fighters:
-			if e.side==f.side or e.hp<=0:
-				continue
-			var d: float=f.at.distance_to(e.at)
+			if e.side==1 and e.has("blow") and e.reach<=100: busy+=1
+		if busy>=2:
+			f.delay=0.22
+			return Vector2.ZERO
+	attack(c,f,near,style,summons)
+	return Vector2.ZERO
+
+## Around a target there is room on both sides, and each comes to his own spot.
+func post_by(f:Dictionary, near:Dictionary) -> Vector2:
+	var rank:=0
+	for e in fighters:
+		if e.side==f.side and e.id<f.id and e.hp>0 and e.reach<=100 and e.get("aim",-1)==near.id: rank+=1
+	var side:=1.0 if f.side==1 else -1.0
+	var spots:=[[1,0],[1,38],[-1,6],[1,-38],[-1,-34],[-1,42]]
+	var spot: Array=spots[rank%6]
+	return Vector2(near.at.x+side*spot[0]*f.reach*0.74,clampf(near.at.y+(spot[1] if f.art!=46 else -30),TOP,LOW))
+
+## Nobody stands inside anybody else.
+func apart(f:Dictionary, dt:float):
+	if f.speed<=0: return
+	for other in fighters:
+		if other.id==f.id or other.hp<=0: continue
+		var gap: Vector2=f.at-other.at
+		var room:=118.0 if other.role in ["boss","keep"] else (74.0 if other.side==f.side else (84.0 if 46 in [other.art,f.art] else 54.0))
+		if absf(gap.x)<room and absf(gap.y)<26:
+			var push:=signf(gap.x) if absf(gap.x)>1 else (1.0 if f.id>other.id else -1.0)
+			var deep:=1.0-absf(gap.x)/room
+			f.at.x+=push*dt*(40+90*deep)
+			f.at.y+=(signf(gap.y) if absf(gap.y)>1 else (1.0 if f.id>other.id else -1.0))*dt*(26+50*deep)
+
+## The thumbs decide: walk, strike, guard.
+func play(c, f:Dictionary, length:float, due:float) -> Vector2:
+	var free: bool=f.swing<=0 or length-f.swing>due+0.09
+	if pressed>0 and free and not guarding:
+		pressed=0
+		swing_out(c,f)
+		return f.vel
+	if absf(steer.x)>0.2 and f.swing<=0:
+		f["face"]=signf(steer.x)
+	var speed:=64.0 if guarding else (90.0 if f.swing>0 else 232.0)
+	if terrain=="Swamp": speed*=0.75
+	return steer*Vector2(speed,speed*0.68)
+
+func swing_out(c, f:Dictionary):
+	var pick:={}
+	var best:=150.0
+	for e in fighters:
+		if e.side==1 and e.hp>0:
+			var gap: Vector2=e.at-f.at
+			var d:=gap.length()-(46.0 if e.role in ["boss","keep"] else 0.0)
+			if steer.x*gap.x<-0.2 and absf(steer.x)>0.3: d+=70       # the way he is pushed counts
 			if d<best:
 				best=d
-				near=e
-		if near.is_empty():
-			continue
-		if absf(near.at.x-f.at.x)>6:
-			f["face"]=signf(near.at.x-f.at.x)
-		# Nobody stands inside anybody else.
-		for other in fighters:
-			if other.id!=f.id and other.hp>0 and f.speed>0:
-				var gap: Vector2=f.at-other.at
-				var room:=118.0 if other.role in ["boss","keep"] else (86.0 if other.side==f.side else 56.0)
-				if absf(gap.x)<room and absf(gap.y)<27:
-					var push:=signf(gap.x) if absf(gap.x)>1 else (1.0 if f.id>other.id else -1.0)
-					f.at.x=clampf(f.at.x+push*dt*52,60,1215)
-					f.at.y=clampf(f.at.y+(signf(gap.y) if absf(gap.y)>1 else (1.0 if f.id>other.id else -1.0))*dt*34,TOP,LOW)
-		if f.has("blow"):
-			if f.swing<=SWING*0.5:
-				land(c,f)
-			continue
-		if f.swing>0:
-			continue
-		if f.role=="ruler" and order=="Move" and f.at.distance_to(target)>6:
-			if absf(target.x-f.at.x)>6:
-				f["face"]=signf(target.x-f.at.x)
-			f.at=f.at.move_toward(target,dt*230)
-			f.moving=true
-			continue
-		if best>f.reach:
-			if f.speed>0 and (order!="Hold" or f.side==1) and not (order=="Move" and f.role=="ruler"):
-				var speed: float=f.speed*(1.55 if order=="Charge" and f.side==0 else 1.0)
-				if terrain=="Swamp" or (terrain=="Mountains" and f.name=="Cavalry"):
-					speed*=0.68
-				if f.role=="ruler" and order=="Advance" and c.realms.army>0:
-					speed=62.0
-				var step_to: Vector2=f.at.move_toward(near.at,speed*dt)
-				for friend in fighters:
-					if friend.id!=f.id and friend.side==f.side and friend.hp>0 and step_to.distance_squared_to(friend.at)<4200:
-						step_to+=(step_to-friend.at).normalized()*dt*46
-				f.at=step_to.clamp(Vector2(55,TOP),Vector2(1220,LOW))
-				f.moving=true
-			continue
-		if f.delay>0:
-			continue
-		if f.burn>0:
-			wound(f,5)
-			f.burn-=1
-			if f.hp==0:
-				continue
-		f.delay=1.35 if f.reach>100 else 0.94
-		f.swing=SWING
-		var power: int=f.hit
-		if f.side==0:
+				pick=e
+	var way:=Vector2(f.get("face",1.0),0)
+	if pick:
+		way=(pick.at-f.at).normalized()
+		if absf(pick.at.x-f.at.x)>4: f["face"]=signf(pick.at.x-f.at.x)
+	elif absf(steer.x)>0.2:
+		f["face"]=signf(steer.x)
+		way=steer.normalized()
+	var n: int=(int(f.get("combo",-1))+1)%3 if time-f.get("last",-9.0)<0.75 else 0
+	var hit: Array=COMBO[n]
+	var style:=["down","up","spin"][n] as String
+	if f.get("fury",0.0)>=100:
+		hit=[1.9,0.60,0.18]
+		style="whirl"
+		f["fury"]=0.0
+		events.append(["whirl",f.at])
+		n=2
+	f["combo"]=n
+	f["last"]=time+hit[1]
+	f["len"]=hit[1]
+	f["wind"]=hit[2]
+	f["style"]=style
+	f.swing=hit[1]
+	f.delay=0.3
+	f["vel"]=way*Vector2(1,0.7)*clampf((best-(46.0 if pick and pick.art!=46 else 80.0))/0.12 if pick else 150.0,60.0,560.0)
+	f["blow"]=["arc",maxi(1,roundi(might(c,f)*hit[0]))]
+	sound="arrow"
+
+## What the ruler's arm is worth right now.
+func might(c, f:Dictionary) -> int:
+	var power: int=f.hit
+	if morale<30: power=maxi(1,power-4)
+	if order=="Charge" or c.world.formation=="Wedge": power+=4
+	if "Royal charge" in c.player.skills: power+=6
+	return power
+
+static func inside(zones:Array, at:Vector2) -> bool:
+	for z in zones:
+		if ((at-z[0])*Vector2(1,2.1)).length()<z[1]: return true
+	return false
+
+func attack(c, f:Dictionary, near:Dictionary, style:Array, summons:Array):
+	f.delay=1.35 if f.reach>100 else 0.94
+	f["len"]=SWING
+	f["wind"]=SWING*0.5
+	f["style"]=["down","up"][int(time*3.0+f.id)%2]
+	var power: int=f.hit
+	if f.side==0:
+		if f.role=="ruler":
+			power=might(c,f)
+		else:
 			if morale<30:
 				power=maxi(1,power-4)
 			if order=="Charge" or c.world.formation=="Wedge":
 				power+=4
-			if f.name=="Pikemen" and near.name=="Rider":
-				power*=2
-			if f.name=="Ballista" and near.role=="keep":
-				power*=3
-			if f.role=="ruler" and "Royal charge" in c.player.skills:
-				power+=6
-			if f.role=="hero":
-				var h: Dictionary=c.heroes.roster[f.index]
-				if h["class"] in ["Cleric","Druid","Paladin"] and h.mana>=10 and fighters[0].hp<85 and fighters[0].hp>0:
-					h.mana-=10
-					fighters[0].hp+=18
-				if h.mana>=10 and not h.skills.is_empty() and f.get("spell",0)<=time:
-					f.spell=time+5
-					h.mana-=10
-					match h["class"]:
-						"Mage","Alchemist":
-							near.burn=3
-							power+=10
-						"Warrior","Berserker":
-							for foe in fighters:
-								if foe.side==1 and foe.id!=near.id and foe.at.distance_to(near.at)<115:
-									wound(foe,8)
-						"Knight","Paladin":
-							morale=mini(100,morale+6)
-							f.hp=mini(f.max,f.hp+14)
-						"Summoner","Necromancer":
-							if not f.get("called",false):
-								f.called=true
-								summons.append(47 if h["class"]=="Summoner" else 17)
-						"Rogue":
-							power*=2
-						"Ranger":
-							power+=14
-						"Druid","Cleric":
-							f.hp=mini(f.max,f.hp+18)
-						"Bard":
-							morale=mini(100,morale+12)
-							near.delay+=1
-				if h.get("enchantment","")=="Flame":
-					near.burn=2
-		else:
-			power-=c.town.level("Wall") if c.world.place==0 else 0
-			if c.world.formation=="Shield" and f.type!="Magic":
-				power-=3
-			if order=="Hold":
-				power/=2
-			if near.role=="ruler":
-				power-=c.GEAR[c.player.gear[1]][1]+c.Estate.stat(c,"guard")
-				if roll>1.0:
-					continue
-				if "Riposte" in c.player.skills and order=="Hold":
-					wound(f,5)
-		if terrain=="Forest" and f.type=="Pierce":
+		if f.name=="Pikemen": f["style"]="thrust"
+		if f.name=="Pikemen" and near.name=="Rider":
+			power*=2
+		if f.name=="Ballista" and near.role=="keep":
+			power*=3
+		if f.role=="hero":
+			power+=hero_skill(c,f,near,summons,power)
+	else:
+		if style:
+			f["style"]=style[0]
+			f["wind"]=style[1]
+			f["len"]=style[1]+0.34
+			f.delay=style[3]
+			power=roundi(power*style[2])
+			if style[0]=="slam":
+				f["zones"]=[[near.at,92.0]]
+		elif f.role=="boss":
+			power=queen(f,near,power)
+		elif f.reach>100:
+			f["wind"]=0.42
+			f["len"]=0.72
+		power-=c.town.level("Wall") if c.world.place==0 else 0
+		if c.world.formation=="Shield" and f.type!="Magic":
+			power-=3
+		if order=="Hold":
 			power/=2
-		if f.side==1 and near.role=="ruler" and ward>0:
-			power/=3
-		f["blow"]=[near.id,maxi(1,power)]
-	for code in summons:
-		spawn(0,"Familiar",code,35,8,64,128,"summon")
-	for i in range(missiles.size()-1,-1,-1):
-		var m: Dictionary=missiles[i]
-		for foe in fighters:
-			if foe.id==m.to:
-				var end: Vector2=foe.at-Vector2(0,35)
-				m.from=m.from.move_toward(end,dt*550)
-				if m.from.distance_to(end)<4 or foe.hp==0:
-					wound(foe,m.damage)
-					missiles.remove_at(i)
-				break
-	if alive[0]==0 or fighters[0].hp<=0 or morale<=0 or time>150:
-		finish(c,false)
-	elif alive[1]==0:
-		finish(c,true)
+		if near.role=="ruler":
+			power-=c.GEAR[c.player.gear[1]][1]+c.Estate.stat(c,"guard")
+			if "Riposte" in c.player.skills and (order=="Hold" or guarding):
+				wound(f,5)
+				if f.hp<=0: return
+	if terrain=="Forest" and f.type=="Pierce":
+		power/=2
+	if f.side==1 and near.role=="ruler" and ward>0:
+		power/=3
+	f.swing=f.len
+	f["blow"]=[near.id,maxi(1,power)]
+
+## The Cinder Queen does not do the same thing twice in a row.
+func queen(f:Dictionary, near:Dictionary, power:int) -> int:
+	var n: int=f.get("turns",0)
+	f["turns"]=n+1
+	var angry: bool=f.hp<f.max/2
+	f.delay=1.55 if not angry else 1.2
+	f["style"]="breath"
+	f["wind"]=0.46
+	f["len"]=0.80
+	if f.at.distance_to(near.at)<150:
+		f["style"]="sweep"
+		f["wind"]=0.80
+		f["len"]=1.15
+		f["zones"]=[[f.at+Vector2(f.get("face",-1.0)*60,0),165.0]]
+		f.delay=1.8
+	elif n%3==2:
+		f["style"]="rain"
+		f["wind"]=1.05
+		f["len"]=1.40
+		f["zones"]=[[near.at,82.0],[Vector2(clampf(near.at.x-190,90,1190),TOP+30+(n*37)%90),74.0],[Vector2(clampf(near.at.x+170,90,1190),TOP+20+(n*61)%90),74.0]]
+		if angry: f.zones.append([Vector2(clampf(near.at.x+20,90,1190),LOW-(n*29)%60),70.0])
+		f.delay=2.1
+	return power
+
+func hero_skill(c, f:Dictionary, near:Dictionary, summons:Array, power:int) -> int:
+	var more:=0
+	var h: Dictionary=c.heroes.roster[f.index]
+	if h["class"] in ["Cleric","Druid","Paladin"] and h.mana>=10 and fighters[0].hp<85 and fighters[0].hp>0:
+		h.mana-=10
+		fighters[0].hp+=18
+		events.append(["heal",fighters[0].at])
+	if h.mana>=10 and not h.skills.is_empty() and f.get("spell",0)<=time:
+		f.spell=time+5
+		h.mana-=10
+		events.append(["shout",f.at,h.skills[int(time)%h.skills.size()]])
+		match h["class"]:
+			"Mage","Alchemist":
+				near.burn=3
+				more+=10
+				events.append(["fire",near.at])
+			"Warrior","Berserker":
+				for foe in fighters:
+					if foe.side==1 and foe.id!=near.id and foe.at.distance_to(near.at)<115:
+						wound(foe,8,Vector2(f.get("face",1.0),0))
+				events.append(["burst",near.at])
+			"Knight","Paladin":
+				morale=mini(100,morale+6)
+				f.hp=mini(f.max,f.hp+14)
+				events.append(["heal",f.at])
+			"Summoner","Necromancer":
+				if not f.get("called",false):
+					f.called=true
+					summons.append(47 if h["class"]=="Summoner" else 17)
+				events.append(["cast",f.at])
+			"Rogue":
+				more+=power
+				events.append(["leap",f.at,near.at,f.id])
+			"Ranger":
+				more+=14
+			"Druid","Cleric":
+				f.hp=mini(f.max,f.hp+18)
+				events.append(["heal",f.at])
+			"Bard":
+				morale=mini(100,morale+12)
+				near.delay+=1
+				events.append(["cheer",f.at])
+	if h.get("enchantment","")=="Flame":
+		near.burn=2
+	return more
 
 ## The wind-up is over. The arrow leaves, or the blade arrives.
 func land(c, f:Dictionary):
 	var blow: Array=f.blow
 	f.erase("blow")
+	if blow[0] is String:
+		cleave(c,f,blow[1])
+		return
+	if f.has("zones"):
+		var zones: Array=f.zones
+		f.erase("zones")
+		for z in zones:
+			events.append(["quake" if f.style!="rain" else "meteor",z[0],z[1]])
+		for foe in fighters:
+			if foe.side!=f.side and foe.hp>0 and inside(zones,foe.at):
+				var out:=Vector2(signf(foe.at.x-f.at.x),0)
+				if foe.role=="ruler": reach_ruler(foe,f,blow[1],out,true)
+				else: wound(foe,blow[1],out,true)
+		sound="crash"
+		return
 	for foe in fighters:
 		if foe.id!=blow[0] or foe.hp<=0:
 			continue
+		var way: Vector2=(foe.at-f.at).normalized()
 		if f.reach>100:
 			sound="spell" if f.type=="Magic" else "arrow"
-			missiles.append({"from":f.at-Vector2(0,42),"to":foe.id,"damage":blow[1],"magic":f.type=="Magic"})
+			var from: Vector2=f.at-Vector2(-30*f.get("face",1.0),42 if f.role!="boss" else 120)
+			missiles.append({"from":from,"to":foe.id,"damage":blow[1],"magic":f.type=="Magic","start":from,"by":f.id})
+		elif way==Vector2.ZERO or f.at.distance_to(foe.at)<f.reach+44:      # still there? Then it lands.
+			if foe.role=="ruler": reach_ruler(foe,f,blow[1],way,f.get("style","")=="cleave")
+			else: wound(foe,blow[1],way,f.name in ["Cavalry","Knights"] and int(time*2)%3==0)
 		else:
-			wound(foe,blow[1])
+			events.append(["miss",foe.at])
+
+## A stroke by hand catches everybody it passes through.
+func cleave(c, f:Dictionary, power:int):
+	var style: String=f.get("style","down")
+	var caught:=0
+	for foe in fighters:
+		if foe.side!=1 or foe.hp<=0: continue
+		var gap: Vector2=foe.at-f.at
+		var more:=46.0 if foe.role in ["boss","keep"] else 0.0
+		var ahead: float=gap.x*f.get("face",1.0)
+		var there: bool=(gap*Vector2(1,1.6)).length()<175+more if style=="whirl" else ahead>-24 and ahead<(104.0 if style!="spin" else 126.0)+more and absf(gap.y)<50+more
+		if not there: continue
+		caught+=1
+		wound(foe,power,Vector2(signf(gap.x) if style=="whirl" else f.get("face",1.0),0),style in ["spin","whirl"])
+		if style!="whirl": rouse(f,7)
+	if caught:
+		f["chain"]=int(f.get("chain",0))+caught if time-f.get("chained",-9.0)<2.2 else caught
+		f["chained"]=time
+	if caught>1:
+		events.append(["burst",f.at+Vector2(f.get("face",1.0)*70,0)])
 
 func finish(c, won:bool):
 	active=false

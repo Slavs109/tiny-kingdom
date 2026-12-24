@@ -41,6 +41,12 @@ var marks: Array=[]         # rising words
 var shakes:={}
 var shake:=0.0
 var hold:=0.0
+var slow:=0.0              # the last blow of a fight is seen at a third of the speed
+var kick:=0.0              # the picture jumps at a heavy blow
+var zoomed:=1.0            # how close the fight is watched, and where the eye rests
+var gaze:=Vector2(640,430)
+var last_fell:=Vector2.INF
+var ghosts: Array=[]       # where the ruler was a moment ago, while he dodges
 var glide:={}
 var guide:={}              # where the goal of the moment is
 var parlor:={}             # the building we are looking around in
@@ -301,9 +307,9 @@ func cover() -> float:
 	return 1.0-ease_in(clampf((passing.t-CLOSE-passing.hold)/OPEN,0,1))
 
 func pass_on(dt:float):
+	follow_fight(dt)
 	if passing.is_empty():
-		scale=Vector2.ONE
-		position=base
+		view_from(1.0,center)
 		return
 	passing.t+=dt
 	if passing.t>=CLOSE and not passing.done:
@@ -316,13 +322,46 @@ func pass_on(dt:float):
 		passing.at=to if passing.t>=CLOSE else passing.at.lerp(to,1-exp(-8*dt))
 	if passing.t>=CLOSE+passing.hold+OPEN:
 		passing={}
-		scale=Vector2.ONE
-		position=base
+		view_from(1.0,center)
 		return
 	# Lean in while it closes, settle back while it opens.
 	var z:=1.0+0.34*cover() if passing.t<CLOSE else (1.0 if passing.t<CLOSE+passing.hold else 1.0+0.22*cover())
-	scale=Vector2.ONE*z
-	position=base+passing.at*(1-z)
+	view_from(z,passing.at)
+
+## The camera of a fight: close when it is one against one, wide when armies meet, always on the ruler and his nearest trouble.
+func follow_fight(dt:float):
+	var want:=1.0
+	var to:=Vector2(640,430)
+	if c and c.battle.active and c.battle.fighters and (c.battle.time>0.5 or flow):
+		var me: Vector2=c.battle.fighters[0].at
+		var from:=me.x
+		var till:=me.x
+		var near:=Vector2.INF
+		for f in c.battle.fighters:
+			if f.hp<=0 or f.side==0: continue
+			from=minf(from,f.at.x)
+			till=maxf(till,f.at.x)
+			if near==Vector2.INF or f.at.distance_to(me)<near.distance_to(me): near=f.at
+		want=clampf(930.0/(till-from+470.0),1.0,1.26)
+		to=me*0.6+(near if near!=Vector2.INF else me)*0.4-Vector2(0,60)
+		if c.battle.fighters[0].has("ending") and last_fell!=Vector2.INF:
+			want=1.36
+			to=last_fell*0.6+me*0.4-Vector2(0,60)
+	zoomed=lerpf(zoomed,want,1-exp(-(3.0 if want>1.3 else 1.8)*dt))
+	if absf(zoomed-1.0)<0.001: zoomed=1.0
+	gaze=gaze.lerp(to,1-exp(-3.2*dt))
+
+func view_from(z:float, at:Vector2):
+	var near:=zoomed+kick
+	var eye:=center
+	if near>1.0005:
+		eye=((center-gaze*near)/(1.0-near)).clamp(-margin,center*2+margin)
+	scale=Vector2.ONE*z*near
+	position=base+eye*(1-near)*z+at*(1-z)
+
+## How fast the battle is reckoned right now.
+func pace() -> float:
+	return 0.30 if slow>0 else 1.0
 
 func draw_passage():
 	var k:=cover()
@@ -352,6 +391,9 @@ func cheer(at:Vector2, n:=26):
 	for i in n:
 		bit(at+Vector2(0,-60),Vector2(randf_range(-210,210),randf_range(-330,-90)),randf_range(0.8,1.6),"paper",randf_range(5,10))
 
+func shout_small(text:String, at:Vector2):
+	rise(text,at+Vector2(-90,-140),Color("ffd23f"),42)
+
 func bit(at:Vector2, v:Vector2, life:float, kind:String, size:=8.0):
 	if bits.size()<(90 if low else 260):
 		bits.append([at,v,life,life,kind,size,randf()*6.0])
@@ -368,6 +410,10 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if hold>0:                 # the blow lands: the whole picture catches its breath
 		hold-=dt
 		dt*=0.06
+	elif slow>0:
+		slow-=dt
+		dt*=0.42
+	kick=maxf(0,kick-dt*0.5)
 	elapsed+=dt
 	puppet.tick(dt,elapsed)
 	banner_time=maxf(0,banner_time-dt)
@@ -401,6 +447,9 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if fight and not was_fight:
 		puppet.forget_soldiers()
 		glide.clear()
+		ghosts.clear()
+		last_fell=Vector2.INF
+		slow=0
 		shout({"Boss":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
 	was_fight=fight
 	if fight:
@@ -618,7 +667,7 @@ func play_fetch(dt:float) -> Vector2:
 			return fetch.to if fetch.t>0.12 else p.dog
 		"roll":
 			fetch.ball=fetch.to-Vector2(0,absf(sin(fetch.t*9))*22*exp(-fetch.t*3))
-			if p.dog.distance_to(fetch.to)<9:
+			if p.dog.distance_to(fetch.to)<9 or fetch.t>2.6:      # something in the way: he reaches for it
 				fetch.stage="back"
 				fetch.t=0.0
 				if game: game.sound.cue("bark")
@@ -626,7 +675,7 @@ func play_fetch(dt:float) -> Vector2:
 		"back":
 			var goal: Vector2=p.pos+Vector2((38 if over() else 56)*facing.get("ruler",1.0),8)
 			fetch.ball=p.dog+Vector2(26*facing.get("dog",1.0),-24)*dog_size()/85.0*(1.0 if over() else NEAR)
-			if p.dog.distance_to(goal)<9 or fetch.t>4:
+			if p.dog.distance_to(goal)<9 or fetch.t>2.6:
 				fetch.stage="wag"
 				fetch.t=0.0
 				if game: game.sound.cue("achievement")
@@ -674,28 +723,83 @@ func drift(dt:float):
 			"spark","star": b[1]*=1-2.5*dt
 			_: b[1].y+=620*dt
 	for i in range(marks.size()-1,-1,-1):
-		marks[i][2]+=dt
+		marks[i][2]+=dt*(1.9 if c and c.battle.active and marks[i][0].begins_with("-") else 1.0)
 		if marks[i][2]>1.5:
 			marks.remove_at(i)
 
 func read_battle():
+	var me: Dictionary=c.battle.fighters[0]
 	for e in c.battle.events:
 		var at: Vector2=e[1]
 		match e[0]:
 			"hit":
-				rise("-%d"%e[2],at+Vector2(randf_range(-46,38),-92-randf()*46),Color("ffd9c4") if e[3]==0 else Color("fff0b0"),(24 if e[2]<20 else 38) if e[1]!=c.battle.fighters[0].at else 34)
-				bits.append([at+Vector2(randf_range(-10,10),-46),Vector2.ZERO,0.24,0.24,"flash",74.0 if e[2]<20 else 118.0,randf()*3])
-				for i in 7: bit(at+Vector2(0,-46),Vector2(randf_range(-260,260),randf_range(-230,60)),randf_range(0.2,0.42),"spark",randf_range(4,8))
-				shake=maxf(shake,4.0 if e[2]<20 else 9.0)
-				hold=maxf(hold,0.045 if e[2]<20 else 0.13)
-				if e[2]>=20:
-					bits.append([at+Vector2(0,-46),Vector2.ZERO,0.3,0.3,"ring",120.0,0.0])
+				var mine: bool=e[6]==me.id
+				var big: bool=e[4]
+				var way: Vector2=e[5] if e[5]!=Vector2.ZERO else Vector2(1 if e[3] else -1,0)
+				var spot:=at+Vector2(0,-46)
+				rise("-%d"%e[2],at+Vector2(randf_range(-40,30)+way.x*24,-92-randf()*40),Color("ff9a86") if e[3]==0 else (Color("ffd23f") if big else Color("fff0b0")),44 if big else 29)
+				bits.append([spot,Vector2.ZERO,0.20,0.20,"flash",134.0 if big else 78.0,randf()*3])
+				for i in (13 if big else 7): bit(spot,way*randf_range(120,520 if big else 330)+Vector2(randf_range(-70,70),randf_range(-250,70)),randf_range(0.18,0.42),"spark",randf_range(4,9))
+				if big:
+					bits.append([spot,Vector2.ZERO,0.32,0.32,"ring",125.0,0.0])
+					for i in 6: bit(at,way*randf_range(60,240)+Vector2(0,randf_range(-50,-5)),randf_range(0.35,0.7),"dust",randf_range(12,22))
+					kick=maxf(kick,0.045)
+				shake=maxf(shake,11.0 if big and (mine or e[3]==1) else (6.0 if mine else 3.0))
+				hold=maxf(hold,0.10 if big else 0.04)
 				if game:
-					var mine: bool=e[1].distance_to(c.battle.fighters[0].at)<30
-					if e[2]>=20: game.sound.cue("thud",0.8)
-					if mine or e[2]>=20: game.buzz(55 if mine and e[2]>=20 else (38 if e[2]>=20 else 22),0.9 if e[2]>=20 else 0.45)
+					if big: game.sound.cue("thud",0.9)
+					if mine or big: game.buzz(60 if mine and big else (38 if big else 24),0.95 if big else 0.45)
+			"block":
+				for i in 9: bit(at+Vector2(0,-50),Vector2(randf_range(-240,240),randf_range(-240,20)),randf_range(0.15,0.32),"spark",randf_range(4,7))
+				rise("Blocked",at+Vector2(-34,-108),Color("cfe6ff"),24)
+				shake=maxf(shake,4)
+				if game: game.buzz(26,0.5)
+			"parry":
+				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.42,0.42,"ring",190.0,0.0])
+				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.18,0.18,"flash",112.0,1.0])
+				for i in 18: bit(at+Vector2(0,-52),Vector2.from_angle(randf()*TAU)*randf_range(160,480),randf_range(0.25,0.5),"spark",randf_range(5,9))
+				rise("Perfect block!",at+Vector2(-86,-124),Color("9fe8ff"),36)
+				hold=maxf(hold,0.12)
+				slow=maxf(slow,0.34)
+				kick=maxf(kick,0.06)
+				shake=maxf(shake,7)
+				if game: game.buzz(70,1.0)
+			"miss":
+				rise("Missed",at+Vector2(-30,-104),Color(1,0.95,0.84,0.9),23)
+			"quake":
+				shake=maxf(shake,13)
+				kick=maxf(kick,0.05)
+				hold=maxf(hold,0.06)
+				bits.append([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.35,0.0])
+				for i in 18:
+					var out:=Vector2.from_angle(i/18.0*TAU)*Vector2(1,0.42)
+					bit(at+out*e[2]*0.6,out*randf_range(120,260)-Vector2(0,30),randf_range(0.4,0.8),"dust",randf_range(16,30))
+				for i in 7: bit(at+Vector2(randf_range(-50,50),-4),Vector2(randf_range(-150,150),randf_range(-380,-160)),randf_range(0.5,0.9),"stone",randf_range(8,16))
+				if game: game.buzz(80,1.0)
+			"meteor":
+				shake=maxf(shake,9)
+				bits.append([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.3,0.0])
+				bits.append([at-Vector2(0,20),Vector2.ZERO,0.26,0.26,"flash",170.0,2.0])
+				for i in 15: bit(at+Vector2(randf_range(-40,40),-8),Vector2(randf_range(-190,190),randf_range(-330,-70)),randf_range(0.4,0.9),"ember",randf_range(9,20))
+				for i in 4: bit(at,Vector2(randf_range(-60,60),randf_range(-90,-30)),randf_range(0.7,1.2),"smoke",randf_range(20,34))
+			"splash":
+				if e[2]:
+					for i in (14 if e[3] else 8): bit(at,Vector2(randf_range(-210,210),randf_range(-230,120)),randf_range(0.25,0.6),"star" if e[3] else "ember",randf_range(7,14))
+					bits.append([at,Vector2.ZERO,0.28,0.28,"ring",110.0 if e[3] else 72.0,0.0])
+			"whirl":
+				bits.append([at-Vector2(0,40),Vector2.ZERO,0.5,0.5,"wave",210.0,0.0])
+				shout_small("Royal fury!",at)
+				hold=maxf(hold,0.08)
+				if game:
+					game.sound.cue("spell",0.8)
+					game.buzz(70,1.0)
 			"fall":
-				for i in 12: bit(at+Vector2(randf_range(-22,22),-8),Vector2(randf_range(-130,130),randf_range(-70,-8)),randf_range(0.4,0.9),"dust",randf_range(12,24))
+				last_fell=at
+				for i in 6: bit(at+Vector2(randf_range(-22,22),-30),Vector2(randf_range(-130,130),randf_range(-190,-40)),randf_range(0.4,0.8),"smoke",randf_range(10,18))
+			"end":
+				slow=0.75
+				hold=maxf(hold,0.14)
+				kick=0.08
 			"cast":
 				for i in 14: bit(at+Vector2(randf_range(-30,30),0),Vector2(randf_range(-20,20),randf_range(-210,-90)),randf_range(0.5,0.9),"star",randf_range(8,15))
 			"heal":
@@ -805,9 +909,12 @@ func held(key:String, size:float, turn:float):
 	draw_texture_rect(tex,Rect2(Vector2(-k*0.5,-k*(0.84 if key not in ["ball","bone","basket","sack"] else 0.6)),Vector2.ONE*k),false,ambient)
 	draw_set_transform(Vector2.ZERO)
 
+## How high off the ground the next figure is. Its shadow stays below.
+var hover:=0.0
 func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swing:=0.0, hurt:=0.0, baby:=0.0, with:=""):
 	var turn: float=facing.get(key,1.0)
-	shade(at,size*0.34*(1.0-0.0))
+	shade(at,size*0.34*clampf(1.0-hover/size*0.6,0.4,1.0),0.42*tint.a)
+	at.y-=hover
 	var paint:=ambient*tint
 	if hurt>0:
 		paint=Color(1.9,1.35,1.25)
@@ -1164,6 +1271,10 @@ func draw_marks():
 			"heart": sprite(art.icon(12),at,Vector2.ONE*s*(0.6+0.4*k),sin(elapsed*4+b[6])*0.2,Color(1,1,1,minf(1,k*2)))
 			"star": sprite(art.tool("star"),at,Vector2.ONE*s*k*1.6,elapsed*4+b[6],Color(1,1,1,k))
 			"flash": sprite(art.part("boom"),at+Vector2(0,s*0.5),Vector2.ONE*s*(1.35-0.6*k),b[6]*0.1,Color(1,1,1,minf(1,k*1.8)))
+			"wave":          # runs out over the ground
+				draw_set_transform(at,0,Vector2(1,0.42))
+				draw_arc(Vector2.ZERO,s*(1.05-k*0.9),0,TAU,48,Color(1,0.93,0.74,k*0.85),16*k+2,true)
+				draw_set_transform(Vector2.ZERO)
 			"ring":
 				draw_arc(at,s*(1.15-k)*0.9,0,TAU,40,Color(1,0.95,0.7,k),9*k+1,true)
 			"drop":
@@ -2298,9 +2409,11 @@ func draw_fight(jolt:Vector2):
 	var rush:=pow(1.0-clampf(b.time/0.8,0,1),2)*430.0
 	var line: Array=[]
 	for i in b.fighters.size():
-		line.append([b.fighters[i].at.y,i])
+		line.append([b.fighters[i].at.y+(20 if i==0 else 0),i])
 	line.sort()
 	var part: float=clampf(game.tick_bank,0.0,1.0/30) if game else 0.0
+	for f in b.fighters:
+		if f.hp>0 and f.has("zones"): warning(f,part,jolt)
 	for item in line:
 		var f: Dictionary=b.fighters[item[1]]
 		if f.hp<=0 and f.fall<=0:
@@ -2308,15 +2421,21 @@ func draw_fight(jolt:Vector2):
 		# Whoever was already standing here does not walk on again.
 		var enter:=0.0 if flow and f.role in ["ruler","dog","pet","foe","boss"] else rush
 		var key: String={"ruler":"ruler","dog":"dog","pet":"friend"}.get(f.role,"war%d"%f.id)
-		facing[key]=f.get("face",1.0 if f.side==0 else -1.0)
+		var turn: float=f.get("face",1.0 if f.side==0 else -1.0)
+		facing[key]=turn
 		# Battles are reckoned thirty times a second; what is seen glides between those moments.
-		var seen: Vector2=glide.get(f.id,f.at)
-		seen=f.at if seen.distance_to(f.at)>150 else seen.lerp(f.at,1.0-exp(-puppet.step_dt*26.0))
+		var speed: Vector2=f.get("vel",Vector2.ZERO)+f.get("knock",Vector2.ZERO)
+		var ahead: Vector2=f.at+speed*part
+		var seen: Vector2=glide.get(f.id,ahead)
+		seen=ahead if seen.distance_to(ahead)>150 else seen.lerp(ahead,1.0-exp(-puppet.step_dt*34.0))
 		glide[f.id]=seen
 		var at: Vector2=seen+jolt+Vector2(enter*(-1 if f.side==0 else 1),0)
-		var k:=depth(f.at.y)
+		var k:=depth(seen.y)
 		var size:=float(250 if f.role=="boss" else 116*BULK.get(f.art,1.0))*k
-		var pose: String="Walking" if f.moving or enter>4 else "Idle"
+		var swing:=phase(f,part)
+		var style: String=f.get("style","")
+		var brisk: float=f.get("vel",Vector2.ZERO).length()
+		var pose: String="Running" if brisk>150 or enter>4 else ("Walking" if brisk>14 else "Ready")
 		var tex=art.frame(f.art)
 		var with:=""
 		var young:=0.0
@@ -2325,40 +2444,85 @@ func draw_fight(jolt:Vector2):
 			tex=art.ruler(c)
 			var blade: String=art.BLADES[c.player.gear[0]]
 			if c.player.gear[1] in ["Patched shirt","Founder's mantle"] or blade=="sun": with=blade
-			if f.moving: pose="Running"
-			if f.get("dash",0.0)>0 or b.roll>1.15: pose="Dodging"
-			elif b.order=="Hold": pose="Blocking"
+			if b.guarding or (b.order=="Hold" and b.hands<=0 and swing<=0): pose="Blocking"
+			if f.has("ending") and f.hp>0 and f.ending>0.35: pose="Celebrating"
 		if f.role=="pet":
 			var s:=Pets.stage(c,f.name)
 			size=town.ADULT*NEAR*Pets.BESIDE[f.name]*Pets.SCALE[s]*k
 			young=[1.0,0.45,0.0,0.0][s]
-		if f.type=="Magic" and f.swing>0.2: pose="Casting"
+		if f.type=="Magic" and swing>0 and swing<0.7: pose="Casting"
+		if f.get("stun",0.0)>0: pose="Staggered"
 		var tint:=Color.WHITE
+		hover=0.0
+		if swing>0 and f.hp>0:
+			match style:
+				"pounce","rush":
+					pose="Crouched" if swing<0.31 else ("Leaping" if swing<0.56 else pose)
+					if swing>0.31 and swing<0.56 and style=="pounce": hover=sin((swing-0.31)/0.25*PI)*size*0.42
+				"slam":
+					if swing>0.30 and swing<0.50: hover=sin(clampf((swing-0.30)/0.20,0,1)*PI*0.93)*size*0.34
+				"spin":
+					if swing>0.2 and swing<0.55: hover=sin((swing-0.2)/0.35*PI)*size*0.17
+				"whirl": facing[key]=signf(cos(swing*TAU*3.0))*turn
+		if f.get("dash",0.0)>0:
+			pose="Dodging"
+			# He leaves himself behind for a moment.
+			ghosts.append([at,elapsed])
+		if f.role=="ruler":
+			for i in range(ghosts.size()-1,-1,-1):
+				var age: float=(elapsed-ghosts[i][1])/0.24
+				if age>=1.0 or age<0:
+					ghosts.remove_at(i)
+				elif i%2==0:
+					puppet.manner=with
+					puppet.style=style
+					puppet.draw(self,tex,ghosts[i][0],size,key,"Dodging",turn,Color(0.62,0.86,1.0,0.38*(1.0-age)))
+			if f.get("fury",0.0)>=100 and f.hp>0:
+				lamp(at-Vector2(0,size*0.45),size*(0.86+0.08*sin(elapsed*9)),Color(1,0.72,0.2,0.55))
+				if randf()<puppet.step_dt*16: bit(at+Vector2(randf_range(-26,26),-8),Vector2(randf_range(-14,14),randf_range(-150,-70)),0.7,"ember",9)
 		if f.hp<=0:
+			var gone: float=1.3-f.fall
 			pose="Fallen"
-			tint=Color(1,1,1,clampf(f.fall/0.4,0,1))
-		var swing: float=clampf(1.0-(f.swing-part)/b.SWING,0.0,1.0) if f.swing>0 else 0.0
+			if gone<0.44: hover=sin(gone/0.44*PI)*size*0.36
+			elif not shakes.has("down%d"%f.id):
+				shakes["down%d"%f.id]=elapsed
+				shake=maxf(shake,5.0 if f.role!="boss" else 14.0)
+				for i in 10: bit(at+Vector2(randf_range(-30,30),-4),Vector2(randf_range(-170,170),randf_range(-60,-6)),randf_range(0.35,0.8),"dust",randf_range(12,24))
+			tint=Color(1,1,1,clampf(f.fall/0.34,0,1))
+		elif f.speed>0 and brisk>120 and randf()<puppet.step_dt*7.0:
+			bit(at+Vector2(-turn*size*0.12,-3),Vector2(-turn*randf_range(20,70),randf_range(-34,-8)),randf_range(0.3,0.55),"dust",randf_range(6,12))
+		puppet.style=style if swing>0 else ""
 		if f.name in ["Cavalry","Rider"]:
 			facing[key+"h"]=facing[key]
-			actor(art.frame(24),at,size*1.05,key+"h","Running" if f.moving else "Idle",tint)
-			at.y-=size*0.42
+			actor(art.frame(24),at,size*1.05,key+"h",{"Walking":"Walking","Running":"Running","Fallen":"Fallen"}.get(pose,"Idle"),tint)
+			hover+=size*0.42
 		if f.name=="Ballista":
 			shade(at,50)
-			sprite(art.part("siege"),at,Vector2.ONE*128*k,0,ambient*tint)
+			sprite(art.part("siege"),at-Vector2(turn*14*sin(clampf((swing-0.5)*4,0,1)*PI),0),Vector2.ONE*128*k,-0.05*sin(clampf((swing-0.5)*4,0,1)*PI),ambient*tint)
 		elif f.role=="keep":
 			shade(at,90)
 			sprite(art.house("Castle"),at+Vector2(0,8),Vector2.ONE*226*k,0,(Color(1.6,1.3,1.2) if f.hurt>0 else ambient)*tint)
 		elif f.role=="dog":
-			dante(at,dog_size()*NEAR*k,"Running" if f.moving or enter>4 else ("Playing" if f.swing>0 else "Idle"),key,swing,f.hurt)
+			dante(at,dog_size()*NEAR*k,{"Ready":"Idle","Dodging":"Running"}.get(pose,pose) if swing<=0 or f.hp<=0 else "Playing",key,swing,f.hurt)
 		else:
 			actor(tex,at,size,key,pose,tint,swing,f.hurt,young,with)
-		if f.swing>0 and f.reach<=100 and swing>0.36 and swing<0.66 and f.hp>0:
-			slash(at+Vector2(size*0.42*facing[key],-size*0.42),size*0.5,facing[key],(swing-0.36)/0.3)
+		puppet.style=""
+		var body:=at-Vector2(0,hover)
+		hover=0.0
+		if f.reach<=100 and f.hp>0 and swing>0.36 and swing<0.80:
+			slash(body,size,facing[key] if style!="whirl" else turn,style,swing,f)
+		if f.hp>0 and f.side==1 and swing>0 and swing<0.5: tell(f,body,size,swing,b)
+		if f.role=="ruler" and b.guarding and f.hp>0: shield(body,size,turn,b.guard_time)
+		if f.get("stun",0.0)>0 and f.hp>0:
+			for i in 3:
+				var a:=elapsed*5.0+i*TAU/3
+				sprite(art.tool("star"),body+Vector2(cos(a)*size*0.24,-size*0.98+sin(a)*size*0.07+9),Vector2.ONE*19)
 		if f.role=="ruler" and b.ward>0:
 			draw_arc(at-Vector2(0,size*0.42),size*0.6+4*sin(elapsed*6),0,TAU,40,Color(1,0.9,0.5,0.75),5,true)
-		if f.burn>0:
+		if f.burn>0 and f.hp>0:
 			lamp(at-Vector2(0,size*0.4),size*0.6,Color(1,0.4,0.1,0.5))
-		if f.hp>0 and enter<4 and (f.hp<f.max or f.role in ["ruler","boss","keep"]):
+			if randf()<puppet.step_dt*14: bit(at+Vector2(randf_range(-20,20),-size*0.4),Vector2(randf_range(-14,14),randf_range(-120,-50)),0.55,"ember",10)
+		if f.hp>0 and enter<4 and f.role!="boss" and f.hp<f.max and f.role!="ruler":
 			health(at-Vector2(0,size*1.04),f,size)
 	for m in b.missiles:
 		missile(m,b,jolt)
@@ -2366,20 +2530,107 @@ func draw_fight(jolt:Vector2):
 	if not indoors() and c.world.regions[c.world.place].biome in ["Grasslands","Forest","Mountains","Islands","Swamp"]:
 		weather_fx(c.town.weather,0.0)
 
-## The path a blade just took: a bright crescent that thins as it goes.
-func slash(at:Vector2, size:float, turn:float, t:float):
-	var a0:=-1.9+2.7*t
-	var pts:=PackedVector2Array()
-	var back:=PackedVector2Array()
-	for i in 13:
-		var a:=a0-1.5*(1-t*0.4)+1.5*(1-t*0.4)*i/12.0
-		var thick:=sin(i/12.0*PI)*size*0.27*(1-t)
-		pts.append(at+Vector2(cos(a)*size*turn,sin(a)*size))
-		back.append(at+Vector2(cos(a)*(size-thick)*turn,sin(a)*(size-thick)))
-	back.reverse()
-	pts.append_array(back)
-	if (1-t)*size>4 and Geometry2D.triangulate_polygon(pts).size()>0:
-		draw_colored_polygon(pts,Color(1,0.98,0.86,0.9*(1-t)))
+## One blow as a number from 0 to 1. It always lands at a half, however long it took to draw back.
+func phase(f:Dictionary, part:float) -> float:
+	if f.swing<=0: return 0.0
+	var length: float=f.get("len",0.5)
+	var due: float=f.get("wind",0.25)
+	var gone: float=length-f.swing+part
+	return clampf(0.5*gone/due if gone<due else 0.5+0.5*(gone-due)/maxf(0.01,length-due),0.001,1.0)
+
+## The ground shows where the blow is going to land, and fills up until it does.
+func warning(f:Dictionary, part:float, jolt:Vector2):
+	var t:=clampf(phase(f,part)*2.0,0,1)
+	for z in f.zones:
+		var r: float=z[1]
+		draw_set_transform(z[0]+jolt,0,Vector2(1,0.476))
+		draw_circle(Vector2.ZERO,r,Color(0.86,0.16,0.08,0.20+0.10*t),true,-1,true)
+		draw_circle(Vector2.ZERO,r*t,Color(1.0,0.34,0.10,0.34),true,-1,true)
+		draw_arc(Vector2.ZERO,r,0,TAU,48,Color(1.0,0.80,0.42,0.65+0.3*sin(elapsed*18)),5,true)
+		draw_set_transform(Vector2.ZERO)
+		if f.get("style","")=="rain" and t>0.55:
+			var down:=(t-0.55)/0.45
+			var ball: Vector2=z[0]+jolt+Vector2(210,-620)*(1.0-down)
+			for i in 6:
+				draw_texture_rect(art.GLOW,Rect2(ball+Vector2(13,-38)*i-Vector2.ONE*(46-i*6),Vector2.ONE*(92-i*12)),false,Color(1,0.60-i*0.05,0.16,0.85-i*0.12))
+			draw_circle(ball,15,Color("fff1b8"),true,-1,true)
+
+## An enemy about to strike the ruler gives himself away.
+func tell(f:Dictionary, at:Vector2, size:float, t:float, b):
+	if not f.has("blow") or f.blow[0] is String or f.blow[0]!=b.fighters[0].id: return
+	if f.get("wind",0.25)<0.29 or f.reach>100 and f.role!="boss": return
+	var pop:=clampf(t/0.08,0,1)
+	var top:=at-Vector2(0,size*1.12+14*pop)
+	draw_circle(top,17*pop,INK,true,-1,true)
+	draw_circle(top,13.5*pop,Color("e8432f") if t<0.32 else Color("ffd23f"),true,-1,true)
+	if pop>0.6: word("!",top+Vector2(-4,10),27,PAPER if t<0.32 else Color("7a1f14"))
+	if t>0.32:       # now is the moment to raise the guard
+		sprite(art.tool("star"),at+Vector2(size*0.30*facing.get("war%d"%f.id,-1.0),-size*0.55),Vector2.ONE*size*0.42*sin((t-0.32)/0.18*PI),elapsed*7)
+
+func shield(at:Vector2, size:float, turn:float, since:float):
+	var fresh:=clampf(1.0-since/0.22,0,1)
+	var mid:=at+Vector2(turn*size*0.12,-size*0.43)
+	var a:=0.0 if turn>0 else PI
+	var tone:=Color(0.62,0.86,1.0).lerp(Color(1,0.96,0.72),fresh)
+	for i in 3:
+		draw_arc(mid,size*(0.50+0.035*i)+7*fresh,a-1.05+i*0.12,a+1.05-i*0.12,22,Color(tone,(0.85-i*0.26)*(0.75+0.25*fresh)),7-i*1.6,true)
+
+## The path a blade just took: a bright crescent that thins as it goes, a different one for every stroke.
+func slash(at:Vector2, size:float, turn:float, style:String, swing:float, f:Dictionary):
+	var t:=(swing-0.40)/0.26
+	if style in ["pounce","dart"]:       # three claws
+		if t<=0 or t>=1: return
+		for i in 3:
+			var from:=at+Vector2(turn*size*(0.34+i*0.09),-size*0.66)
+			var to:=from+Vector2(-turn*size*0.16,size*0.42*minf(1,t*2.4))
+			draw_line(from,to,Color(1,0.96,0.88,0.95*(1-t)),6*(1-t)+1,true)
+		return
+	var tone: Color=Color("ffb59a")
+	if f.role=="ruler": tone={"stick":Color("ffe0a8"),"oak":Color("ffd98a"),"iron":Color("a9dcff"),"sun":Color("ffb52e")}[art.BLADES[c.player.gear[0]]]
+	elif f.side==0: tone=Color("d9ecff")
+	if style=="thrust":
+		if t<=0 or t>=1: return
+		var y:=at.y-size*0.42
+		draw_colored_polygon(PackedVector2Array([Vector2(at.x+turn*size*0.2,y-6*(1-t)),Vector2(at.x+turn*size*(0.7+0.5*minf(1,t*3)),y),Vector2(at.x+turn*size*0.2,y+6*(1-t))]),Color(1,1,0.92,0.9*(1-t)))
+		return
+	if style in ["whirl","spin"]:
+		var big: float=168.0 if style=="whirl" else size*0.86
+		t=(swing-0.36)/(0.44 if style=="whirl" else 0.32)
+		if t<=0 or t>=1: return
+		var turnings:=2.2 if style=="whirl" else 0.75
+		ribbon(at-Vector2(0,size*0.40),Vector2(big,big*0.40),-2.2+t*TAU*turnings,2.9,turn,size*0.30*(1-t*0.6),tone,1-t)
+		return
+	if t<=0 or t>=1: return
+	var spot:=at+Vector2(size*0.36*turn,-size*0.44)
+	var r:=size*(0.56 if f.role=="ruler" else 0.50)
+	if style in ["cleave","slam","sweep"]: r=size*0.66
+	if style=="up":
+		ribbon(spot,Vector2(r,r),1.2-3.0*sqrt(t),-1.9*(1-t*0.35),turn,r*0.34*(1-t),tone,1-t)
+	else:
+		ribbon(spot,Vector2(r,r),-2.0+3.0*sqrt(t),1.9*(1-t*0.35),turn,r*0.34*(1-t),tone,1-t)
+
+## A curved ribbon that ends at angle `a` and trails back over `tail`.
+func ribbon(at:Vector2, r:Vector2, a:float, tail:float, turn:float, thick:float, tone:Color, k:float):
+	if thick<1.5: return
+	for coat in 2:
+		var out:=PackedVector2Array()
+		var back:=PackedVector2Array()
+		var inks:=PackedColorArray()
+		var inks2:=PackedColorArray()
+		var wide:=thick*(1.7 if coat==0 else 0.8)
+		for i in 15:
+			var u:=i/14.0                      # 0 at the thin tail, 1 at the blade
+			var q:=a-tail*(1.0-u)
+			var w:=wide*sin(minf(1.0,u*1.12)*PI*0.62)
+			var dir:=Vector2(cos(q)*turn,sin(q))
+			var edge:=dir*r
+			out.append(at+edge*(1.0+w*0.5/r.x))
+			back.append(at+edge*(1.0-w*0.5/r.x))
+			var ink:=Color(tone,0.45*k*u) if coat==0 else Color(Color(1,1,0.95).lerp(tone,(1-u)*0.7),0.95*k*u)
+			inks.append(ink)
+			inks2.append(ink)
+		for i in 14:
+			draw_primitive(PackedVector2Array([out[i],out[i+1],back[i+1],back[i]]),PackedColorArray([inks[i],inks[i+1],inks2[i+1],inks2[i]]),PackedVector2Array())
 
 func health(at:Vector2, f:Dictionary, size:float):
 	var w:=clampf(size*0.62,54,132)
@@ -2397,16 +2648,35 @@ func missile(m:Dictionary, b, jolt:Vector2):
 	for foe in b.fighters:
 		if foe.id==m.to: end=foe.at-Vector2(0,48)
 	var way: Vector2=(end-m.from).normalized()
-	var at: Vector2=m.from+way*(clampf(game.tick_bank,0.0,1.0/30) if game else 0.0)*550.0+jolt
-	if m.magic:
-		for i in 6:
-			draw_texture_rect(art.GLOW,Rect2(at-way*i*15-Vector2.ONE*(23-i*3),Vector2.ONE*(46-i*6)),false,Color(0.62,0.86,1,0.7-i*0.1) if m.damage<17 else Color(1,0.72,0.3,0.75-i*0.1))
-		draw_circle(at,9,Color.WHITE,true,-1,true)
-		lamp(at,76,Color(0.4,0.65,1,0.6))
+	var fast:=760.0 if m.get("star",false) else 560.0
+	var at: Vector2=m.from+way*(clampf(game.tick_bank,0.0,1.0/30) if game else 0.0)*fast+jolt
+	# Arrows and spells fly in a bow, and turn with it.
+	if m.has("start") and not m.get("star",false):
+		var all: float=maxf(1.0,m.start.distance_to(end))
+		var u:=clampf(m.from.distance_to(end)/all,0,1)
+		var high:=minf(all*0.20,86.0)*(1.0 if not m.magic else 0.45)
+		at.y-=4.0*u*(1.0-u)*high
+		way=(way*all+Vector2(0,4.0*(1.0-2.0*u)*high)).normalized()
+	if m.get("star",false):
+		for i in 9:
+			draw_texture_rect(art.GLOW,Rect2(at-way*i*21-Vector2.ONE*(36-i*3.4),Vector2.ONE*(72-i*6.8)),false,Color(1,0.86-i*0.03,0.45+i*0.05,0.75-i*0.08))
+		sprite(art.tool("star"),at+Vector2(0,26),Vector2.ONE*52,elapsed*9)
+		lamp(at,110,Color(1,0.85,0.4,0.6))
+	elif m.magic:
+		var hot: bool=m.damage>=17
+		var tone:=Color(1,0.62,0.20) if hot else Color(0.55,0.82,1)
+		for i in 8:
+			var off:=way.orthogonal()*sin(elapsed*22-i*0.8)*i*1.6
+			draw_texture_rect(art.GLOW,Rect2(at-way*i*14+off-Vector2.ONE*(31-i*3.2),Vector2.ONE*(62-i*6.4)),false,Color(tone,0.8-i*0.09))
+		draw_circle(at,11+2*sin(elapsed*30),Color(1,1,0.94),true,-1,true)
+		lamp(at,90,Color(tone,0.6))
+		if randf()<puppet.step_dt*30: bit(at,Vector2(randf_range(-40,40),randf_range(-50,30)),0.4,"ember" if hot else "star",8)
 	else:
 		draw_set_transform(at,way.angle())
+		for i in 3: draw_line(Vector2(-50-i*24,(i-1)*4),Vector2(-30-i*14,(i-1)*4),Color(1,1,1,0.42-i*0.1),2.5,true)
 		draw_line(Vector2(-34,0),Vector2(2,0),INK,7,true)
 		draw_line(Vector2(-33,0),Vector2(0,0),Color("d9a566"),3.4,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(-34,0),Vector2(-42,-7),Vector2(-28,0),Vector2(-42,7)]),Color("e8564f"))
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-8),Vector2(17,0),Vector2(0,8)]),INK)
 		draw_colored_polygon(PackedVector2Array([Vector2(1,-4),Vector2(12,0),Vector2(1,4)]),Color("dfe7ee"))
 		draw_set_transform(Vector2.ZERO)
@@ -2455,11 +2725,11 @@ func draw_duel(jolt:Vector2):
 		elif c.combat.hp>0: rise("Blocked",Vector2(330,430),Color("bfe9ff"),30)
 	facing["dh"]=1.0
 	facing["dm"]=-1.0
-	var code: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":9,"Alchemist":7}.get(h["class"],12)
+	var code: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":39,"Warrior":40,"Alchemist":7}.get(h["class"],12)
 	var foe_dead: bool=c.combat.hp<=0 and t>0.55
 	var big:=250.0 if duel.enemy=="Young dragon" else (228.0 if duel.enemy=="Cave troll" else 182.0)
-	actor(art.frame(duel.code),Vector2(915-close,560)+jolt,big,"dm","Fallen" if foe_dead else "Idle",Color(1,1,1,clampf(1.7-t,0,1) if foe_dead else 1.0),theirs,0.16 if done==1 and t<0.6 and duel.deal>0 else 0.0)
-	actor(art.frame(code),Vector2(365+near,566)+jolt,186,"dh","Fallen" if h.hp<=0 and t>1.3 else ("Casting" if magic and t<0.7 else ("Blocking" if duel.what=="Guard" and t<1.6 else "Idle")),Color.WHITE,mine,0.16 if done==2 and t<1.45 and duel.take>0 else 0.0)
+	actor(art.frame(duel.code),Vector2(915-close,560)+jolt,big,"dm","Fallen" if foe_dead else "Ready",Color(1,1,1,clampf(1.7-t,0,1) if foe_dead else 1.0),theirs,0.16 if done==1 and t<0.6 and duel.deal>0 else 0.0)
+	actor(art.frame(code),Vector2(365+near,566)+jolt,186,"dh","Fallen" if h.hp<=0 and t>1.3 else ("Casting" if magic and t<0.7 else ("Blocking" if duel.what=="Guard" and t<1.6 else "Ready")),Color.WHITE,mine,0.16 if done==2 and t<1.45 and duel.take>0 else 0.0)
 	if magic and t>0.3 and t<0.45:
 		bit(Vector2(420,480),Vector2(900,30),0.5,"ember",18)
 	duel.hero_hp=lerpf(duel.hero_hp,float(h.hp) if t>1.24 else duel.hero_hp,0.12)

@@ -69,3 +69,7 @@ In the town there is no ruler to steer any more; he exists in the wilds, battles
 `tests/estate.gd` covers the rules and every room, `tests/play.gd` plays the hand from above by touch, `tests/godview.gd` takes pictures. `.github/godot-device.sh` still assumes a walking ruler in the town and must be rewritten before the next emulator run. A save written by build 10070 opened, ran six days and saved again.
 
 Build 2.0.10080 (arm64): full local suite, plus the packed files played by touch and drawn on Vulkan (llvmpipe) on Linux. Not run on Android.
+
+## Fights by hand and pages of pictures
+Battles can be steered: stick, three-stroke combo, block (a perfect one dazes the attacker or sends fire back), dodge, and a fury blow once the ring is full. Without a touch for four seconds the ruler fights alone, with results close to the old rules in a seven-fight comparison. Fighters now have speed, knockback, stagger and their own spots around a target; wolves pounce, trolls slam a marked patch of ground, goblins dart in and out, the Queen breathes, sweeps and calls down fire. The camera moves in, follows and slows the last blow. New state lives in optional keys of each fighter, so older saves open. Twenty-one pages were rebuilt in `scrolls.gd`. New tests: `battle.gd` (54 checks, every land and boss), `scrolls.gd` (every page, empty and full kingdom). `arena.gd` takes pictures of fights.
+Build 2.0.10090 (arm64): full local suite, plus the packed files played by touch and drawn on Vulkan (llvmpipe) on Linux. Not run on Android.

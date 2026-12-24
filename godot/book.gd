@@ -115,7 +115,7 @@ func _process(dt):
 func toast(text:String):
 	note.text=text
 	note_time=2.9
-	note.position.y=84 if page=="" else 104
+	note.position.y=(130 if c and c.battle.active else 84) if page=="" else 104
 	note.modulate.a=1
 
 func typography(control:Control, size:int, title:=false, color:=INK, outline:=0):
@@ -505,17 +505,7 @@ func hud():
 		fixed(picture(ui,art.ruler(c),0),24,16,86,86)
 		for i in 3:
 			meter(["Health","Mana","Morale"][i],116,24+i*26,384,20,[Color("5fd39a"),Color("58a8ef"),Color("ffc858")][i])
-		clock=fixed(label(ui,"",24,PAPER,true),700,20,450,40)
-		typography(clock,24,true,PAPER,6)
-		var actions:=["Charge","Hold","Rally","Starfall","Dodge","Retreat"]
-		for i in actions.size():
-			var command: String=actions[i]
-			bar(command,order.bind(command),28+i*205,619,194,78,[6,4,1,13,14,9][i],RED if i==5 else DARK)
-		var team:=Pets.party(c)
-		for i in team.size():
-			var skill:=Pets.ability(c,team[i])
-			if skill and (i or c.player.loyalty>=30):
-				bar(skill[0],order.bind("Pet Dante" if i==0 else "Pet friend"),20+i*196,116,186,62,art.frame(Pets.KINDS[team[i]].art),TEAL)
+		battle_hud()
 		bar("II",show_page.bind("Pause"),1175,16,80,65)
 		hud_update()
 		return
@@ -562,6 +552,89 @@ func hud():
 	if c.world.place!=0:
 		bar("Explore",show_page.bind("Explore"),1060,160 if game.stage.inside else 92,196,60,7,TEAL)
 	hud_update()
+
+## ---- a fight: the left thumb walks, the right one strikes, guards and slips away
+var pads:={}
+var fury:Control
+var chain_text:Label
+var chain_seen:=0
+
+func battle_hud():
+	clock=fixed(label(ui,"",22,PAPER,true),530,18,470,34)
+	typography(clock,22,true,PAPER,6)
+	pads.clear()
+	joystick=round_(game.stick_at(),78,Color(0.20,0.13,0.24,0.42),PAPER,4)
+	knob=round_(game.stick_at(),38,Color("f6d58c"),INK,4)
+	var looks:={"strike":[art.tool(art.BLADES[c.player.gear[0]]),"Strike",RED],"guard":[art.mark("guard"),"Block",Color("3d6fa8")],"dodge":[art.mark("speed"),"Dodge",TEAL]}
+	for what in looks:
+		var r: float=game.PADS[what][1]
+		var at: Vector2=game.pad_at(what)
+		var p:=round_(at,r,Color(looks[what][2],0.86),GOLD,4)
+		fixed(picture(p,looks[what][0],0),r-r*0.56,r*0.16,r*1.12,r*1.12)
+		var l=fixed(label(p,looks[what][1],24 if r>60 else 20,PAPER,true),-10,r*1.28,r*2+20,r*0.6)
+		typography(l,24 if r>60 else 20,true,PAPER,6)
+		pads[what]=p
+	fury=Control.new()
+	fury.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(fury)
+	fury.position=game.pad_at("strike")
+	fury.draw.connect(func():
+		var full: float=c.battle.fighters[0].get("fury",0.0)/100.0
+		fury.draw_arc(Vector2.ZERO,84,-PI/2,PI*1.5,56,Color(0.15,0.08,0.16,0.75),12,true)
+		if full>0.01: fury.draw_arc(Vector2.ZERO,84,-PI/2,-PI/2+TAU*full,56,Color("ffd23f") if full<1 else Color(1,0.62+0.25*sin(game.stage.elapsed*10),0.18),9,true))
+	var star: Button=bar("Starfall",order.bind("Starfall"),game.pad_at("strike").x-52,316,104,104,art.tool("star"),Color("5a3f92"))
+	for state in ["normal","pressed","hover","disabled"]:
+		star.add_theme_stylebox_override(state,leather(Color("5a3f92") if state!="disabled" else Color(0.25,0.2,0.3,0.7),GOLD,52,4))
+	star.text=""
+	star.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	star.add_theme_constant_override("icon_max_width",58)
+	typography(fixed(label(ui,"Starfall",20,PAPER,true),game.pad_at("strike").x-70,396,140,32),20,true,PAPER,6)
+	var company: Array=c.battle.fighters.filter(func(f):return f.side==0 and f.role in ["army","hero","support"])
+	if company:
+		var x:=290
+		for command in ["Charge","Hold","Rally"]:
+			var btn: Button=bar(command,order.bind(command),x,640,172,62,{"Charge":6,"Hold":4,"Rally":1}[command])
+			btn.add_theme_font_size_override("font_size",22)
+			x+=182
+	var team:=Pets.party(c)
+	for i in team.size():
+		var skill:=Pets.ability(c,team[i])
+		if skill and (i or c.player.loyalty>=30):
+			bar(skill[0],order.bind("Pet Dante" if i==0 else "Pet friend"),20+i*196,116,186,62,art.frame(Pets.KINDS[team[i]].art),TEAL)
+	bar("Retreat",order.bind("Retreat"),1010,16,154,58,-1,Color(0.36,0.17,0.2,0.92)).add_theme_font_size_override("font_size",22)
+	for f in c.battle.fighters:
+		if f.role=="boss":
+			meter(f.name,400,102,560,26,Color("f2604c"))
+			break
+	chain_seen=0
+	chain_text=fixed(label(ui,"",44,Color("ffd23f"),true),24,188,420,60)
+	typography(chain_text,44,true,Color("ffd23f"),10)
+	chain_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	chain_text.pivot_offset=Vector2(60,30)
+
+func press_pad(what:String):
+	if pads.has(what) and is_instance_valid(pads[what]):
+		pads[what].scale=Vector2.ONE*0.84
+		pads[what].create_tween().tween_property(pads[what],"scale",Vector2.ONE,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func battle_update():
+	var b=c.battle
+	var me: Dictionary=b.fighters[0]
+	if is_instance_valid(knob): knob.position=game.stick_at()-knob.size/2+game.stick*44
+	if is_instance_valid(fury): fury.queue_redraw()
+	if pads.has("dodge"): pads.dodge.modulate.a=0.45 if b.roll>0 else 1.0
+	if pads.has("guard"): pads.guard.modulate=Color(1.35,1.35,1.5) if b.guarding else Color.WHITE
+	for f in b.fighters:
+		if f.role=="boss": fill(f.name,f.hp,f.max)
+	if is_instance_valid(chain_text):
+		var n: int=me.get("chain",0) if b.time-me.get("chained",-9.0)<2.2 else 0
+		if n!=chain_seen:
+			chain_seen=n
+			if n>1:
+				chain_text.text="%d hits%s"%[n,"!" if n<6 else ("!!" if n<12 else "  Unstoppable!")]
+				chain_text.scale=Vector2.ONE*1.45
+				chain_text.create_tween().tween_property(chain_text,"scale",Vector2.ONE,0.18)
+		chain_text.modulate.a=move_toward(chain_text.modulate.a,1.0 if n>1 else 0.0,0.08)
 
 ## Which buttons there is a use for by now. A new reign meets them one at a time.
 func unlocked(what:String) -> bool:
@@ -729,7 +802,8 @@ func hud_update():
 	if page!="" or not c:
 		return
 	if c.battle.active:
-		clock.text="%s   •   %s"%[c.world.regions[c.world.place].title,{"Move":"On the move","Advance":"Advancing","Hold":"Holding the line","Charge":"Charging!"}.get(c.battle.order,c.battle.order)]
+		clock.text="%s   •   %s"%[c.world.regions[c.world.place].title,{"Move":"On the move","Advance":"Advancing","Hold":"Holding the line","Charge":"Charging!"}.get(c.battle.order,c.battle.order)] if c.battle.fighters.size()>4 else c.world.regions[c.world.place].title
+		battle_update()
 		var me: Dictionary=c.battle.fighters[0]
 		fill("Health",me.hp,me.max)
 		fill("Mana",c.town.stock.mana,100)
@@ -920,10 +994,15 @@ func goal() -> Dictionary:
 		return {"id":"farm","text":"Build a farm","tab":"Build","build":"Farm","step":true}
 	return {"id":"grow","text":"Settlers are on their way","have":t.people.size(),"need":6,"step":true}
 
+const Scrolls=preload("res://scrolls.gd")
+
 func populate():
+	if Scrolls.open(self,page):
+		return
 	match page:
 		"Create": create()
 		"Pause":
+			Scrolls.opening(self,c.world.regions[c.world.place].biome,[[art.ruler(c),0.42,0.8],[art.dog("Sleeping",1.0),0.55,0.44]],"Everybody hold still","Day %d. The goose is the only one still moving."%(c.town.day+1),0.55)
 			if not c.battle.active:
 				button(rows,"Save now",func():game.store_game(true),TEAL,8)
 				pair({"Saved games":"Saves","How to play":"Guide"})
@@ -955,18 +1034,6 @@ func populate():
 			for file in ["Baloo-2-OFL.txt","Lilita-One-OFL.txt"]:
 				prose(FileAccess.get_file_as_string("res://licenses/"+file))
 			prose(Engine.get_license_text())
-		"Guide":
-			heading("Your first morning")
-			prose("You see the town from above. Drag to look around, pinch to zoom. Tap anything to see what you can do with it. Tap trees, rocks and the river to gather.")
-			prose("Round pictures with a ring are jobs, and the ring is the time left. Tap fires and foxes, hammer what is broken, and hold crates or lost animals to carry them where they belong.")
-			prose("Hold a person to lift them, and drop them on a building to give them work there. Tap a building and choose Enter to look inside. Touch the stars in there to help.")
-			prose("Fields and animals live on the Farm page. Ripe beds and full udders are quickest by hand. What you make sells in Stores, and a caravan pays double every fourth day.")
-			prose("People remember. How you settle a quarrel or treat a thief comes back days later. The notice board keeps the list.")
-			prose("Tap your pets to play or feed them. They start as babies and grow by fighting beside you. A stronger bond opens new abilities.")
-			prose("Build a sawmill and quarry for steady supplies. A mill feeds the bakery. Forge metal from the quarry or mine. Build homes for new families and troops.")
-			prose("Tap the clock for speed. Each day lasts five minutes at normal speed. Open a book to pause. One year takes twelve days.")
-			prose("Kingdom holds the market, your company, the court, the journal, yourself and your companions. A red dot means somebody is waiting. Company raises troops and recruits heroes. Tap World to travel, then tap the landmark to go inside. Tap the monsters to fight. Tap a battlefield to reposition. Hold reduces damage and Rally costs five food.")
-			prose("Court sets laws, handles crises and names heirs. Check the Journal for petitions and the chronicle. Offline time is capped at eight hours.")
 		_: play_pages()
 
 func preferences():
@@ -1089,8 +1156,6 @@ func halls():
 
 func play_pages():
 	var t=c.town
-	var s: Dictionary=c.court.state
-	var p: Dictionary=c.player
 	match page:
 		"Kingdom": halls()
 		"Build":
@@ -1112,23 +1177,6 @@ func play_pages():
 		"Herd","Fields","Goods","Board","Crop","Deeds","Animal","Caravan","Stats": Pages.open(self,page)
 		"Site": site_page()
 		"Romance": romance_page()
-		"Market":
-			button(rows,"Crops, food and cloth",show_page.bind("Goods"),RED,art.mark("cheese"))
-			heading("The traveling fair" if c.world.merchant else "Clover market")
-			prose("Food %d    •    Wood %d    •    Stone %d    •    Gold %d"%[t.food,t.wood,t.stone,t.gold])
-			var stock: Array=["food"]+t.stock.keys()
-			for k in stock:
-				var r=line()
-				var price:=12 if k in ["gems","stardust","metal"] else 6
-				var cost: int=t.food_price()*5 if k=="food" else price
-				var pay: int=maxi(1,t.food_price()-1)*5 if k=="food" else price/2+int(c.world.merchant)
-				label(r,k.capitalize()+"  × "+compact(t.food if k=="food" else t.stock[k]),24,INK,true)
-				decision(r,"Buy %s• %dg"%["5 " if k=="food" else "",cost],c.trade.bind(k,true),"Purchase complete",0,"Need more gold or the traveling fair")
-				decision(r,"Sell %s• %dg"%["5 " if k=="food" else "",pay],c.trade.bind(k,false),"Sale complete",-1,"Not enough stock",DARK)
-			heading("Guild accounts")
-			for k in t.businesses:
-				var b=t.businesses[k]
-				prose("%s   %s   •   %d workers   •   Cash %d   •   Profit %d"%[k,b.status,b.workers,b.cash,b.profit])
 		"Dante": pets_page()
 		"Record":
 			var person: Dictionary=t.people[index]
@@ -1144,79 +1192,6 @@ func play_pages():
 			if person.memories: heading("What they remember")
 			for memory in person.memories:
 				prose("•  "+person.name.split(" ")[0]+" "+memory)
-		"People":
-			if t.people.is_empty():
-				prose("Nobody lives here yet. Build a house and keep a little food about. Somebody will see the smoke.")
-			for i in t.people.size():
-				var person: Dictionary=t.people[i]
-				var r=line()
-				portrait(r,person,72)
-				button(r,"%s   •   %s   •   %s"%[person.name,person.job,person.activity],func():
-					index=i
-					show_page("Record"),TEAL)
-		"Company":
-			heading("The royal company")
-			prose("%d of %d troops   •   %d heroes   •   %d lands   •   Morale %d"%[c.realms.army,t.army_limit(),c.heroes.roster.size(),c.realms.land,c.world.morale])
-			pair({"Army":"Army","Heroes":"Heroes"})
-			pair({"Hero duels":"Hunt","Diplomacy":"Diplomacy"})
-			link("Explore the wilds","Explore",7,RED)
-		"Army": army()
-		"Heroes": heroes()
-		"Hero": hero_record()
-		"Hunt": duels()
-		"Ruler":
-			button(rows,"Your talents%s"%("   •   %d to give"%Estate.points(c) if Estate.points(c)>0 else ""),show_page.bind("Stats"),RED if Estate.points(c)>0 else TEAL,art.mark("up"))
-			var r=line()
-			picture(r,art.ruler(c),150)
-			label(r,c.title()+" %s of House %s   •   %s\nLevel %d    XP %d / %d     Health %d / 120\n%s   •   %s"%[s.name,s.house,s.trait,p.level,p.xp,50*p.level,p.hp,p.gear[0],p.gear[1]],25,INK,false,true)
-			pair({"Equipment":"Gear","Skills":"Skills","Dante":"Dante"})
-			link("Matters of the heart","Romance",12,Color("a8325a"))
-			decision(rows,"Dismount" if p.mount else "Saddle up",mount,"Ready for the road",art.frame(24),"Build stables first")
-			button(rows,"Change colors",func():
-				c.player.color=(c.player.color+1)%4
-				show_page(""),TEAL,4)
-			prose("World seed %d   •   %s   •   %s"%[c.world.seed,c.world.mode,c.world.regions[c.world.place].title])
-		"Gear":
-			prose("What you wear is what people see. Bosses guard the legendary pieces. Rank brings the others.")
-			for item in c.GEAR:
-				var buff: Array=c.GEAR[item]
-				var armor: bool=item in c.ARMOR
-				var desc: String="Guard +%d"%buff[1] if armor else "Attack %+d"%buff[0]
-				var worn: bool=item in p.gear
-				var available: bool=item in p.items
-				var price: Array=c.cost(item)
-				var r=line()
-				picture(r,art.outfit(s.portrait,item) if armor else art.tool(art.BLADES[item]),84)
-				var bill: Array=[]
-				for i in price.size():
-					if price[i]: bill.append("%d %s"%[price[i],["gold","wood","iron","metal"][i]])
-				label(r,item+"\n"+desc+("" if available or bill.is_empty() else "   •   "+", ".join(bill)),24,INK,false,true).size_flags_stretch_ratio=1.5
-				var b=decision(r,"Wearing" if worn and armor else ("In hand" if worn else ("Put on" if available and armor else ("Take" if available else {"legend":"Legendary","rank":"Earned by rank"}.get(buff[2],"Make")))),c.equip.bind(item),item,6,"Need the materials"+(", and a forge" if buff[2]=="smith" else ""))
-				b.disabled=b.disabled or worn or (not available and price.is_empty())
-		"Skills":
-			prose("Each level grants one point. Available points   •   "+str(p.points))
-			for branch in c.SKILLS:
-				heading(branch)
-				var r=line()
-				for skill in c.SKILLS[branch]:
-					var b=decision(r,skill+("  •  Learned" if skill in p.skills else ""),c.learn.bind(skill),"New talent learned",13,"Learn the first talent and earn a point")
-					b.disabled=b.disabled or skill in p.skills
-			prose("Steel counters during Hold and increases attack. Arcana upgrades Starfall and adds burning. Stewardship raises gathering yields and income.")
-		"Atlas": atlas()
-		"Explore":
-			var place: Dictionary=c.world.regions[c.world.place]
-			heading(place.title+"   •   "+place.biome)
-			prose("%s    •    %s    •    %d food    •    %d mana"%[place.site,"Cleared" if place.cleared else "Chamber %d / 3"%(place.depth+1),t.food,t.stock.mana])
-			if c.world.place==0 or place.cleared:
-				button(rows,"Fight a patrol",fight.bind("Patrol"),RED,6).disabled=c.world.mode=="Observer"
-			else:
-				var boss: bool=place.depth==2
-				button(rows,"Challenge the Cinder Queen" if boss else "Enter the next chamber",fight.bind("Boss" if boss else "Explore"),RED,6).disabled=c.world.mode=="Observer"
-			decision(rows,"Camp   •   Recover for 5 food",camp,"Rested",1)
-			link("World map","Atlas",7)
-			if c.world.place:
-				button(rows,"Return home",journey.bind(0),DARK,4)
-		_: government()
 
 ## Everything about one building.
 func site_page():
@@ -1752,47 +1727,12 @@ func duel_act(skill:String):
 	if not b.active:
 		toast(b.log_line)
 
-func army():
-	prose("%d / %d serving    •    Rank %d    •    Morale %d    •    %d food"%[c.realms.army,c.town.army_limit(),c.world.rank,c.world.morale,c.town.food])
-	var r=line()
-	for shape in ["Line","Shield","Wedge"]:
-		button(r,shape,func():
-			c.world.formation=shape
-			refresh(),RED if shape==c.world.formation else TEAL).disabled=c.world.mode=="Observer"
-	decision(rows,"Train the company   •   25 gold",c.train,"The company trained",6)
-	heading("Recruit five at a time")
-	for unit in c.UNITS:
-		var price: Array=c.UNITS[unit]
-		r=line()
-		picture(r,art.frame(price[6]),76)
-		label(r,unit+"   × "+str(c.world.army.get(unit,0)),25,INK,true)
-		decision(r,"%d gold   •   %d food"%[price[0],price[1]],enlist.bind(unit),"Five recruits joined",0,"Need gold, food and five free places")
-	decision(rows,"Equip troops   •   3 metal, 4 leather",outfit,"Squad equipment improved",6,"Need supplies, a forge and room to improve")
-	prose("Armory level "+str(c.world.get("armory",0))+" / 5   •   +2 attack per rank.")
-	prose("Shield blunts arrows and blades. Wedge adds damage. Pikemen counter riders and ballistae breach keeps. Up to twelve squads deploy.")
-
 func enlist(unit):
 	var ok: bool=c.recruit(unit)
 	if ok:
 		game.sound.cue("recruit")
 		print("TK_RECRUIT ",c.realms.army)
 	return ok
-
-func heroes():
-	heading("Party   •   Up to three companions")
-	for i in c.heroes.roster.size():
-		var h: Dictionary=c.heroes.roster[i]
-		button(rows,"%s   •   Lv %d   •   %s"%[h.name,h.level,"Party" if h.party else h.fate],func():
-			index=i
-			show_page("Hero"),DARK,6)
-	heading("Recruit   •   30 gold")
-	var row: HBoxContainer
-	var n:=0
-	for job in c.heroes.CLASSES:
-		if n%3==0:
-			row=line()
-		decision(row,job,c.heroes.recruit.bind(job,c.town),"A hero joined the company",6)
-		n+=1
 
 func toggle_party(h):
 	var count:=0
@@ -1806,73 +1746,7 @@ func toggle_party(h):
 		c.world.commander=""
 	return true
 
-func hero_record():
-	var h: Dictionary=c.heroes.roster[index]
-	heading(h.name+"   •   "+h["class"])
-	prose(h.bio+"   "+h.trait+"   •   Bond %d   •   Wounds %d / 3"%[h.bond,h.wounds])
-	prose("Lv %d   •   XP %d   •   %d points   •   HP %d   •   Mana %d"%[h.level,h.xp,h.points,h.hp,h.mana])
-	if h.fate!="Active":
-		prose(h.fate)
-		return
-	var r=line()
-	decision(r,"Leave party" if h.party else "Join party",toggle_party.bind(h),"Party changed")
-	decision(r,"Train   •   10g",c.heroes.train.bind(index,c.town),"Gained 25 XP")
-	decision(r,"Rest   •   5 food",c.combat.rest.bind(index,c.heroes,c.town),"Rested")
-	if h.party:
-		decision(rows,"Appoint commander",func():
-			c.world.commander=h.name
-			return true,"Commander appointed",6)
-	prose("%s  •  Tier %d  •  Durability %d  •  %s"%[h.weapon,h.get("tier",0),h.get("durability",100),h.get("enchantment","Plain")])
-	r=line()
-	decision(r,"Forge   •   20g",c.heroes.equip.bind(index,c.town),"Weapon forged",-1,"Need 20 gold, 5 wood and 5 stone")
-	decision(r,"Upgrade",c.heroes.upgrade.bind(index,c.town),"Weapon enhanced",-1,"Need a forged weapon, 30 gold and 3 metal per tier")
-	decision(r,"Repair   •   10g",c.heroes.repair.bind(index,c.town),"Repaired")
-	heading("Skills   •   Learn in order")
-	for branch in [c.heroes.CLASSES[h["class"]],c.heroes.SPECIALIZATIONS[h["class"]]]:
-		r=line()
-		for skill in branch:
-			var b=decision(r,skill,c.heroes.learn.bind(index,skill),"Mastered "+skill)
-			b.disabled=b.disabled or skill in h.skills or h.get("specialization","")==skill
-	prose("The last two are specializations. Choose one at level three. Three field wounds are fatal.")
-	decision(rows,"Retire from the guard",func():
-		h.party=false
-		h.fate="Retired"
-		if c.world.commander==h.name:
-			c.world.commander=""
-		c.town.record(h.name+" retired from the guard.")
-		return true,"Service recorded",-1,"Unavailable",RED)
-
-func duels():
-	var b=c.combat
-	prose(b.log_line if b.log_line else "Choose a hero for a turn-based duel. Field battles are available in Explore.")
-	if b.active:
-		var h: Dictionary=c.heroes.roster[b.hero_index]
-		var r=line()
-		picture(r,art.frame(16+b.MONSTERS.keys().find(b.enemy)),115)
-		label(r,"%s   •   HP %d\n%s   •   HP %d   Mana %d"%[b.enemy,b.hp,h.name,h.hp,h.mana],25,INK,true,true)
-		var options:=["Attack","Guard","Retreat"]
-		for skill in h.skills:
-			if skill not in options:
-				options.append(skill)
-		for skill in options:
-			button(rows,skill,func():
-				b.turn(skill,c.heroes,c.town)
-				game.sound.cue("sword1")
-				refresh(),TEAL,6)
-		return
-	link("Recruit and train","Heroes",6)
-	for i in c.heroes.roster.size():
-		var h: Dictionary=c.heroes.roster[i]
-		if h.fate!="Active":
-			continue
-		heading(h.name)
-		decision(rows,"Rest   •   5 food",b.rest.bind(i,c.heroes,c.town),"Rested",1)
-		for monster in b.MONSTERS:
-			decision(rows,monster,b.start.bind(monster,i,c.heroes),"Duel started",art.frame(16+b.MONSTERS.keys().find(monster)))
-
 func atlas():
-	var site: Dictionary=c.world.regions[c.world.place]
-	prose("%s   •   %s   •   Travel to an adjacent land for %d food."%[site.title,site.site,2 if c.town.level("Bridge") or c.world.mode=="Adventure" else 4])
 	var chart:=Control.new()
 	chart.custom_minimum_size=Vector2(900,334)
 	rows.add_child(chart)
@@ -1905,7 +1779,7 @@ func atlas():
 		for i in 20:
 			if c.nearby(i):
 				chart.draw_dashed_line(pins[c.world.place],pins[i],INK,5,9))
-	link("Explore this land","Explore",7)
+	button(rows,"Explore this land",show_page.bind("Explore"),RED,7)
 
 func journey(i):
 	if i!=c.world.place and not c.travel(i):
@@ -1961,125 +1835,14 @@ func start_fight(mission:String, here:bool):
 					i+=1
 			f.at.y=clampf(f.at.y,c.battle.TOP,c.battle.LOW)
 	show_page("")
+	if c.world.won<3:
+		toast("Stick walks   •   Strike   •   hold Block   •   Dodge")
+		note_time=6.0
 	game.update_audio()
 	print("TK_FIGHT begin ",mission)
 
 func p_():
 	return c.player
-
-func government():
-	var t=c.town
-	var s: Dictionary=c.court.state
-	match page:
-		"Court":
-			heading("House "+s.house+"    •    Year "+str(c.world.year))
-			prose("%d citizens    •    %d lands    •    %d crimes    •    Legitimacy %d"%[t.people.size(),c.realms.land,s.crimes,s.legitimacy])
-			pair({"Dynasty":"Family","Decrees":"Decrees","Townfolk":"People"})
-			pair({"Diplomacy":"Diplomacy","Chronicle":"Chronicle"})
-			if c.world.get("dilemma",{}):
-				var dilemma: Dictionary=c.world.dilemma
-				heading(dilemma.name)
-				prose(dilemma.detail)
-				var choice=line()
-				for yes in [true,false]:
-					button(choice,dilemma.offer if yes else dilemma.deny,resolve_story.bind(yes),TEAL if yes else RED).disabled=c.world.mode=="Observer"
-			if c.director.pending:
-				prose(c.director.event)
-				var r=line()
-				for i in 2:
-					var cost: String=c.director.price(i)
-					decision(r,c.director.card()[4+i][0]+("   •   "+cost if cost else ""),c.director.resolve.bind(["Relief","Ignore"][i],t,c.court,p_()),c.director.card()[4+i][2],9)
-			heading("Story director")
-			var options:HBoxContainer
-			for key in c.director.NARRATORS:
-				if c.director.NARRATORS.keys().find(key)%3==0:
-					options=line()
-				button(options,key,func():
-					c.director.mode=key
-					refresh(),RED if key==c.director.mode else TEAL)
-			prose(c.director.NARRATORS.get(c.director.mode,c.director.NARRATORS.Chronicler)[1]+" Leaving a matter unresolved costs legitimacy every day.")
-		"Family":
-			for ancestor in s.line:
-				prose("%s + %s    •    Reign ended day %d"%[ancestor.name,ancestor.spouse,ancestor.day+1])
-			var r=line()
-			picture(r,art.ruler(c),116)
-			label(r,"Generation %d   •   %s, age %d\nConsort   •   %s"%[s.generation,s.name,s.age,s.spouse if s.spouse else "Unmarried"],28,INK,true,true)
-			var kids=line()
-			for child in s.heirs:
-				var v:=VBoxContainer.new()
-				kids.add_child(v)
-				picture(v,art.frame(32+child.get("portrait",0)),85)
-				label(v,"%s, %d"%[child.name,child.age],23)
-			for rival in s.claims:
-				prose(rival.name+" holds a claim to the throne.")
-			r=line()
-			for action in ["Marry","Welcome heir","Abdicate"]:
-				if action=="Marry" and Romance.st(c).with!="": continue
-				decision(r,{"Marry":"Marry   •   30g","Welcome heir":"Heir   •   20g","Abdicate":"Abdicate"}[action],c.court.act.bind(action,t),"Dynasty updated",4)
-			prose("Your eldest inherits at age 70. Abdicate earlier with an adult heir. Rival claimants may rise if legitimacy falls below 35.")
-		"Decrees":
-			heading("Taxes %d / 3   •   Law of the realm   •   %s"%[s.tax,s.law])
-			for titles in [["Raise taxes","Lower taxes"],["Merciful law","Strict law"],["Resolve crime","Festival"]]:
-				var actions=line()
-				for action in titles:
-					decision(actions,action,c.court.act.bind(action,t),"Decree sealed",9)
-			prose("A festival costs 15 food and 10 gold. High taxes increase revenue but alienate workers and merchants.")
-			for faction in s.factions:
-				prose("%s   •   %d approval"%[faction,s.factions[faction]])
-		"Diplomacy":
-			for i in c.realms.realms.size():
-				var r: Dictionary=c.realms.realms[i]
-				var item=line()
-				picture(item,art.frame([1,0,39][i]),93)
-				label(item,"%s   •   %s\n%s   •   Relations %d"%[r.name,r.ruler,r.pact,r.relation],24,INK,false,true)
-				button(item,"Audience",func():
-					index=i
-					show_page("Realm"),TEAL,4,176).size_flags_stretch_ratio=0.58
-		"Realm":
-			var r: Dictionary=c.realms.realms[index]
-			heading(r.name+"   •   "+r.ruler)
-			prose("%s   •   Goal %s   •   %s   •   Relations %d\n%d lands   •   %d troops   •   %d people   •   %d gold   •   %d food"%[r.culture,r.goal,r.pact,r.relation,r.land,r.army,r.population,r.wealth,r.food])
-			for group in [["Gift","Trade","Alliance"],["Marriage","Spy","Vassal"],["War","Peace","Campaign"]]:
-				var options=line()
-				for action in group:
-					var b=button(options,action,negotiate.bind(action),RED if action in ["Campaign","War"] else TEAL)
-					b.disabled=c.world.mode=="Observer"
-			prose("Gift 20 gold for 15 favor. Trade requires 20 favor, marriage 35 and 30 gold, alliance 50. Spies weaken keeps for five days at a cost of 12 gold.")
-			prose("Peace costs 30 gold. March with five troops and 15 food while at war. A weaker foe with three or fewer lands can be made a vassal.")
-			for event in r.history:
-				prose(event)
-		"Journal":
-			pair({"Quests":"Quests","Chronicle":"Chronicle"})
-			heading("Word from the road")
-			prose(c.world.rumor)
-			heading("Legends of the realm")
-			if not c.world.legends:
-				prose("The Cinder Queen guards the third chamber. Defeat her to earn a place in the chronicles.")
-			for legend in c.world.legends:
-				prose(legend)
-		"Quests":
-			heading("The royal trail")
-			var goal: int=c.world.quest
-			if goal<4:
-				var counts: Array=[c.player.gathered,c.player.bond,c.world.won,t.buildings.size()]
-				var needs: Array=[3,40,2,6]
-				prose(["Gather three times","Befriend Dante","Win two battles","Found six workplaces"][goal]+"   •   %d / %d"%[counts[goal],needs[goal]])
-				decision(rows,"Claim 25 gold and 30 XP",func():
-					if counts[goal]<needs[goal] or goal!=c.world.quest:
-						return false
-					c.world.quest+=1
-					t.gold+=25
-					c.gain(30)
-					return true,"Reward claimed",0)
-			heading("Petitions")
-			for i in range(c.quests.quests.size()-1,-1,-1):
-				var q: Dictionary=c.quests.quests[i]
-				prose("%s   •   %s   •   Day %d"%[q.title,q.status,q.deadline+1])
-				if q.status=="Open":
-					decision(rows,"Deliver %d %s   •   Earn %d gold"%[q.amount,q.resource,q.reward],c.quests.complete.bind(i,t,c.court),"Petition fulfilled",9)
-		"Chronicle":
-			for i in range(t.chronicle.size()-1,-1,-1):
-				prose(t.chronicle[i])
 
 func negotiate(action:String):
 	if c.diplomacy(index,action):

@@ -15,6 +15,8 @@ run -s tests/smoke.gd
 run -s tests/regression.gd
 run -s tests/systems.gd
 run -s tests/beginning.gd
+run -s tests/battle.gd
+run -s tests/scrolls.gd
 run -s tests/life.gd
 run -s tests/estate.gd
 run -s tests/solid.gd
