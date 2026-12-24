@@ -83,6 +83,14 @@ func run():
 	w.book.zoom()
 	await snap("14-overview",90)
 	w.book.zoom()
+	for spot in [["14b-fence",Vector2(300,1305)],["14c-in-the-gate",Vector2(345,1440)],["14d-behind-house",Vector2(1060,1150)],["14e-bridge",Vector2(2290,935)],["14f-behind-tree",Vector2(935,1010)]]:
+		c.player.pos=spot[1]
+		w.destination=spot[1]
+		w.trail.clear()
+		w.stage.follow=true
+		await wait(70)
+		await snap(spot[0],20)
+	w.book.zoom()
 	c.town.hour=22
 	c.advance()
 	await wait(200)

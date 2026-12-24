@@ -8,7 +8,19 @@ const TOOL={"Baker":"sack","Innkeeper":"broom","Smith":"hammer","Healer":"basket
 const GATHER={"wood":Vector2(935,1085),"stone":Vector2(1350,1140),"food":Vector2(1618,1085)}
 const FIRE:=Vector2(1175,1125)
 const FIELD:=Rect2(170,1120,190,190)
-const PASTURE:=Rect2(130,1375,235,140)
+const PASTURE:=Rect2(130,1375,200,140)
+## Everything is measured against a grown villager: 64 on the map, about 1.7 metres.
+const ADULT:=64.0
+const HOUSE:={"Castle":390.0,"Bridge":310.0,"Port":270.0,"Gate":270.0,"Town hall":285.0,"Church":280.0,"Wall":200.0,"Watchtower":230.0,"Mill":262.0}
+const PEN:=Rect2(104,1331,251,202)
+const GATE_Y:=Vector2(1405,1475)
+const DECK:=Vector2(895,972)
+const CELL:=20
+var grid:=AStarGrid2D.new()
+var lanes:={}
+var buckets:={}
+var signature:=""
+var bridge:=false
 var plots:={}
 var homes: Array=[]
 var nodes:={}
@@ -36,6 +48,189 @@ func _init():
 	for h in d.homes:
 		homes.append([Vector2(h[0],h[1]),h[2]])
 	plant()
+	grid.region=Rect2i(0,0,int(SIZE.x)/CELL,int(SIZE.y)/CELL)
+	grid.cell_size=Vector2(CELL,CELL)
+	grid.offset=Vector2(CELL,CELL)*0.5
+	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for x in grid.region.size.x:
+		for y in grid.region.size.y:
+			var id:=Vector2i(x,y)
+			if road_near(grid.get_point_position(id),30):
+				lanes[id]=true
+			else:
+				grid.set_point_weight_scale(id,2.3)      # people keep to the road when there is one
+
+func house_size(kind:String, rank:int) -> float:
+	return HOUSE.get(kind,256.0)+mini(24,rank*4)
+
+## ---- what is solid
+
+## Called often; only does work when something was built.
+func settle(c):
+	var now: String=str(c.town.buildings)+str(c.town.projects.map(func(q):return q.kind))
+	if now==signature:
+		return
+	signature=now
+	bridge=c.town.level("Bridge")>0
+	buckets.clear()
+	var solid: Array=[]                      # [centre, half size, round?]
+	var up: Array=c.town.projects.map(func(q):return q.kind)
+	for kind in plots:
+		if kind=="Bridge" or (c.town.level(kind)==0 and not kind in up):
+			continue
+		var at: Vector2=plots[kind][0]
+		var w:=house_size(kind,c.town.level(kind))
+		if kind=="Gate":                     # two towers, and a way through
+			for side in [-1,1]:
+				solid.append([at+Vector2(side*w*0.33,-20),Vector2(w*0.13,20),false])
+		elif kind=="Watchtower":
+			solid.append([at+Vector2(0,-22),Vector2(w*0.22,22),false])
+		else:
+			solid.append([at+Vector2(0,-w*0.13),Vector2(w*0.39,w*0.13),false])
+	for i in mini(homes.size(),c.town.level("House")-1):
+		solid.append([homes[i][0]+Vector2(0,-30),Vector2(90,30),false])
+	for t in trees:
+		if t[3]!="" and (c.town.buildings.has(t[3]) or t[3] in up):
+			continue
+		match t[1]:
+			"oak","pine","apple": solid.append([t[0]+Vector2(0,-3),Vector2(19,9)*t[2],true])
+			"rocks": solid.append([t[0]+Vector2(0,-8),Vector2(52,19)*t[2],true])
+			"bush": solid.append([t[0]+Vector2(0,-5),Vector2(30,11)*t[2],true])
+	solid.append([GATHER.wood+Vector2(0,-3),Vector2(22,10),true])
+	solid.append([GATHER.food+Vector2(0,-3),Vector2(19,9),true])
+	solid.append([GATHER.stone+Vector2(0,-10),Vector2(50,20),true])
+	solid.append([FIRE,Vector2(27,11),true])
+	if c.town.buildings.size()+c.town.projects.size()>=3:
+		solid.append([Vector2(1280,944),Vector2(66,31),true])
+	if c.town.level("Farm")>0:
+		for bar_ in fence():
+			solid.append([(bar_[0]+bar_[1])*0.5,((bar_[1]-bar_[0])*0.5).abs()+Vector2(4,5),false])
+	for s in solid:
+		var from:=Vector2i(((s[0]-s[1]-Vector2(20,20))/160).floor())
+		var to:=Vector2i(((s[0]+s[1]+Vector2(20,20))/160).floor())
+		for x in range(from.x,to.x+1):
+			for y in range(from.y,to.y+1):
+				var key:=Vector2i(x,y)
+				if not buckets.has(key): buckets[key]=[]
+				buckets[key].append(s)
+	for x in grid.region.size.x:
+		for y in grid.region.size.y:
+			var id:=Vector2i(x,y)
+			var p:=grid.get_point_position(id)
+			grid.set_point_solid(id,wet(p) or p.y<110 or hit(p,9.0).size()>0)
+
+## The pasture fence as pieces, with the gate left out.
+func fence() -> Array:
+	var a:=PEN.position
+	var b:=PEN.end
+	return [[a,Vector2(b.x,a.y)],[Vector2(a.x,b.y),b],[a,Vector2(a.x,b.y)],[Vector2(b.x,a.y),Vector2(b.x,GATE_Y.x)],[Vector2(b.x,GATE_Y.y),b]]
+
+func wet(p:Vector2) -> bool:
+	if absf(p.x-river_x(p.y))>108:
+		return false
+	return not (bridge and p.y>DECK.x and p.y<DECK.y)
+
+## The bridge is arched: how far above the water somebody on it stands.
+func lift(p:Vector2) -> float:
+	if not bridge or p.y<DECK.x-12 or p.y>DECK.y+12:
+		return 0.0
+	return 68.0*sin(PI*clampf((p.x-2140)/304.0,0,1))
+
+## The solid thing at p, if any.
+func hit(p:Vector2, r:float) -> Array:
+	for s in buckets.get(Vector2i((p/160).floor()),[]):
+		var d: Vector2=p-s[0]
+		var half: Vector2=s[1]+Vector2(r,r*0.6)
+		if s[2]:
+			if (d/half).length_squared()<1.0: return s
+		elif absf(d.x)<half.x and absf(d.y)<half.y:
+			return s
+	return []
+
+func solid_at(p:Vector2) -> bool:
+	var id:=Vector2i((p/CELL).floor())
+	return not grid.is_in_boundsv(id) or grid.is_point_solid(id)
+
+## Pushes a body out of whatever it walked into, along the shortest way, so it slides past corners.
+func clear(p:Vector2, r:=11.0) -> Vector2:
+	for n in 3:
+		var s:=hit(p,r)
+		if s.is_empty():
+			break
+		var d: Vector2=p-s[0]
+		var half: Vector2=s[1]+Vector2(r,r*0.6)
+		if s[2]:
+			var k: Vector2=d/half
+			if k.length()<0.01: k=Vector2(0,1)
+			p=s[0]+k.normalized()*half*1.002
+		else:
+			var gx:=half.x-absf(d.x)
+			var gy:=half.y-absf(d.y)
+			if gx<gy: p.x=s[0].x+(half.x+0.1)*(1.0 if d.x>=0 else -1.0)
+			else: p.y=s[0].y+(half.y+0.1)*(1.0 if d.y>=0 else -1.0)
+	var bank:=river_x(p.y)
+	if absf(p.x-bank)<108:
+		if bridge and p.y>DECK.x-30 and p.y<DECK.y+30:
+			p.y=clampf(p.y,DECK.x+4,DECK.y-4)      # on the bridge, between the rails
+		else:
+			p.x=bank+108*(1.0 if p.x>=bank else -1.0)
+	return p
+
+## The nearest open ground.
+func opening(p:Vector2) -> Vector2:
+	p=p.clamp(Vector2(30,130),SIZE-Vector2(30,30))
+	if not solid_at(p):
+		return p
+	var id:=Vector2i((p/CELL).floor())
+	for ring in range(1,16):
+		var best:=Vector2.INF
+		for x in range(-ring,ring+1):
+			for y in range(-ring,ring+1):
+				if maxi(absi(x),absi(y))==ring:
+					var q:=id+Vector2i(x,y)
+					if grid.is_in_boundsv(q) and not grid.is_point_solid(q):
+						var at:=grid.get_point_position(q)
+						if best==Vector2.INF or at.distance_squared_to(p)<best.distance_squared_to(p): best=at
+		if best!=Vector2.INF:
+			return best
+	return p
+
+func open_line(a:Vector2, b:Vector2) -> bool:
+	var n:=int(a.distance_to(b)/10)+1
+	for i in n+1:
+		if solid_at(a.lerp(b,float(i)/n)):
+			return false
+	return true
+
+## A way round everything solid, along the roads where that is not much longer.
+func path(from:Vector2, to:Vector2) -> PackedVector2Array:
+	from=opening(from)
+	to=opening(to)
+	if from.distance_to(to)<170 and open_line(from,to):
+		return PackedVector2Array([to])
+	var raw:=grid.get_point_path(Vector2i((from/CELL).floor()),Vector2i((to/CELL).floor()),true)
+	if raw.size()<2:
+		return PackedVector2Array([from])
+	var out:=PackedVector2Array()
+	var last:=from
+	var i:=1
+	while i<raw.size()-1:
+		# Cut a corner only where nothing solid is in the way and the road is not being left for it.
+		var far:=i
+		var lane: bool=lanes.has(Vector2i((raw[i]/CELL).floor()))
+		while far+1<raw.size() and far-i<14 and lanes.has(Vector2i((raw[far+1]/CELL).floor()))==lane and open_line(last,raw[far+1]):
+			far+=1
+		last=raw[far]
+		out.append(last)
+		i=far+1
+	if grid.get_point_position(Vector2i((to/CELL).floor())).distance_to(raw[-1])<2:
+		if out.size()>0 and open_line(out[out.size()-2] if out.size()>1 else from,to) and out[-1].distance_to(to)<60:
+			out.remove_at(out.size()-1)
+		out.append(to)
+	elif out.is_empty() or out[-1]!=raw[-1]:
+		out.append(raw[-1])
+	return out
 
 func road_near(p:Vector2, gap:float) -> bool:
 	return graph.get_closest_position_in_segment(p).distance_to(p)<gap
@@ -96,6 +291,8 @@ func reset(c):
 	beasts.clear()
 	talks.clear()
 	time=0
+	signature=""
+	settle(c)
 	rng.seed=c.world.seed+c.town.day
 	for i in c.town.people.size():
 		folk.append(newcomer(i,c,false))
@@ -109,23 +306,13 @@ func home(i:int, c) -> Array:
 
 func newcomer(i:int, c, walking:bool) -> Dictionary:
 	var h:=home(i,c)
-	return {"at":Vector2(1280,1735)+Vector2(i%3*24-24,0) if walking else h[0]+Vector2(rng.randf_range(-70,70),30),"path":PackedVector2Array(),"pose":"Idle","wait":0.0 if walking else rng.randf()*3,"face":1.0,"inside":false,"tool":"","carry":"","mood":"","key":"","name":c.town.people[i].name,"goal":""}
+	return {"at":opening(Vector2(1280,1735)+Vector2(i%3*24-24,0) if walking else h[0]+Vector2(rng.randf_range(-70,70),30)),"path":PackedVector2Array(),"pose":"Idle","wait":0.0 if walking else rng.randf()*3,"face":1.0,"inside":false,"tool":"","carry":"","mood":"","key":"","name":c.town.people[i].name,"goal":""}
 
 func route(from:Vector2, to:Vector2) -> PackedVector2Array:
-	if from.distance_to(to)<300:
-		return PackedVector2Array([to])
-	var a:=graph.get_closest_point(from)
-	var b:=graph.get_closest_point(to)
-	var out:=graph.get_point_path(a,b)
-	# Do not walk back to a crossing that is already behind you.
-	if out.size()>1 and Geometry2D.get_closest_point_to_segment(from,out[0],out[1]).distance_to(from)<90:
-		out.remove_at(0)
-	for i in out.size():
-		out[i]+=Vector2(rng.randf_range(-17,17),rng.randf_range(-12,12))
-	out.append(to)
-	return out
+	return path(from,to+Vector2(rng.randf_range(-6,6),rng.randf_range(-4,4)))
 
 func door(kind:String) -> Vector2:
+	if kind=="Bridge": return Vector2(2120,935)     # the near end, on dry land
 	return plots[kind][0]+Vector2(0,26)
 
 func built(kind:String, c) -> bool:
@@ -151,7 +338,7 @@ func errand(i:int, p:Dictionary, c) -> Dictionary:
 			var spot:=Vector2(1280,930) if c.town.level("Market")+c.town.level("Town hall")>0 else FIRE
 			if i%3==2 and built("Tavern",c): spot=door("Tavern")+Vector2(0,34)
 			var pair:=i/2
-			out.to=spot+Vector2(130*cos(pair*2.1)+(-27 if i%2 else 27),30+62*sin(pair*2.1))
+			out.to=spot+Vector2(140*cos(pair*2.1)+(-21 if i%2 else 21),34+66*sin(pair*2.1))
 			out.pose="Talking"
 			out.time=rng.randf_range(6,11)
 		"Studying":
@@ -192,7 +379,7 @@ func work(i:int, p:Dictionary, c, out:Dictionary):
 	if job in ["Lumberjack","Settler","Builder"] or (place!="" and not built(place,c) and i%3==1):
 		if rng.randf()<0.7:
 			var t:=grove(i)
-			out.to=t+Vector2((-46 if i%2 else 46),9+i%3*9)
+			out.to=t+Vector2((-36 if i%2 else 36),8+i%3*7)
 			out.tool="axe"
 		else:
 			out.to=door("Sawmill" if built("Sawmill",c) else "House")
@@ -259,6 +446,7 @@ func plot_of(kind:String, _c=null) -> Vector2:
 
 func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 	time+=dt
+	settle(c)
 	var people: Array=c.town.people
 	# The list follows the town: somebody died or moved, somebody new is on the road.
 	for i in range(folk.size()-1,-1,-1):
@@ -282,7 +470,7 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 			f.wait=minf(f.wait,rng.randf()*1.6)
 		if f.path.size()>0:
 			var to: Vector2=f.path[0]
-			var pace: float=(118.0 if p.activity=="Playing" else 74.0+i%5*6)*clampf(speed,1.0,3.0)
+			var pace: float=(88.0 if p.activity=="Playing" else 56.0+i%5*5)*clampf(speed,1.0,3.0)
 			if absf(to.x-f.at.x)>3:
 				f.face=signf(to.x-f.at.x)
 			f.at=f.at.move_toward(to,pace*dt)
@@ -311,18 +499,45 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 				f.path=route(f.at,e.to.clamp(Vector2(40,120),SIZE-Vector2(40,20)))
 				f.carry=e.carry
 				f.tool=""
+	elbow_room(dt,talking,ruler)
 	animals(dt,c,ruler)
 	chatter(dt,c,talking,speed)
+
+## Nobody stands inside anybody else, and people step aside for the ruler.
+func elbow_room(dt:float, talking:int, ruler:Vector2):
+	for i in folk.size():
+		var f: Dictionary=folk[i]
+		if f.inside or i==talking:
+			continue
+		var push:=Vector2.ZERO
+		for j in folk.size():
+			if j!=i and not folk[j].inside:
+				push+=away(f.at-folk[j].at,34.0,i-j)
+		push+=away(f.at-ruler,36.0,1)*1.6
+		if push!=Vector2.ZERO:
+			var to: Vector2=f.at+push.limit_length(1.5)*dt*46
+			if not solid_at(to):
+				f.at=to
+
+func away(gap:Vector2, room:float, tie:int) -> Vector2:
+	gap.y*=2.0
+	var d:=gap.length()
+	if d>=room:
+		return Vector2.ZERO
+	if d<1.0:
+		gap=Vector2(1.0 if tie>0 else -1.0,0.3)
+	var v:=gap.normalized()*(1.0-d/room)
+	return Vector2(v.x,v.y*0.5)*2.0
 
 ## Animals live where they belong: cattle inside the fence, hens by the barn, rabbits and deer at the wood's edge.
 func animals(dt:float, c, ruler:Vector2):
 	var want: Array=[]
 	if built("Farm",c):
-		want.append_array([["cow",PASTURE,25,66],["cow",PASTURE,25,64],["sheep",PASTURE,26,52],["sheep",PASTURE,26,50],["lamb",PASTURE,26,34]])
-		for i in 4: want.append(["hen%d"%i,Rect2(470,1262,150,36),27,34])
-	if built("Stables",c): want.append(["horse",Rect2(720,1272,140,26),24,86])
-	if built("House",c): want.append(["cat",Rect2(980,1248,150,30),3,36])
-	want.append_array([["rabbit0",Rect2(130,1590,240,90),30,34],["rabbit1",Rect2(1580,1010,250,120),30,32],["rabbit2",Rect2(700,250,320,130),30,34],["deer",Rect2(160,220,300,170),28,84],["doe",Rect2(1650,180,330,150),28,72]])
+		want.append_array([["cow",PASTURE,25,92],["cow2",PASTURE,25,88],["sheep",PASTURE,26,55],["sheep2",PASTURE,26,53],["lamb",PASTURE,26,34]])
+		for i in 4: want.append(["hen%d"%i,Rect2(470,1272,150,34),27,24])
+	if built("Stables",c): want.append(["horse",Rect2(720,1276,140,26),24,108])
+	if built("House",c): want.append(["cat",Rect2(980,1256,150,30),3,26])
+	want.append_array([["rabbit0",Rect2(130,1590,240,90),30,21],["rabbit1",Rect2(1580,1120,250,60),30,20],["rabbit2",Rect2(700,250,320,130),30,21],["deer",Rect2(160,220,300,170),28,98],["doe",Rect2(1650,180,330,150),28,82]])
 	if beasts.size()!=want.size():
 		var old:={}
 		for b in beasts: old[b.id]=b
@@ -343,7 +558,12 @@ func animals(dt:float, c, ruler:Vector2):
 		else:
 			if b.pose!="Running": b.pose="Walking"
 			if absf(b.to.x-b.at.x)>2: b.face=signf(b.to.x-b.at.x)
-			b.at=b.at.move_toward(b.to,dt*(230 if b.pose=="Running" else 30))
+			var step: Vector2=b.at.move_toward(b.to,dt*(190 if b.pose=="Running" else 26))
+			if solid_at(step) and not solid_at(b.at):
+				b.to=b.pen.position+Vector2(rng.randf()*b.pen.size.x,rng.randf()*b.pen.size.y)
+				if b.pose=="Running": b.to=b.at+(b.at-ruler).normalized().rotated(rng.randf_range(-1.4,1.4))*160
+			else:
+				b.at=step
 			if b.at.distance_to(b.to)<2:
 				b.wait=rng.randf_range(2,9)
 				b.pose="Idle"
@@ -373,7 +593,7 @@ func chatter(dt:float, c, talking:int, speed:float):
 		return
 	talks.append({"who":i,"text":line,"age":0.0,"life":3.4+line.length()*0.035})
 	for j in folk.size():
-		if j!=i and not folk[j].inside and folk[j].at.distance_to(f.at)<130:
+		if j!=i and not folk[j].inside and folk[j].at.distance_to(f.at)<100:
 			f.face=signf(folk[j].at.x-f.at.x)
 			if folk[j].path.is_empty(): folk[j].face=-f.face
 			talks.append({"who":j,"text":Talk.REPLIES[rng.randi_range(0,Talk.REPLIES.size()-1)],"age":-3.0-line.length()*0.02,"life":2.6})

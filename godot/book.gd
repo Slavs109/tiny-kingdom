@@ -507,8 +507,8 @@ func joystick_enabled():
 func zoom():
 	if not game.stage.over():
 		return
-	var far: bool=game.stage.desired>game.stage.fit()+0.12
-	game.stage.desired=game.stage.fit() if far else 1.0
+	var far: bool=game.stage.desired>game.stage.fit()+0.2
+	game.stage.desired=game.stage.fit() if far else 1.35
 	game.stage.follow=true
 	menu_buttons["Map"].text="Walk" if far else "Map"
 
@@ -1005,7 +1005,7 @@ func place_bubble(dt:float):
 	var k:=clampf(spoken_time/0.26,0,1)
 	k=1+2.4*pow(k-1,3)+1.4*pow(k-1,2)
 	var stage=game.stage
-	var head: Vector2=stage.to_screen(stage.town.folk[index].at-Vector2(0,102))+stage.position
+	var head: Vector2=stage.to_screen(stage.town.folk[index].at-Vector2(0,72))+stage.position
 	head=transform.affine_inverse()*head
 	bubble.size=bubble.get_combined_minimum_size()
 	var size_:=bubble.size          # what it really became; a wrapped line can still make it taller

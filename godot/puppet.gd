@@ -68,7 +68,7 @@ func recall(key, face:float, pose:String) -> Dictionary:
 		p[i]+=(goal[i]-p[i])*k
 	s.beat+=dt*maxf(p[1],0.0)
 	s.wave+=dt*p[7]
-	s.face=move_toward(s.face,signf(face),dt*11.0)
+	s.face=move_toward(s.face,signf(face),dt*24.0)
 	return s
 
 ## swing runs 0..1 through one blow: draw back, strike, settle. baby 0..1 makes a big head on a small body.
@@ -76,8 +76,8 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 	var s:=recall(key,face,pose)
 	var p: Array=s.p
 	var turn: float=s.face
-	if absf(turn)<0.16:
-		turn=0.16*(1.0 if face>=0 else -1.0)
+	if absf(turn)<0.55:          # a quick turn, never a sliver of paper
+		turn=0.55*(1.0 if face>=0 else -1.0)
 	var wave: float=sin(s.wave)
 	var blow:=0.0
 	if swing>0.0:

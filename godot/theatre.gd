@@ -57,6 +57,9 @@ var smashed:={}
 const ROOMS={"Cave":"cavern","Dragon lair":"cavern","Dungeon":"crypt","Old keep":"crypt","Buried vault":"crypt","Ruins":"crypt","Lost temple":"temple","Sunken city":"temple","Fey court":"temple"}
 const LIGHT={"Volcano":Color(1.0,0.80,0.74),"Blight":Color(0.93,0.79,0.96),"Magic woods":Color(0.96,0.87,1.0),"Swamp":Color(0.84,0.94,0.90),"Desert":Color(1.0,0.96,0.86),"Snowlands":Color(0.90,0.96,1.0),"Mountains":Color(0.90,0.96,1.0)}
 const FLOOR=430.0
+## Creatures that are not the size of a person.
+const BULK={16:0.98,18:1.0,20:0.9,21:1.35,22:0.9,46:1.6}
+const NEAR=1.85          # how much closer the side views stand than the town
 const YIELD={"oak":"wood","pine":"wood","rocks":"stone","apple":"food","bush":"food"}
 
 func _ready():
@@ -115,7 +118,7 @@ func reset(world):
 func home_view():
 	follow=true
 	if over():
-		desired=1.12 if c.town.bare else 0.94
+		desired=1.45 if c.town.bare else 1.35
 		magnify=desired
 		camera=clamp_view(c.player.pos-Vector2(0,40))
 	else:
@@ -268,10 +271,10 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 		var aim: float=desired
 		var spot: Vector2=c.player.pos-Vector2(0,40)
 		if selected>=0 and selected<town.folk.size():
-			aim=1.62
+			aim=2.1
 			spot=town.folk[selected].at-Vector2(0,34)
 			if c.player.pos.distance_to(spot)<320: spot=Vector2((c.player.pos.x+spot.x)*0.5,spot.y)
-		magnify=lerpf(magnify,clampf(aim,fit(),1.8),1-exp(-5*dt))
+		magnify=lerpf(magnify,clampf(aim,fit(),2.4),1-exp(-5*dt))
 		if follow or selected>=0:
 			camera=camera.lerp(spot,1-exp(-5.5*dt))
 		camera=clamp_view(camera)
@@ -286,8 +289,9 @@ func walk(dt:float, destination:Vector2):
 	var foot: Vector2=p.pos
 	going=foot.distance_to(destination)>2 and action_time<=0
 	if going:
-		p.pos=foot.move_toward(destination,(330 if p.mount else 205)*dt)
+		p.pos=foot.move_toward(destination,((230 if p.mount else 150) if over() else (330 if p.mount else 215))*dt)
 		look("ruler",destination.x-foot.x)
+		p.pos=town.clear(p.pos) if over() else around(p.pos)
 	if action_time>0:
 		var beat:=fmod(action_time,0.62)
 		action_time=maxf(0,action_time-dt)
@@ -296,6 +300,21 @@ func walk(dt:float, destination:Vector2):
 			if beat>0.26 and beat-dt<=0.26:
 				blow()
 	companions(dt)
+
+## Jars and the chest are in the way too.
+func around(at:Vector2) -> Vector2:
+	if not inside or c.battle.active:
+		return at
+	var things: Array=[]
+	for i in 4:
+		if not smashed.has(i): things.append([Vector2(470+i*106,470+i%2*84),Vector2(38,17)])
+	if c.world.regions[c.world.place].cleared: things.append([Vector2(905,506),Vector2(74,22)])
+	for t in things:
+		var k: Vector2=(at-t[0])/t[1]
+		if k.length()<1.0:
+			at=t[0]+(k.normalized() if k.length()>0.01 else Vector2(0,1))*t[1]
+	var box:=bounds()
+	return at.clamp(box.position,box.end)
 
 ## The tool lands: chips fly, the tree shudders.
 func blow():
@@ -314,26 +333,29 @@ func blow():
 func companions(dt:float):
 	var p: Dictionary=c.player
 	var side: float=facing.get("ruler",1.0)
-	var seek: Vector2=p.pos+Vector2(-74*side,14)
-	var pace:=262.0
+	var near: float=0.62 if over() else 1.0
+	var seek: Vector2=p.pos+Vector2(-76*side,14)*near
+	var pace:=262.0*(0.78 if over() else 1.0)
 	if not fetch.is_empty():
 		seek=play_fetch(dt)
-		pace=360.0
+		pace=360.0*near
 	elif p.dante=="Sleeping" and not going and p.pos.distance_to(p.dog)<200:
 		seek=p.dog
 	dog_run=p.dog.distance_to(seek)>6
 	if dog_run:
 		look("dog",seek.x-p.dog.x)
 		p.dog=p.dog.move_toward(seek,dt*minf(pace*(1.4 if p.mount else 1.0),maxf(80,p.dog.distance_to(seek)*4)))
+		if over() and p.dog.distance_to(p.pos)<230: p.dog=town.clear(p.dog,8.0)
 	elif fetch.is_empty():
 		facing["dog"]=side
 	var other:=friend()
 	if other!="":
-		var to: Vector2=p.pos+Vector2(-128*side,-16)
+		var to: Vector2=p.pos+Vector2(-134*side,-16)*near
 		second_run=second.distance_to(to)>8
 		if second_run:
 			look("friend",to.x-second.x)
 			second=second.move_toward(to,dt*minf(250,maxf(70,second.distance_to(to)*3)))
+			if over() and second.distance_to(p.pos)<260: second=town.clear(second,9.0)
 
 func friend() -> String:
 	var all:=Pets.party(c)
@@ -367,8 +389,8 @@ func play_fetch(dt:float) -> Vector2:
 				if game: game.sound.cue("bark")
 			return fetch.to
 		"back":
-			var goal: Vector2=p.pos+Vector2(56*facing.get("ruler",1.0),8)
-			fetch.ball=p.dog+Vector2(26*facing.get("dog",1.0),-24)*dog_size()/85.0
+			var goal: Vector2=p.pos+Vector2((38 if over() else 56)*facing.get("ruler",1.0),8)
+			fetch.ball=p.dog+Vector2(26*facing.get("dog",1.0),-24)*dog_size()/85.0*(1.0 if over() else NEAR)
 			if p.dog.distance_to(goal)<9 or fetch.t>4:
 				fetch.stage="wag"
 				fetch.t=0.0
@@ -387,10 +409,10 @@ func play_fetch(dt:float) -> Vector2:
 func start_fetch():
 	var side: float=facing.get("ruler",1.0)
 	var box:=bounds()
-	if not box.has_point(c.player.pos+Vector2(270*side,20)):
+	if not box.has_point(c.player.pos+Vector2((180 if over() else 270)*side,20)):
 		side=-side
 	facing["ruler"]=side
-	fetch={"stage":"throw","t":0.0,"from":c.player.pos,"to":(c.player.pos+Vector2(270*side,26)).clamp(box.position,box.end),"ball":c.player.pos}
+	fetch={"stage":"throw","t":0.0,"from":c.player.pos,"to":(c.player.pos+Vector2((180 if over() else 270)*side,26)).clamp(box.position,box.end),"ball":c.player.pos}
 	perform("Working","ball",0.62,c.player.pos+Vector2(100*side,0))
 	follow=true
 
@@ -401,7 +423,7 @@ func start_treat(name:String):
 	for i in 8: bit(at+Vector2(randf_range(-22,22),-46),Vector2(randf_range(-40,40),randf_range(-120,-60)),randf_range(0.9,1.5),"heart",randf_range(13,20))
 
 func dog_size() -> float:
-	return 84.0*Pets.SCALE[Pets.stage(c,"Dante")]
+	return town.ADULT*Pets.BESIDE.Dante*Pets.SCALE[Pets.stage(c,"Dante")]
 
 func drift(dt:float):
 	for i in range(bits.size()-1,-1,-1):
@@ -597,10 +619,15 @@ func draw_marks():
 		if b[4]=="paper":
 			draw_rect(Rect2(-s/2,-s/2,s,s),[Color("e8564f"),Color("ffd15c"),Color("4fb3bf"),Color("8a6fd0")][int(b[6]*9)%4])
 			draw_set_transform(Vector2.ZERO)
-		elif b[4] in ["wood","stone","leaf","coin"]:
+		elif b[4]=="leaf":
+			draw_set_transform(at,elapsed*3+b[6],Vector2(1,0.5))
+			var tone: Color=([Color("d9702c"),Color("c4482b"),Color("e2a13a")][int(b[6]*7)%3] if c and c.town.season=="Autumn" else Color("7fae3c"))
+			draw_circle(Vector2.ZERO,s*0.55,Color(tone.darkened(light*0.6),minf(1,k*2)),true,-1,true)
+			draw_set_transform(Vector2.ZERO)
+		elif b[4] in ["wood","stone","coin"]:
 			draw_set_transform(at,elapsed*8+b[6])
 			draw_rect(Rect2(-s/2-1.5,-s/3-1.5,s+3,s*0.66+3),INK)
-			draw_rect(Rect2(-s/2,-s/3,s,s*0.66),{"wood":Color("e0a868"),"stone":Color("b9bfd0"),"leaf":Color("8dc63f"),"coin":Color("ffd15c")}[b[4]])
+			draw_rect(Rect2(-s/2,-s/3,s,s*0.66),{"wood":Color("e0a868"),"stone":Color("b9bfd0"),"coin":Color("ffd15c")}[b[4]])
 			draw_set_transform(Vector2.ZERO)
 	for r in marks:
 		var at: Vector2=to_screen(r[1]) if m else r[1]
@@ -632,7 +659,6 @@ func draw_town():
 		draw_rect(Rect2(-400,-240,town.SIZE.x+800,town.SIZE.y+480),Color(0.90,0.95,1.0,0.68))
 	river(view)
 	field()
-	pasture_fence(m,true)
 	draw_set_transform(Vector2.ZERO)
 	var line: Array=[]
 	for i in town.trees.size():
@@ -643,7 +669,7 @@ func draw_town():
 	for kind in town.plots:
 		var working: bool=c.town.projects.any(func(q):return q.kind==kind)
 		if (c.town.level(kind)>0 or working) and near.grow(120).has_point(town.plots[kind][0]):
-			line.append([town.plots[kind][0].y,n,"house",kind])
+			line.append([town.DECK.x-20 if kind=="Bridge" else town.plots[kind][0].y,n,"house",kind])
 			n+=1
 	for i in mini(town.homes.size(),c.town.level("House")-1):
 		line.append([town.homes[i][0].y,n,"cottage",i])
@@ -651,6 +677,14 @@ func draw_town():
 	for key in town.GATHER:
 		line.append([town.GATHER[key].y,n,"gather",key])
 		n+=1
+	if c.town.level("Farm")>0:
+		for side in town.fence():
+			var parts:=maxi(1,roundi(side[0].distance_to(side[1])/40))
+			for i in parts:
+				var a: Vector2=side[0].lerp(side[1],float(i)/parts)
+				var b: Vector2=side[0].lerp(side[1],float(i+1)/parts)
+				line.append([maxf(a.y,b.y),n,"rail",a,b])
+				n+=1
 	line.append([town.FIRE.y,n,"fire"])
 	if grown>=0.6:
 		line.append([958.0,n+1,"well"])
@@ -677,12 +711,13 @@ func draw_town():
 			"cottage": cottage(m,item[3])
 			"gather": source(m,item[3],season)
 			"fire": fire(m)
+			"rail": rail(m,item[3],item[4])
 			"well": well(m)
 			"person": person(m,item[3])
 			"beast": beast(m,item[3])
-			"ruler": ruler(m*p.pos,118*magnify)
-			"dog": pup(m*p.dog,dog_size()*magnify)
-			"friend": buddy(m*second,magnify)
+			"ruler": ruler(stands(m,p.pos),town.ADULT*1.05*magnify)
+			"dog": pup(stands(m,p.dog),dog_size()*magnify)
+			"friend": buddy(stands(m,second),magnify)
 	draw_set_transform_matrix(m)
 	if not low:
 		clouds_below(view)
@@ -690,17 +725,17 @@ func draw_town():
 	flyers(m,view)
 	if not fetch.is_empty() and fetch.stage!="throw":
 		var at: Vector2=m*fetch.ball
-		sprite(art.tool("ball"),at+Vector2(0,13)*magnify,Vector2.ONE*27*magnify,fetch.t*9)
+		sprite(art.tool("ball"),at+Vector2(0,13)*magnify,Vector2.ONE*15*magnify,fetch.t*9)
 	weather_fx(c.town.weather)
 	for t in town.talks:
 		if t.age>0 and not town.folk[t.who].inside and selected<0:
 			var f: Dictionary=town.folk[t.who]
 			var on: Vector2=m*f.at
 			if on.y<150 or on.y>640 or on.x<-margin.x or on.x>1280+margin.x: continue
-			speech(m*(f.at-Vector2(0,96)),t.text,t.age,t.life)
+			speech(m*(f.at-Vector2(0,70)),t.text,t.age,t.life)
 	if own_line[1]<1.7:
-		speech(m*(p.pos-Vector2(0,124)),own_line[0],own_line[1]+0.3,1.9)
-	if desired<0.72 or magnify<0.72:
+		speech(m*(p.pos-Vector2(0,76)),own_line[0],own_line[1]+0.3,1.9)
+	if magnify<0.82:
 		names(m)
 
 func river(view:Rect2):
@@ -736,21 +771,28 @@ func field():
 			continue
 		var age:=2 if c.town.season=="Autumn" or (c.town.season=="Summer" and c.town.day%3==2) else (0 if c.town.day%12==0 else 1)
 		for k in 6:
-			puppet.sway(self,art.tool("crop%d"%age),Vector2(f.position.x+24+k*38,y+13),Vector2(52,56),2.6*sin(elapsed*1.8+k*0.7+r),ambient)
+			puppet.sway(self,art.tool("crop%d"%age),Vector2(f.position.x+24+k*38,y+13),Vector2(50,48),2.6*sin(elapsed*1.8+k*0.7+r),ambient)
 
-func pasture_fence(_m:Transform2D, _back:bool):
-	if c.town.level("Farm")==0:
-		return
-	var r: Rect2=town.PASTURE.grow_individual(26,44,26,18)
-	for a in [[r.position,Vector2(r.end.x,r.position.y)],[Vector2(r.position.x,r.end.y),r.end],[r.position,Vector2(r.position.x,r.end.y)],[Vector2(r.end.x,r.position.y),r.end]]:
-		var n:=int(a[0].distance_to(a[1])/36)
-		for off in [-19,-9]:
-			draw_line(a[0]+Vector2(0,off),a[1]+Vector2(0,off),INK,9,true)
-			draw_line(a[0]+Vector2(0,off),a[1]+Vector2(0,off),Color("c58c4f"),5,true)
-		for i in n+1:
-			var q: Vector2=a[0].lerp(a[1],float(i)/n)
-			draw_line(q,q-Vector2(0,28),INK,11,true)
-			draw_line(q,q-Vector2(0,27),Color("a8713c"),6,true)
+func stands(m:Transform2D, at:Vector2) -> Vector2:
+	return m*(at-Vector2(0,town.lift(at)))
+
+## Whatever hides the player goes see-through while he is behind it.
+func veil(at:Vector2, wide:float, tall:float) -> Color:
+	var p: Vector2=c.player.pos
+	var k:=minf(minf(at.y-p.y,wide+14-absf(p.x-at.x)),tall-(at.y-p.y))
+	return Color(ambient,1.0-0.58*clampf(k/26.0,0,1))
+
+## One stretch of fence, sorted by its foot like everybody else.
+func rail(m:Transform2D, a:Vector2, b:Vector2):
+	var p:=m*a
+	var q:=m*b
+	var k:=magnify
+	for off in [-20,-10]:
+		draw_line(p+Vector2(0,off*k),q+Vector2(0,off*k),INK,8*k,true)
+		draw_line(p+Vector2(0,off*k),q+Vector2(0,off*k),Color("c58c4f")*ambient,4.6*k,true)
+	for e in [p,q]:
+		draw_line(e,e-Vector2(0,28)*k,INK,10*k,true)
+		draw_line(e,e-Vector2(0,27)*k,Color("a8713c")*ambient,5.6*k,true)
 
 func tree(m:Transform2D, i:int, season:String):
 	var t: Array=town.trees[i]
@@ -758,10 +800,10 @@ func tree(m:Transform2D, i:int, season:String):
 	if season=="Autumn" and kind=="oak": kind="autumn"
 	if season=="Winter" and kind=="bush": kind="snow"
 	var at: Vector2=m*t[0]
-	var size: float={"oak":196.0,"autumn":196.0,"pine":196.0,"apple":176.0}.get(kind,120.0)*t[2]*magnify
+	var size: float={"oak":236.0,"autumn":236.0,"pine":252.0,"apple":190.0,"flowers":72.0,"grass":84.0}.get(kind,112.0)*t[2]*magnify
 	shade(at,size*0.36,0.34)
 	var bend: float=(sin(elapsed*1.15+t[0].x*0.011+t[0].y*0.006)*0.026+shiver(t[0]))*size
-	puppet.sway(self,art.part(kind),at+Vector2(0,size*0.07),Vector2(size,size),bend,ambient,1.0 if i%2 else -1.0)
+	puppet.sway(self,art.part(kind),at+Vector2(0,size*0.07),Vector2(size,size),bend,veil(t[0],size/magnify*0.36,size/magnify*0.9) if size>150*magnify else ambient,1.0 if i%2 else -1.0)
 	if YIELD.has(t[1]):
 		hits.append([Rect2(at-Vector2(size*0.30,size*0.86),Vector2(size*0.60,size*0.90)),"wild",i])
 	if season=="Autumn" and not low and i%9==0 and randf()<0.012:
@@ -778,22 +820,22 @@ func shiver(at:Vector2) -> float:
 func source(m:Transform2D, key:String, season:String):
 	var at: Vector2=town.GATHER[key]
 	var pt: Vector2=m*at
-	var size: Vector2=Vector2.ONE*{"wood":188.0,"stone":136.0,"food":178.0}[key]*magnify
+	var size: Vector2=Vector2.ONE*{"wood":226.0,"stone":126.0,"food":186.0}[key]*magnify
 	shade(pt,size.x*0.38,0.36)
 	var kind: String={"wood":"autumn" if season=="Autumn" else "oak","stone":"rocks","food":"apple"}[key]
 	var bend:=(0.0 if key=="stone" else sin(elapsed*1.3+at.x)*0.028)*size.x+shiver(at)*size.x
-	puppet.sway(self,art.part(kind),pt+Vector2(0,size.y*0.06),size,bend,ambient)
+	puppet.sway(self,art.part(kind),pt+Vector2(0,size.y*0.06),size,bend,ambient if key=="stone" else veil(at,size.x/magnify*0.4,size.y/magnify*0.9))
 	var bob:=pt-Vector2(0,size.y*0.92+sin(elapsed*2.4+at.x)*5)
-	draw_circle(bob-Vector2(0,20)*magnify,29*magnify,Color(1,0.96,0.85,0.94),true,-1,true)
-	draw_arc(bob-Vector2(0,20)*magnify,29*magnify,0,TAU,32,INK,3,true)
-	sprite(art.icon({"wood":2,"stone":3,"food":1}[key]),bob+Vector2(0,1)*magnify,Vector2.ONE*42*magnify)
+	draw_circle(bob-Vector2(0,15)*magnify,21*magnify,Color(1,0.96,0.85,0.94),true,-1,true)
+	draw_arc(bob-Vector2(0,15)*magnify,21*magnify,0,TAU,32,INK,3,true)
+	sprite(art.icon({"wood":2,"stone":3,"food":1}[key]),bob+Vector2(0,1)*magnify,Vector2.ONE*30*magnify)
 	hits.append([Rect2(pt-Vector2(size.x/2,size.y*1.25),Vector2(size.x,size.y*1.28)),"gather",key])
 
 func house(m:Transform2D, kind:String):
 	var at: Vector2=town.plots[kind][0]
 	var pt: Vector2=m*at
 	var rank: int=c.town.level(kind)
-	var full: float=({"Castle":330.0,"Bridge":300.0,"Port":250.0,"Gate":250.0,"Town hall":250.0,"Church":240.0,"Wall":190.0}.get(kind,218.0)+mini(44,rank*7))*magnify
+	var full: float=town.house_size(kind,rank)*magnify
 	var size:=full
 	var picture=art.house(kind)
 	var job:={}
@@ -809,7 +851,7 @@ func house(m:Transform2D, kind:String):
 		pop=1.0+0.22*exp(-t*5)*sin(t*16)
 	shade(pt+Vector2(0,-4)*magnify,size*0.5,0.40)
 	draw_set_transform(pt,0,Vector2(2.0-pop,pop))
-	draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,ambient)
+	draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,ambient if kind in ["Bridge","Gate"] else veil(at,size/magnify*0.42,size/magnify*0.86))
 	draw_set_transform(Vector2.ZERO)
 	if not job.is_empty():
 		crane(pt+Vector2(-88,2)*magnify,magnify,int(at.x))
@@ -831,10 +873,10 @@ func house(m:Transform2D, kind:String):
 func cottage(m:Transform2D, i:int):
 	var at: Vector2=town.homes[i][0]
 	var pt: Vector2=m*at
-	var size:=(188+12*(i%3))*magnify
+	var size:=(238+8*(i%3))*magnify
 	shade(pt,size*0.48,0.40)
 	draw_set_transform(pt,0,Vector2(-1 if i%2 else 1,1))
-	draw_texture_rect(art.house("House"),Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,ambient)
+	draw_texture_rect(art.house("House"),Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,veil(at,size/magnify*0.42,size/magnify*0.86))
 	draw_set_transform(Vector2.ZERO)
 	if not low and randf()<0.02:
 		bits.append([at+Vector2(-34 if i%2 else 34,-150),Vector2(9,-34),2.0,2.0,"smoke",8.0,randf()*6])
@@ -845,8 +887,8 @@ func cottage(m:Transform2D, i:int):
 func fire(m:Transform2D):
 	var pt: Vector2=m*town.FIRE
 	shade(pt,40*magnify)
-	sprite(art.piece("campfire"),pt+Vector2(0,8)*magnify,Vector2.ONE*92*magnify,0,ambient)
-	flame(pt-Vector2(0,1)*magnify,30*magnify)
+	sprite(art.piece("campfire"),pt+Vector2(0,8)*magnify,Vector2.ONE*70*magnify,0,ambient)
+	flame(pt-Vector2(0,1)*magnify,22*magnify)
 
 ## A flame is three licking tongues and a pool of light.
 func flame(at:Vector2, size:float):
@@ -892,8 +934,8 @@ func crane(foot:Vector2, k:float, n:int):
 func person(m:Transform2D, i:int):
 	var f: Dictionary=town.folk[i]
 	var p: Dictionary=c.town.people[i]
-	var pt: Vector2=m*f.at
-	var size:=float(62 if p.age<16 else 90)*magnify
+	var pt: Vector2=stands(m,f.at)
+	var size: float=town.ADULT*clampf(0.42+p.age*0.036,0.5,1.0)*(0.94 if p.age>65 else 1.0)*magnify
 	var code: int=35 if p.age>65 else art.JOBS.get(p.job,10)
 	facing[i]=f.face
 	var pose: String=f.pose
@@ -901,7 +943,7 @@ func person(m:Transform2D, i:int):
 	if pose=="Working" and f.path.is_empty():
 		swing=fmod(elapsed*0.9+i*0.37,1.0)
 		if f.tool in ["axe","pick","hammer","hoe"] and swing>0.5 and swing<0.53 and not low:
-			for k in 3: bit(f.at+Vector2(34*f.face,-22),Vector2(randf_range(-60,60),randf_range(-120,-40)),0.4,{"axe":"wood","pick":"stone","hoe":"leaf"}.get(f.tool,"spark"),6)
+			for k in 3: bit(f.at+Vector2(25*f.face,-16),Vector2(randf_range(-60,60),randf_range(-120,-40)),0.4,{"axe":"wood","pick":"stone","hoe":"leaf"}.get(f.tool,"spark"),6)
 	actor(art.frame(code),pt,size,i,pose,art.COLORS[i%4],swing,0,0.35 if p.age<8 else 0.0,"" if code in [6,11,36,37] else f.tool)
 	if f.carry!="":
 		var on: Vector2=puppet.hand+Vector2(0,-size*0.44)
@@ -911,7 +953,7 @@ func person(m:Transform2D, i:int):
 func beast(m:Transform2D, i:int):
 	var b: Dictionary=town.beasts[i]
 	facing["b"+b.id]=b.face
-	actor(art.frame(b.art),m*b.at,b.size*magnify,"b"+b.id,b.pose,Color.WHITE,0,0,1.0 if b.id=="lamb" else 0.0)
+	actor(art.frame(b.art),stands(m,b.at),b.size*magnify,"b"+b.id,b.pose,Color.WHITE,0,0,1.0 if b.id=="lamb" else 0.0)
 
 func ruler(pt:Vector2, size:float):
 	var p: Dictionary=c.player
@@ -924,8 +966,8 @@ func ruler(pt:Vector2, size:float):
 		swing=1.0-fmod(action_time,0.62)/0.62
 	if p.mount and over():
 		facing["mount"]=facing.get("ruler",1.0)
-		actor(art.frame(24),pt,size*1.1,"mount","Running" if going else "Idle")
-		pt.y-=size*0.46
+		actor(art.frame(24),pt,size*1.62,"mount","Running" if going else "Idle")
+		pt.y-=size*0.74
 	var plain: bool=p.gear[1] in ["Patched shirt","Founder's mantle"]
 	var with:=tool if busy and tool!="" else (blade if plain or blade=="sun" else "")
 	if with=="ball" and not fetch.is_empty() and fetch.stage!="throw": with=""
@@ -946,7 +988,7 @@ func pup(pt:Vector2, size:float):
 func buddy(pt:Vector2, k:float):
 	var name:=friend()
 	var s:=Pets.stage(c,name)
-	var size: float={"Sky":112.0,"Cinder":118.0,"Bramble":104.0}.get(name,84.0)*Pets.SCALE[s]*k
+	var size: float=town.ADULT*Pets.BESIDE[name]*Pets.SCALE[s]*k
 	actor(art.frame(Pets.KINDS[name].art),pt,size,"friend","Running" if second_run else "Idle",Color.WHITE,0,0,[1.0,0.45,0.0,0.0][s])
 	hits.append([Rect2(pt-Vector2(size*0.5,size),Vector2(size,size)),"friend",0])
 
@@ -1211,14 +1253,14 @@ func draw_wild():
 	for item in line:
 		match item[2]:
 			"ruler": through_door(p)
-			"dog": pup(p.dog,dog_size()*1.2*depth(p.dog.y)*(1.0-0.45*going_in()))
-			"friend": buddy(second,1.0*depth(second.y))
+			"dog": pup(p.dog,dog_size()*NEAR*depth(p.dog.y)*(1.0-0.45*going_in()))
+			"friend": buddy(second,NEAR*depth(second.y))
 			"mouth": landmark(r)
 			"foe":
 				var code: int=19 if r.depth==2 and item[3]==0 else [16,17,18,20,21,22,23,46][(r.enemy+item[3])%8]
 				var at: Vector2=c.battle.post(item[3])
 				facing["foe%d"%item[3]]=-1.0
-				var size:=(236.0 if code==19 else 104.0)*depth(at.y)
+				var size: float=(250.0 if code==19 else 116.0*BULK.get(code,1.0))*depth(at.y)
 				actor(art.frame(code),at,size,"foe%d"%item[3],"Idle" if fmod(elapsed+item[3]*1.7,5.0)<3.9 else "Working")
 				hits.append([Rect2(at-Vector2(size*0.5,size),Vector2(size,size*1.05)),"foe",0])
 			"chest":
@@ -1261,7 +1303,7 @@ func through_door(p:Dictionary):
 	var k:=going_in()
 	var was:=ambient
 	ambient=ambient.lerp(Color(0.10,0.05,0.10),k)
-	ruler(p.pos-Vector2(0,20*k),126*depth(p.pos.y)*(1.0-0.36*k))
+	ruler(p.pos-Vector2(0,20*k),122*depth(p.pos.y)*(1.0-0.36*k))
 	ambient=was
 
 func landmark(r:Dictionary):
@@ -1284,7 +1326,7 @@ func passer(r:Dictionary, i:int, y:float):
 	var cycle:=fmod(elapsed*0.05+i*0.43,1.0)
 	var at:=Vector2(330+i*210+110*sin(cycle*TAU),y)
 	facing["wild%d"%i]=signf(cos(cycle*TAU))
-	actor(art.frame(code),at,(86 if code!=30 else 48)*depth(y),"wild%d"%i,"Walking" if absf(cos(cycle*TAU))>0.35 else "Eating")
+	actor(art.frame(code),at,town.ADULT*NEAR*{24:1.65,27:0.38,28:1.45,30:0.33,31:0.45}.get(code,1.0)*depth(y),"wild%d"%i,"Walking" if absf(cos(cycle*TAU))>0.35 else "Eating")
 
 func draw_fight(jolt:Vector2):
 	var b=c.battle
@@ -1304,13 +1346,13 @@ func draw_fight(jolt:Vector2):
 		facing[key]=f.get("face",1.0 if f.side==0 else -1.0)
 		var at: Vector2=f.at+jolt+Vector2(enter*(-1 if f.side==0 else 1),0)
 		var k:=depth(f.at.y)
-		var size:=float(236 if f.role=="boss" else 104)*k
+		var size:=float(250 if f.role=="boss" else 116*BULK.get(f.art,1.0))*k
 		var pose: String="Walking" if f.moving or enter>4 else "Idle"
 		var tex=art.frame(f.art)
 		var with:=""
 		var young:=0.0
 		if f.role=="ruler":
-			size=126*k
+			size=122*k
 			tex=art.ruler(c)
 			var blade: String=art.BLADES[c.player.gear[0]]
 			if c.player.gear[1] in ["Patched shirt","Founder's mantle"] or blade=="sun": with=blade
@@ -1319,7 +1361,7 @@ func draw_fight(jolt:Vector2):
 			elif b.order=="Hold": pose="Blocking"
 		if f.role=="pet":
 			var s:=Pets.stage(c,f.name)
-			size={"Sky":112.0,"Cinder":118.0,"Bramble":104.0}.get(f.name,84.0)*Pets.SCALE[s]*k
+			size=town.ADULT*NEAR*Pets.BESIDE[f.name]*Pets.SCALE[s]*k
 			young=[1.0,0.45,0.0,0.0][s]
 		if f.type=="Magic" and f.swing>0.2: pose="Casting"
 		var tint:=Color.WHITE
@@ -1338,7 +1380,7 @@ func draw_fight(jolt:Vector2):
 			shade(at,90)
 			sprite(art.house("Castle"),at+Vector2(0,8),Vector2.ONE*226*k,0,(Color(1.6,1.3,1.2) if f.hurt>0 else ambient)*tint)
 		elif f.role=="dog":
-			dante(at,dog_size()*1.2*k,"Running" if f.moving or enter>4 else ("Playing" if f.swing>0 else "Idle"),key,swing,f.hurt)
+			dante(at,dog_size()*NEAR*k,"Running" if f.moving or enter>4 else ("Playing" if f.swing>0 else "Idle"),key,swing,f.hurt)
 		else:
 			actor(tex,at,size,key,pose,tint,swing,f.hurt,young,with)
 		if f.swing>0 and f.reach<=100 and swing>0.36 and swing<0.66 and f.hp>0:
@@ -1407,6 +1449,7 @@ func start_duel(hero:Dictionary, enemy:String):
 	duel={"t":9.0,"what":"","enemy":enemy,"hero":hero,"code":16+c.combat.MONSTERS.keys().find(enemy),"hero_hp":float(hero.hp),"foe_hp":float(c.combat.hp),"out":0.0}
 
 func duel_turn(what:String, before:int, after:int, hp_before:int, hp_after:int):
+	if duel.is_empty(): return
 	duel.t=0.0
 	duel.what=what
 	duel.deal=before-after

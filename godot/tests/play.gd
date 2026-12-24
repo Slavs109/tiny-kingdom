@@ -46,10 +46,41 @@ func finger(id:int, at:Vector2, down:bool):
 	root.push_input(e,true)
 	await process_frame
 
+## In the running game: the stick cannot push anybody through a wall, and a tap finds the way round it.
+func solid(c):
+	var t=w.stage.town
+	var kind:=""
+	for k in t.plots:
+		if c.town.level(k)>0 and k!="Bridge" and k!="Gate": kind=k; break
+	var foot: Vector2=t.plots[kind][0]
+	c.player.pos=foot+Vector2(0,60)
+	w.destination=c.player.pos
+	w.trail.clear()
+	var pad: Transform2D=w.book.transform
+	await finger(0,pad*w.STICK,true)
+	var up:=InputEventScreenDrag.new()
+	up.index=0
+	up.position=pad*(w.STICK+Vector2(0,-62))
+	root.push_input(up,true)
+	var entered:=false
+	for i in 90:
+		await process_frame
+		if t.hit(c.player.pos,8).size()>0: entered=true
+	await finger(0,pad*w.STICK,false)
+	expect(not entered and c.player.pos.y>foot.y-20,"%s stops the stick at %s"%[kind,c.player.pos-foot])
+	var behind: Vector2=t.opening(foot+Vector2(0,-t.house_size(kind,1)*0.26-40))
+	w.go(behind,"")
+	for i in 400:
+		await process_frame
+		if t.hit(c.player.pos,8).size()>0: entered=true
+		if c.player.pos.distance_to(behind)<12: break
+	expect(not entered and c.player.pos.distance_to(behind)<12,"Walks round %s, ended %s away"%[kind,c.player.pos-behind])
+
 ## Thumbs: walk with the joystick, work with the action button, both at once, then in and out of a dungeon.
 func thumbs(c):
 	w.joystick=true
 	w.book.show_page("")
+	await solid(c)
 	c.player.pos=Vector2(1235,1010)
 	w.destination=c.player.pos
 	await create_timer(0.4).timeout

@@ -40,6 +40,8 @@ var act_finger:=-1
 var fake_held:=false
 const STICK:=Vector2(126,497)
 const ACT:=Vector2(1166,512)
+var trail:=PackedVector2Array()     # the way round to where we are going
+var stuck:=0.0
 
 func _ready():
 	add_child(stage)
@@ -93,6 +95,10 @@ func enter(game):
 	stage.game=self
 	levels=c.town.buildings.duplicate()
 	doing=""
+	trail.clear()
+	if stage.over():               # an older save may have left us standing in a wall
+		c.player.pos=stage.town.opening(c.player.pos)
+		c.player.dog=stage.town.opening(c.player.dog)
 	destination=c.player.pos
 	clock=0
 	tick_bank=0
@@ -211,9 +217,10 @@ func _process(delta):
 			if active_stick:
 				var box: Rect2=stage.bounds()
 				destination=(c.player.pos+stick*45).clamp(box.position,box.end)
+				trail.clear()
 			if doing!="" and stage.action_time<=0:
 				finish_work()
-			elif pending!="" and c.player.pos.distance_to(destination)<4:
+			elif pending!="" and trail.size()<2 and c.player.pos.distance_to(destination)<5:
 				arrive()
 			elif act_finger>=0 and doing=="" and near.get("kind","")=="gather" and stage.action_time<=0 and not active_stick:
 				act()                     # keep holding to keep working
@@ -230,11 +237,31 @@ func _process(delta):
 			store_game()
 		book.hud_update()
 	stage.speed=speed
-	stage.tick(minf(delta,0.08),destination,frozen and book.page!="Audience" and stage.duel.is_empty())
+	var was: Vector2=c.player.pos if c else Vector2.ZERO
+	while trail.size()>1 and was.distance_to(trail[0])<7:
+		trail.remove_at(0)
+	if trail.size()==1:
+		destination=trail[0]
+		if was.distance_to(destination)<5: trail.clear()
+	var step: Vector2=trail[0] if trail.size()>0 else destination
+	stage.tick(minf(delta,0.08),step,frozen and book.page!="Audience" and stage.duel.is_empty())
+
+	# Leaning on a wall is not walking: give up politely, or use what is within arm's reach.
+	if c and stage.going and not active_stick and stage.passing.is_empty():
+		stuck=stuck+delta if c.player.pos.distance_to(was)<minf(delta,0.08)*30 else 0.0
+		if stuck>0.6:
+			stuck=0
+			trail.clear()
+			destination=c.player.pos
+			if pending!="" and spot.distance_to(c.player.pos)>150 and pending in ["wood","stone","food","fish"]:
+				pending=""
+	else:
+		stuck=0
 
 ## Reached the tree, the door, the enemy. Now do what you came for.
 func arrive():
 	var what:=pending
+	trail.clear()
 	pending=""
 	if what in ["wood","stone","food","fish"]:
 		labor(what,spot)
@@ -265,6 +292,7 @@ func place(at:Vector2, to:Vector2):
 	c.player.dog=at+Vector2(-20,8)
 	stage.second=at+Vector2(-34,-6)
 	destination=to
+	trail.clear()
 	pending=""
 	stage.look("ruler",to.x-at.x)
 
@@ -279,6 +307,7 @@ func step_in(room:int):
 func labor(what:String, at:Vector2):
 	doing=what
 	spot=at
+	trail.clear()
 	destination=c.player.pos
 	pending=""
 	stage.follow=true
@@ -295,21 +324,21 @@ func nearby() -> Dictionary:
 	if stage.over():
 		var t=stage.town
 		for key in t.GATHER:
-			all.append(["gather",key,t.GATHER[key],125,150,{"wood":"Chop","stone":"Mine","food":"Pick"}[key],{"wood":2,"stone":3,"food":1}[key],0.0])
+			all.append(["gather",key,t.GATHER[key],96,(118 if key=="stone" else 196),{"wood":"Chop","stone":"Mine","food":"Pick"}[key],{"wood":2,"stone":3,"food":1}[key],0.0])
 		for i in t.trees.size():
 			var tree: Array=t.trees[i]
 			if absf(tree[0].x-me.x)<130 and absf(tree[0].y-me.y)<130 and stage.YIELD.has(tree[1]) and stage.grows(tree):
 				var gives: String=stage.YIELD[tree[1]]
-				all.append(["gather",gives,tree[0],108,(150 if tree[1] in ["oak","pine","apple"] else 92)*tree[2],{"wood":"Chop","stone":"Mine","food":"Pick"}[gives],{"wood":2,"stone":3,"food":1}[gives],0.05])
+				all.append(["gather",gives,tree[0],86,(204 if tree[1] in ["oak","pine","apple"] else 96)*tree[2],{"wood":"Chop","stone":"Mine","food":"Pick"}[gives],{"wood":2,"stone":3,"food":1}[gives],0.05])
 		for i in t.folk.size():
 			if not t.folk[i].inside:
-				all.append(["person",i,t.folk[i].at,118,112,"Talk",10,-0.25])
+				all.append(["person",i,t.folk[i].at,82,76,"Talk",10,-0.25])
 		for i in t.beasts.size():
-			all.append(["beast",i,t.beasts[i].at,84,t.beasts[i].size+14,"Pet",12,0.1])
+			all.append(["beast",i,t.beasts[i].at,70,t.beasts[i].size+10,"Pet",12,0.1])
 		for kind in t.plots:
 			if c.town.level(kind)>0:
-				all.append(["build",kind,t.plots[kind][0],150,40,"Look",5,0.3])
-		all.append(["rest",0,t.FIRE,105,78,"Rest",14,0.1])
+				all.append(["build",kind,t.plots[kind][0]+Vector2(0,10),118,24,"Look",5,0.3])
+		all.append(["rest",0,t.FIRE,80,60,"Rest",14,0.1])
 		var bank:=Vector2(t.river_x(me.y),me.y)
 		if absf(bank.x-me.x)<200:
 			all.append(["gather","fish",Vector2(bank.x-signf(bank.x-me.x)*70,me.y),205,40,"Fish",1,0.35])
@@ -350,6 +379,7 @@ func act():
 		stage.perform("Celebrating","",0.3,c.player.pos)
 		return
 	print("TK_ACT ",near.kind," ",near.say)
+	trail.clear()
 	active_stick=false
 	stick=Vector2.ZERO
 	stage.follow=true
@@ -508,7 +538,7 @@ func _input(event):
 			var two:=fingers.values()
 			var wide: float=two[0].distance_to(two[1])
 			if spread>0:
-				stage.desired=clampf(stage.desired*wide/spread,stage.fit(),1.7)
+				stage.desired=clampf(stage.desired*wide/spread,stage.fit(),2.4)
 			spread=wide
 			dragged=true
 
@@ -587,7 +617,7 @@ func _unhandled_input(event):
 	if not c or book.page!="" or not stage.passing.is_empty() or stage.linger:
 		return
 	if event is InputEventMagnifyGesture:
-		stage.desired=clampf(stage.desired*event.factor,stage.fit(),1.7)
+		stage.desired=clampf(stage.desired*event.factor,stage.fit(),2.4)
 	elif event is InputEventMouseMotion and press!=Vector2.INF:
 		# Dragging moves the map. A tap walks.
 		if not dragged and event.position.distance_to(press)>16:
@@ -608,11 +638,16 @@ func _unhandled_input(event):
 				if not dragged:
 					choose(event.position-stage.position)
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			stage.desired=clampf(stage.desired+(0.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.1),stage.fit(),1.7)
+			stage.desired=clampf(stage.desired+(0.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.1),stage.fit(),2.4)
 
 func go(to:Vector2, why:String):
 	var box: Rect2=stage.bounds()
 	destination=to.clamp(box.position,box.end)
+	trail.clear()
+	if stage.over():
+		trail=stage.town.path(c.player.pos,destination)
+		if trail.size()>0:
+			destination=trail[-1]
 	pending=why
 	stage.follow=true
 	stage.action_time=0
@@ -649,11 +684,11 @@ func choose(point:Vector2):
 				"gather":
 					var at: Vector2=stage.town.GATHER[hit[2]]
 					spot=at
-					go(at+Vector2(-62 if c.player.pos.x<at.x else 62,14),hit[2])
+					go(at+(Vector2(-68 if c.player.pos.x<at.x else 68,12) if hit[2]=="stone" else Vector2(-42 if c.player.pos.x<at.x else 42,12)),hit[2])
 				"wild":
 					var t: Array=stage.town.trees[hit[2]]
 					spot=t[0]
-					go(t[0]+Vector2(-54 if c.player.pos.x<t[0].x else 54,12),stage.YIELD[t[1]])
+					go(t[0]+Vector2(-1 if c.player.pos.x<t[0].x else 1,0)*({"rocks":66.0,"bush":46.0}.get(t[1],40.0)*maxf(0.8,t[2]))+Vector2(0,10),stage.YIELD[t[1]])
 			return
 	if c.world.mode!="Observer":
 		go(stage.ground(point),"")
@@ -664,4 +699,4 @@ func meet(i:int):
 	book.show_page("Audience")
 	var f: Dictionary=stage.town.folk[i]
 	if c.world.mode!="Observer":
-		go(f.at+Vector2(-84 if c.player.pos.x<f.at.x else 84,6),"")
+		go(f.at+Vector2(-52 if c.player.pos.x<f.at.x else 52,4),"")

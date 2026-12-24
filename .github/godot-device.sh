@@ -91,11 +91,11 @@ adb shell pm clear "$pkg" | grep Success; adb logcat -c
 launch compact; measure
 reign compact
 # The view follows the ruler, so each spot is where it lands once the last errand is done.
-step chop 304 426 'TK_GATHER wood' 60
-for n in 2 3; do step chop$n 570 326 'TK_GATHER wood' 60; done
-step dig 1035 406 'TK_GATHER stone' 60
-step forage 1010 265 'TK_GATHER food' 60
-step forage2 709 326 'TK_GATHER food' 60
+step chop 205 382 'TK_GATHER wood' 60
+for n in 2 3; do step chop$n 579 256 'TK_GATHER wood' 60; done
+step dig 1172 408 'TK_GATHER stone' 60
+step forage 1127 241 'TK_GATHER food' 60
+step forage2 701 256 'TK_GATHER food' 60
 sleep 3; drawn compact-gather
 step action 1166 512 'TK_GATHER food' 60
 step dante 1086 50 'TK_PAGE Dante'; drawn compact-pets

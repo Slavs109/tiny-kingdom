@@ -2,7 +2,9 @@ extends RefCounted
 ## Companions are found small, grow by fighting beside you, and learn from the bond you build.
 ## Everything is kept in world.pets, which older saves simply do not have yet.
 const STAGES=["Baby","Young","Grown","Legend"]
-const SCALE=[0.62,0.80,1.0,1.2]
+const SCALE=[0.66,0.82,1.0,1.2]
+## Height of a grown one beside a grown villager.
+const BESIDE={"Dante":0.66,"Marmalade":0.42,"Bramble":1.30,"Ash":0.98,"Sky":1.45,"Cinder":1.60}
 const GROWN_AT=[1,3,6,10]
 # art, voice, where it is found, passive, abilities: [name, bond needed, effect, power, what it does]
 const KINDS={
