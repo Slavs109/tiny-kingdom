@@ -115,8 +115,7 @@ step company 461 659 'TK_PAGE Company'
 step wilds 640 441 'TK_PAGE Explore'
 step patrol 640 279 'TK_HUD'
 sleep 4; drawn compact-battle
-expect 'TK_FRAMES Battle' 120; drawn compact-battle2
-if [[ "$(count 'TK_FIGHT over')" -eq 0 ]]; then step retreat 1150 658 'TK_FIGHT over'; fi
+expect 'TK_FIGHT over' 200; sleep 3; drawn compact-after-battle
 adb shell input keyevent 3
 expect 'TK_SAVED slot=0'
 sleep 2; cp "$log" "$out/gameplay.log"

@@ -984,7 +984,7 @@ func put(item:Array, jolt:Vector2, tint:Color):
 		if key in ["crystal","ember","shroom"]:
 			lamp(at-Vector2(0,size.y*0.45),size.x*(0.95+0.08*sin(elapsed*1.8+at.x)),{"crystal":Color(0.3,0.6,1,0.34),"ember":Color(1,0.4,0.12,0.38),"shroom":Color(0.2,0.9,0.85,0.30)}[key])
 	else:
-		puppet.sway(self,art.part(key),at+Vector2(0,3),size,sin(elapsed*1.3+at.x)*size.x*0.03,tint)
+		puppet.sway(self,art.part(key),at+Vector2(0,size.y*0.09),size,sin(elapsed*1.3+at.x)*size.x*0.03,tint)
 
 func set_scene(jolt:Vector2) -> Array:
 	## Paints what is behind the actors and returns what must go in front of them.
