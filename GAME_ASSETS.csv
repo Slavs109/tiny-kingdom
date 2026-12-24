@@ -1,28 +1,7 @@
 asset_path,source_url,author,license,license_url,attribution,modifications
 app/src/main/java/com/slavs109/tinykingdom/MainActivity.java,,Project original artwork,Project-owned original artwork,,,Canvas village geometry
-godot/art/apothecary.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/bakery.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/bridge.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/cast.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Packed and masked with tools/atlas.gd
 godot/art/chart.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Parchment atlas backdrop
-godot/art/dante.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Sixteen animation frames based on the project corgi
-godot/art/dream.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Original regional panorama atlases
-godot/art/fishery.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/folk.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Packed and masked with tools/atlas.gd
-godot/art/gatehouse.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/homes.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Packed and masked with tools/atlas.gd
-godot/art/icon.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/items.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Packed and masked with tools/atlas.gd
-godot/art/lands.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Original regional panorama atlases
-godot/art/library.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
 godot/art/props.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/school.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/trees.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Atlas of paper props
-godot/art/ui.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/valley.png,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Godot texture compression
-godot/art/wall.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/watchtower.webp,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art,Tiny Kingdom,Project-owned original artwork,,,Original scenery props interface and launcher
-godot/art/wild.webp,,Tiny Kingdom via OpenAI ImageGen,Original generated artwork,https://openai.com/policies/terms-of-use/,,Packed and masked with tools/atlas.gd
 godot/audio/amb_day.ogg,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art/audio.py,Project original audio,Project-owned original audio,,,Synthesised in tools/art/audio.py
 godot/audio/amb_night.ogg,https://github.com/Slavs109/tiny-kingdom/tree/ad90a5df953649e8a54b5ef557ebb80595d94c96/tools/art/audio.py,Project original audio,Project-owned original audio,,,Synthesised in tools/art/audio.py
 godot/audio/amb_rain.ogg,tools/foley.py,Tiny Kingdom,Project-owned original audio,,,Synthesized in numpy and encoded in FFmpeg
@@ -64,3 +43,35 @@ godot/audio/sting_victory.ogg,https://github.com/gleitz/midi-js-soundfonts,Origi
 godot/fonts/body.ttf,https://fontsource.org/fonts/baloo-2,Ek Type,OFL-1.1,https://openfontlicense.org,Baloo 2,Latin subset converted from WOFF2
 godot/fonts/bold.ttf,https://fontsource.org/fonts/baloo-2,Ek Type,OFL-1.1,https://openfontlicense.org,Baloo 2,Latin subset converted from WOFF2
 godot/fonts/title.ttf,https://fontsource.org/fonts/lilita-one,Juan Montoreano,OFL-1.1,https://openfontlicense.org,Lilita One,Latin subset converted from WOFF2
+godot/art/apothecary.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/bakery.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/bridge.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/cast.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/dante.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/dream.png,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/dungeon.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/fishery.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/folk.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/gatehouse.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/hand.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/homes.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/icon.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/items.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/lands.png,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/library.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/meadow.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/room_cavern.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/room_crypt.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/room_temple.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/school.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/town.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/trees.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/ui.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender; interface parts other than the title are unchanged
+godot/art/valley.png,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/wall.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/watchtower.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/wear.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/wild.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/bed.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/fountain.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender
+godot/art/panel.webp,https://github.com/Slavs109/tiny-kingdom/tree/toy-diorama/tools/toy-art,Tiny Kingdom,Project-owned original artwork,,,Original clay models rendered with Blender

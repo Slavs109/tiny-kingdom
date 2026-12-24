@@ -727,11 +727,11 @@ func field():
 	if c.town.level("Farm")==0:
 		return
 	var f: Rect2=town.FIELD.grow(16)
-	draw_rect(f.grow(4),Color("5e3d22"))
-	draw_rect(f,Color("a06d3d") if c.town.season!="Winter" else Color("cdd3e0"))
+	draw_texture_rect(preload("res://art/bed.webp"),f.grow(6),false)
+	if c.town.season=="Winter":
+		draw_rect(f.grow(4),Color(0.90,0.94,1.0,0.74))
 	for r in 6:
 		var y:=f.position.y+16+r*(f.size.y-14)/6
-		draw_line(Vector2(f.position.x+8,y+9),Vector2(f.end.x-8,y+9),Color("7d5230"),7,true)
 		if c.town.season=="Winter":
 			continue
 		var age:=2 if c.town.season=="Autumn" or (c.town.season=="Summer" and c.town.day%3==2) else (0 if c.town.day%12==0 else 1)
@@ -742,15 +742,20 @@ func pasture_fence(_m:Transform2D, _back:bool):
 	if c.town.level("Farm")==0:
 		return
 	var r: Rect2=town.PASTURE.grow_individual(26,44,26,18)
-	for a in [[r.position,Vector2(r.end.x,r.position.y)],[Vector2(r.position.x,r.end.y),r.end],[r.position,Vector2(r.position.x,r.end.y)],[Vector2(r.end.x,r.position.y),r.end]]:
-		var n:=int(a[0].distance_to(a[1])/36)
-		for off in [-19,-9]:
-			draw_line(a[0]+Vector2(0,off),a[1]+Vector2(0,off),INK,9,true)
-			draw_line(a[0]+Vector2(0,off),a[1]+Vector2(0,off),Color("c58c4f"),5,true)
-		for i in n+1:
-			var q: Vector2=a[0].lerp(a[1],float(i)/n)
-			draw_line(q,q-Vector2(0,28),INK,11,true)
-			draw_line(q,q-Vector2(0,27),Color("a8713c"),6,true)
+	var rail=preload("res://art/panel.webp")
+	for y in [r.position.y,r.end.y]:
+		var n:=int(r.size.x/58)
+		for i in n:
+			draw_texture_rect(rail,Rect2(r.position.x+i*r.size.x/n-3,y-34,r.size.x/n+6,38),false,ambient)
+	# The sides run away from us: posts one behind the other, joined by two rails.
+	for x in [r.position.x,r.end.x]:
+		for off in [-24,-12]:
+			draw_line(Vector2(x,r.position.y+off),Vector2(x,r.end.y+off),Color("8a5a35")*ambient,6,true)
+			draw_line(Vector2(x-1,r.position.y+off),Vector2(x-1,r.end.y+off),Color("bd8248")*ambient,3,true)
+		for i in range(1,int(r.size.y/36)):
+			var q:=Vector2(x,r.position.y+i*36)
+			draw_line(q,q-Vector2(0,31),Color("85552f")*ambient,9,true)
+			draw_line(q-Vector2(1,1),q-Vector2(1,30),Color("b67a43")*ambient,5,true)
 
 func tree(m:Transform2D, i:int, season:String):
 	var t: Array=town.trees[i]
@@ -862,17 +867,11 @@ func flame(at:Vector2, size:float):
 func well(m:Transform2D):
 	var pt:=m*Vector2(1280,950)
 	shade(pt,58*magnify)
-	for ring in [[66,0,INK],[62,0,Color("9b9184")],[66,13,INK],[62,13,Color("d8cfbf")],[49,13,INK],[45,13,Color("45b4d2")],[30,13,Color("7fd6e6")]]:
-		draw_set_transform(pt-Vector2(0,ring[1])*magnify,0,Vector2(magnify,magnify*0.46))
-		draw_circle(Vector2.ZERO,ring[0],ring[2],true,-1,true)
-	draw_set_transform(pt,0,Vector2.ONE*magnify)
-	draw_rect(Rect2(-9,-52,18,42),INK)
-	draw_rect(Rect2(-6,-49,12,37),Color("d8cfbf"))
-	draw_set_transform(Vector2.ZERO)
+	sprite(preload("res://art/fountain.webp"),pt+Vector2(0,33)*magnify,Vector2(150,125)*magnify,0,ambient)
 	for i in 9:
 		var a:=i*TAU/9+elapsed*0.4
 		var t:=fmod(elapsed*1.1+i*0.31,1.0)
-		var d:=pt+Vector2(cos(a)*34*t,-52+sin(a)*13*t+44*t*t-70*t*(1-t))*magnify
+		var d:=pt+Vector2(cos(a)*40*t,-76+sin(a)*13*t+74*t*t-60*t*(1-t))*magnify
 		draw_circle(d,(4.4-2*t)*magnify,Color(0.86,0.98,1,0.85),true,-1,true)
 
 func crane(foot:Vector2, k:float, n:int):
@@ -881,12 +880,12 @@ func crane(foot:Vector2, k:float, n:int):
 	var tip:=top+Vector2(104*turn,-12)*k
 	var tail:=top+Vector2(-34*turn,6)*k
 	var load_at:=tip+Vector2(3*sin(elapsed*1.6+n),(46+20*sin(elapsed*0.6+n)))*k
-	for pass_ in [[INK,1.0],[Color("c58c4f"),0.0]]:
+	for pass_ in [[Color("85552f"),1.0],[Color("c58c4f"),0.0]]:
 		var extra: float=pass_[1]*5*k
 		draw_line(foot,top,pass_[0],9*k+extra,true)
 		draw_line(tail,tip,pass_[0],7*k+extra,true)
 		if extra:
-			draw_line(tip,load_at,INK,2.5*k,true)
+			draw_line(tip,load_at,Color("6b5a4a"),2.5*k,true)
 		draw_rect(Rect2(load_at-Vector2(16*k+extra/2,extra/2),Vector2(32*k+extra,15*k+extra)),pass_[0])
 
 func person(m:Transform2D, i:int):

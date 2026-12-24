@@ -9,3 +9,4 @@ dist/
 local.properties
 export_credentials.cfg
 /quality-diagnostics/
+__pycache__/
