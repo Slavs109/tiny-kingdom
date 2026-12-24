@@ -78,3 +78,7 @@ Build 2.0.10090 (arm64): full local suite, plus the packed files played by touch
 Six chapters with 17 scenes, a rival who learns, three embers, a last battle and three endings. Ten named wardens replace the single repeated boss. Enemies scale with the ruler's level; Story, Fair and Hard change their health and damage. Ten more events, inheritance of trade and savings, caravans on the road, hail. Two figures had scraps of their neighbors in the sheet; removed. New tests: `saga.gd` (570 checks, all endings, losing every optional duel, saving mid-story) and `scenes.gd` (every scene on the real screen).
 Balance was measured with a scripted player only. Left to fight alone on Fair, the ruler usually loses to wardens and the Queen; hands-on play or Story difficulty is expected there.
 Build 2.0.10100 (arm64): full local suite, plus the packed files played by touch and drawn on Vulkan (llvmpipe) on Linux. Not run on Android.
+
+## New townspeople
+A phone screenshot showed gaps at the neck, ragged hems and missing bits of leg: the citizens were cut out of larger paintings. `people.py` now draws every piece with cairo, with the neck under the head and the hips under the clothes. Capes and long hair hang behind the body and swing. Genes in older saves still work; hair colors that no longer exist for a skin tone fall back to a dark one. The painted heroes, monsters and animals are unchanged.
+Build 2.0.10110 (arm64): full local suite, plus the packed files played by touch and drawn on Vulkan (llvmpipe) on Linux. Not run on Android.

@@ -24,7 +24,8 @@ func _draw():
 	var tex=ruler if ruler else Looks.of(person)
 	var small: float=1.0 if ruler or person.age>=16 else 1.25
 	if whole: puppet.draw(self,tex,Vector2(size.x/2,size.y*0.95),size.y*0.88,"me","Idle",1.0)
-	else: puppet.draw(self,tex,Vector2(size.x*0.49,size.y*(1.62 if small==1.0 else 1.50)),size.y*1.55*small,"me","Idle",1.0)
+	elif ruler: puppet.draw(self,tex,Vector2(size.x*0.49,size.y*1.62),size.y*1.55,"me","Idle",1.0)
+	else: puppet.draw(self,tex,Vector2(size.x*0.50,size.y*(1.47 if small==1.0 else 1.55)),size.y*(1.34 if small==1.0 else 1.44),"me","Idle",1.0)      # room for a tall hat
 	draw_set_transform(Vector2.ZERO)
 	draw_style_box(card(false),Rect2(Vector2.ZERO,size))
 

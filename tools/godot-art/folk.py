@@ -186,7 +186,7 @@ def shelf(lst,W):
     for i,(a,b) in at.items(): p=lst[i]; S[b:b+p.shape[0],a:a+p.shape[1]]=p
     return S,at
 HS,ha=shelf(heads,2048); BS,ba=shelf(bodies,2048)
-Image.fromarray(HS).save(A+'folk_heads.webp',quality=92,method=6,exact=True); Image.fromarray(BS).save(A+'folk_bodies.webp',quality=92,method=6,exact=True); print('heads',HS.shape,'bodies',BS.shape)
+print('heads',HS.shape,'bodies',BS.shape)
 def spot(e,lst,at): return [*at[e[0]],lst[e[0]].shape[1],lst[e[0]].shape[0],e[1],e[2]]
 # ---- things to hold
 G=np.zeros((256,1024,4),np.uint8); homes=np.asarray(Image.open(A+'homes.webp').convert('RGBA')); goods=['bread','mug','purse','book','flowers','apples','lantern','ring']
@@ -204,29 +204,4 @@ got=[lift(4,[(141,130),(141,120),(148,110),(170,105),(202,108),(217,130),(214,14
 for i,p in enumerate(got):
     k=min(120/p.shape[1],120/p.shape[0]); p=np.asarray(Image.fromarray(p).resize((max(1,int(p.shape[1]*k)),max(1,int(p.shape[0]*k))),Image.LANCZOS)); y=(i//8)*128+126-p.shape[0]; x=i%8*128+(128-p.shape[1])//2; G[y:y+p.shape[0],x:x+p.shape[1]]=p
 Image.fromarray(G[:128]).save(A+'goods.webp',quality=94,method=6,exact=True)
-with open(R+'folk.gd','w') as f:
-    f.write('extends RefCounted\n## Written by tools/godot-art/folk.py. Every rect: atlas x, y, w, h, place x, y.\nconst GOODS=%s\nconst HEADS={\n'%str(goods).replace("'",'"'))
-    for n,h in HO.items(): f.write('\t"%s":{"who":"%s","joint":%s,"v":{%s}},\n'%(n,h['who'],list(h['joint']),','.join('"%d%d":[%s,%s]'%(s,c,spot(a,heads,ha),spot(b,heads,ha) if b else []) for (s,c),(a,b) in h['v'].items())))
-    f.write('}\nconst BODIES={\n')
-    for n,t in TO.items(): f.write('\t"%s":{"who":"%s","joint":%s,"near":%s,"far":%s,"legs":%s,"v":[%s]},\n'%(n,t['who'],list(t['joint']),list(SH[n][0]) if SH[n][0] else [],list(SH[n][1]),[spot(l,bodies,ba)+l[3:] for l in t['legs']],','.join('[%d,%s,%s,%s]'%(s,spot(b,bodies,ba),spot(a,bodies,ba) if a else [],spot(q,bodies,ba)) for s,b,a,q in t['v'])))
-    f.write('}\n')
-if len(argv)>1:
-    def over(d,p,x,y):
-        x,y=int(x),int(y); h,w=p.shape[:2]; X0,Y0=max(0,x),max(0,y); X1,Y1=min(d.shape[1],x+w),min(d.shape[0],y+h); 
-        if X1<=X0 or Y1<=Y0: return
-        s=p[Y0-y:Y1-y,X0-x:X1-x]; a=s[...,3:]/255.; d[Y0:Y1,X0:X1]=(d[Y0:Y1,X0:X1]*(1-a)+s[...,:3]*a).astype(np.uint8)
-    def whole(tn,vi,hn,hc,plain=False):
-        d=np.zeros((290,256,3),np.uint8)+np.array([150,185,140],np.uint8); t=TO[tn]; s,b,a,q=t['v'][vi]; o=30
-        for l in t['legs']: over(d,bodies[l[0]],l[1],l[2]+o)
-        over(d,bodies[b[0]],b[1],b[2]+o)
-        if not plain:
-            if a: over(d,bodies[a[0]],a[1]+SH[tn][0][0]-100,a[2]+SH[tn][0][1]-136+o)
-            h=HO[hn]; k=(s,hc) if (s,hc) in h['v'] else (s,0); e=h['v'][k][0]; over(d,heads[e[0]],e[1]+t['joint'][0]-h['joint'][0],e[2]+t['joint'][1]-h['joint'][1]+o)
-            over(d,bodies[q[0]],q[1]+SH[tn][1][0]-171,q[2]+SH[tn][1][1]-146+o)
-        return d
-    T=list(TO); H=list(HO); rows=[]
-    rows.append(np.hstack([whole(t,0,H[0],1,True) for t in T]))
-    for r in range(4): rows.append(np.hstack([whole(t,(r*3+i)%8,H[(i*2+r*4+r)%len(H)],(i+r)%5) for i,t in enumerate(T)]))
-    im=Image.fromarray(np.vstack(rows)); im=im.resize((im.width*5//8,im.height*5//8),Image.LANCZOS); im.save(argv[1],quality=88)
-    d=np.zeros((300,256*8,3),np.uint8)+np.array([150,185,140],np.uint8); W2=[np.hstack([ (lambda z:(over(z,trim(heads[HO[h]['v'][(0,1)][0][0]])[0],20,20),z)[1])(np.zeros((220,240,3),np.uint8)+np.array([150,185,140],np.uint8)) for h in H[i:i+8]]+[np.zeros((220,240,3),np.uint8)]*(8-len(H[i:i+8]))) for i in (0,8)]
-    gd=np.zeros((128,1920,3),np.uint8)+np.array([150,185,140],np.uint8); over(gd,G[:128],0,0); Image.fromarray(np.vstack(W2+[gd])).save(argv[1].replace('.jpg','2.jpg'),quality=88)
+# The people themselves are drawn by people.py.

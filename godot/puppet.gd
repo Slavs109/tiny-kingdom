@@ -205,6 +205,9 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 	bend=[shear,reach,lean,squash,turn,size,at,ca,sa,lift,baby]
 	var drag: float=clampf(p[0]-s.pace,-1.5,1.5)       # pulled back on a start, thrown forward on a stop
 	var beast: bool=rig and rig.legs.size()>2 or hops or tex_id==27
+	if own:            # what hangs behind: a cape in the wind, long hair that follows the head
+		if rig.has("cape"): limb(canvas,rig.cape,deg_to_rad(2.2*sin(now*1.5+s.own)+stride*(9.0+4.0*sin(s.beat*2.0-0.8))+drag*12.0),Vector2.ZERO,tint,true)
+		if rig.has("mane"): limb(canvas,rig.mane,deg_to_rad(s.nod+1.5*sin(now*1.3+s.own)+stride*(4.0+2.5*sin(s.beat*2.0-1.1))+drag*9.0),Vector2(0,0.9*sin(now*2.6+s.own)),tint,true)
 	if rig.has("tail"):
 		var wag: float=5.0*sin(now*1.7+s.own)+stride*8.0*sin(s.beat*(2.0 if tex_id!=27 else 1.0)-0.8)+drag*14.0
 		if tex_id>=64 and tex_id<100: wag=(17.0 if pose in ["Playing","Celebrating","Idle"] else 9.0)*sin(now*(15.0 if pose!="Idle" else 8.0)+s.own)
@@ -221,8 +224,8 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 			var up: float=maxf(0.0,cos(beat))*stride
 			var fold_: float=0.0
 			if s.seat>0.02 and legs.size()==2:
-				fold_=s.seat*(deg_to_rad(-68.0) if pose!="Kneeling" else deg_to_rad(-62.0 if i==1 else 58.0))
-			limb(canvas,l,fold_-way*deg_to_rad(20.0 if legs.size()==2 else 16.0),Vector2(way*6.5,-up*7.5),(Color(tint.r*0.80,tint.g*0.78,tint.b*0.82,tint.a) if far and stride>0.05 else tint)*(tex.skin if own else Color.WHITE),false,deg_to_rad(maxf(0.0,cos(beat-0.55))*stride*(30.0 if legs.size()==2 else 38.0))-fold_*(0.9 if pose!="Kneeling" else 0.4))
+				fold_=s.seat*(deg_to_rad(-68.0) if pose!="Kneeling" else deg_to_rad((-62.0 if i==1 else 58.0) if not own else (-34.0 if i==1 else 62.0)))
+			limb(canvas,l,fold_-way*deg_to_rad(20.0 if legs.size()==2 else 16.0),Vector2(way*6.5,-up*7.5),(Color(tint.r*0.80,tint.g*0.78,tint.b*0.82,tint.a) if far and stride>0.05 else tint),false,deg_to_rad(maxf(0.0,cos(beat-0.55))*stride*(30.0 if legs.size()==2 else 38.0))-(fold_*(0.9 if pose!="Kneeling" else 0.4) if not own else 0.0))
 	for i in us.size():
 		var u:=(cell.position.x+(us[i]+0.5)*cell.size.x-1.0)/254.0-0.5
 		var v:=1.0-(cell.position.y+(1.0-vs[i])*cell.size.y-1.0)/254.0
