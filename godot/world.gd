@@ -133,6 +133,26 @@ func begin_tale():
 	book.show_page("Tale")
 	print("TK_TALE begin")
 
+## An evening out: a scene of its own, with something to say halfway through.
+func begin_date(place:String, i:int):
+	var p: Dictionary=c.town.people[i]
+	stage.passage(func():
+		stage.date={"place":place,"t":0.0,"person":p,"name":p.name,"warm":0.0}
+		book.index=i
+		book.show_page("Date")
+		update_audio()
+		print("TK_DATE ",place))
+
+func end_date():
+	if stage.date.is_empty() or stage.date.get("over",false) or not stage.passing.is_empty():
+		return
+	stage.date["over"]=true
+	stage.passage(func():
+		stage.date={}
+		book.show_page("")
+		update_audio()
+		print("TK_DATE over"))
+
 func next_picture():
 	if stage.tale.is_empty() or stage.tale.get("over",false):
 		return
@@ -193,7 +213,7 @@ func update_audio():
 			song="winter"
 		if c.world.regions[c.world.place].biome=="Blight":
 			song="ink"
-		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale"]:
+		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale","Date","Romance"]:
 			song="story"
 		if c.battle.active or c.combat.active:
 			song="battle" if c.battle.kind!="Boss" else "boss"
@@ -291,7 +311,7 @@ func _process(delta):
 		destination=trail[0]
 		if was.distance_to(destination)<5: trail.clear()
 	var step: Vector2=trail[0] if trail.size()>0 else destination
-	stage.tick(minf(delta,0.08),step,frozen and not book.page in ["Audience","Tale"] and stage.duel.is_empty())
+	stage.tick(minf(delta,0.08),step,frozen and not book.page in ["Audience","Tale","Date"] and stage.duel.is_empty())
 
 	# Leaning on a wall is not walking: give up politely, or use what is within arm's reach.
 	if c and stage.going and not active_stick and stage.passing.is_empty():

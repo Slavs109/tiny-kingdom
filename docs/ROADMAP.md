@@ -14,7 +14,7 @@ Measured against the expansion brief. **Tested** means automated tests cover it.
 | 10 | Economy | Tested, partly | Production chains, three firms, wages, food prices. No inflation or rent |
 | 11 | Law and morality | Partly | Taxes, law, crime, four factions. One legitimacy score, not a many-sided reputation |
 | 12 | Court | Partly | Factions, claims, mutiny, spies. No appointed ministers |
-| 13 | Dynasty | Tested | Marriage, heirs, succession, regents, rival claims |
+| 13 | Dynasty | Tested | Courting, dates, a proposal and a wedding with a citizen (adults only), marriage, heirs, succession, regents, rival claims |
 | 14, 15 | World and lore | Tested, partly | 20 seeded regions, three realms that trade and fight. Lore is thin |
 | 16, 17 | Heroes and classes | Tested, partly | 13 classes, 26 specializations. The ruler starts as a peasant; rank and armor change how they look. Heroes do not change clothes yet. No visual skill tree |
 | 18, 19 | Magic, alchemy, items | Partly | Mana, spells, enchantments. No potions or crafting table |
@@ -36,3 +36,5 @@ The screen starts almost empty. A goal card at the top says the next thing to do
 New kingdoms start with nothing: no goods, buildings or people. Settlers arrive by themselves once there is a roof and food.
 
 Controls: tap or joystick to walk, and one round action button that uses whatever is nearest (trees, rocks, bushes, river, people, animals, fires, doors, monsters). Doors, fights and journeys share one transition, `passage()` in `theatre.gd`; dungeon fights begin and end where everybody stands.
+
+Citizens are put together from separate heads, hair, clothes, arms and legs, so each has their own look, and children take after their parents. They carry what they are using. Buildings go from humble to settled to grand (level 1, 2 and 5) and gather lamps, paving, banners and more around them; tapping one explains what it does now and at the next level, and who works there.

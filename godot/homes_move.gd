@@ -22,3 +22,5 @@ const PARTS={
 	"Mage tower":[[210,161,50,43,163,101,187,123,"spin",1,0.8,false]],
 	"Market":[[82,161,126,46,82,50,144,56,"line",2.4,2.6,false]],
 }
+## homes_tiers.webp holds two cells for each: humble, then grand.
+const TIERS=["House", "Farm", "Mill", "Sawmill", "Quarry", "Forge", "Market", "Tavern", "Church", "Mage tower", "Barracks", "Mine", "Stables", "Town hall", "Castle", "Bakery", "Gate", "School", "Library", "Wall", "Watchtower", "Port", "Hospital", "Warehouse"]

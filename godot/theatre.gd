@@ -39,6 +39,7 @@ var shake:=0.0
 var hold:=0.0
 var glide:={}
 var guide:={}              # where the goal of the moment is
+var date:={}               # an evening out, while it lasts
 var tale:={}               # the opening scene, while it plays
 const TALE=[["The Cinder Queen took every crown there was.",5.6],["You left with a patched shirt and a good stick.",5.6],
 	["Then someone small decided you were his.",6.4],["Past the last hill lay a valley nobody had claimed.",6.0]]
@@ -116,7 +117,7 @@ func _ready():
 	glow.draw.connect(draw_lamps)
 
 func over() -> bool:
-	return c!=null and not c.battle.active and not linger and c.world.place==0 and duel.is_empty()
+	return c!=null and not c.battle.active and not linger and c.world.place==0 and duel.is_empty() and date.is_empty()
 
 func ground(at:Vector2) -> Vector2:
 	return (at-center)/magnify+camera
@@ -135,6 +136,7 @@ func reset(world):
 	marks.clear()
 	fetch={}
 	tale={}
+	date={}
 	guide={}
 	duel={}
 	inside=false
@@ -202,7 +204,7 @@ func passage(then:Callable, title:="", way:=""):
 
 ## Where to look: the ruler's chest, on screen.
 func middle() -> Vector2:
-	if c==null:
+	if c==null or not date.is_empty():
 		return center
 	if c.battle.active or linger:
 		return (c.battle.fighters[0].at if c.battle.fighters else center)-Vector2(0,56)
@@ -302,6 +304,13 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if not tale.is_empty():
 		tale.t+=dt
 		if tale.t>=TALE[tale.n][1] and game and not tale.get("over",false): game.next_picture()
+		queue_redraw()
+		glow.queue_redraw()
+		return
+	if not date.is_empty():
+		date.t+=dt
+		date.warm=maxf(0,date.warm-dt)
+		drift(dt)
 		queue_redraw()
 		glow.queue_redraw()
 		return
@@ -597,8 +606,48 @@ func draw_lamps():
 			l[1]=minf(l[1],maxf(8,hole-l[0].distance_to(passing.at)))
 		glow.draw_texture_rect(art.GLOW,Rect2(l[0]-Vector2.ONE*l[1],Vector2.ONE*l[1]*2),false,l[2])
 
+const TWO_HANDS=["bread","logs","stone","sack","book"]
+const HANGS=["lantern","apples","basket","purse","egg"]
+const Looks=preload("res://looks.gd")
+
+## Goods in one hand or two, hanging or held up, wherever the arms have got to.
+func carried(key:String, size:float, turn:float):
+	var side:=signf(turn)
+	if key=="umbrella":
+		var grip: Vector2=puppet.hand
+		var top:=grip+Vector2(-size*0.16*side,-size*0.70)
+		draw_line(grip+Vector2(0,size*0.05),top,INK,size*0.045,true)
+		var hue: Color=[Color("b43538"),Color("2f7f86"),Color("d29a35"),Color("6d5490"),Color("4d7a3d")][absi(puppet.tex_id)%5]*Color(ambient,1)
+		var rim:=PackedVector2Array()
+		for i in 13: rim.append(top+Vector2(-cos(i/12.0*PI)*size*0.46,-sin(i/12.0*PI)*size*0.30+size*0.10))
+		for i in 7: rim.append(top+Vector2(size*(0.46-0.92*i/6.0),size*(0.10-(0.05 if i%2 else 0.0))))
+		draw_colored_polygon(rim,hue)
+		rim.append(rim[0])
+		draw_polyline(rim,INK,size*0.034,true)
+		for i in [-1,0,1]: draw_line(top+Vector2(0,-size*0.20),top+Vector2(i*size*0.17,size*0.08),Color(INK,0.45),1.6*size/64,true)
+		return
+	var tex=art.icon({"logs":2,"stone":3}[key]) if key in ["logs","stone"] else (art.tool(key) if key in ["sack","basket","egg","wheat"] else art.good(key))
+	if key in TWO_HANDS:
+		var mid: Vector2=(puppet.hand+puppet.near_hand)*0.5 if puppet.near_hand.distance_to(puppet.hand)<size else puppet.hand
+		var w: float=size*{"bread":0.40,"logs":0.48,"stone":0.42,"sack":0.50,"book":0.34}[key]
+		draw_set_transform(mid+Vector2(size*0.05*side,-w*0.12),0.03*sin(elapsed*3.0),Vector2(side,1))
+		draw_texture_rect(tex,Rect2(-Vector2.ONE*w*0.5,Vector2.ONE*w),false,ambient)
+	elif key in HANGS:
+		var w: float=size*{"lantern":0.32,"apples":0.42,"basket":0.44,"purse":0.28,"egg":0.24}[key]
+		draw_set_transform(puppet.hand,0.12*sin(elapsed*2.3+puppet.tex_id%7),Vector2(side,1))
+		draw_texture_rect(tex,Rect2(Vector2(-w*0.5,-w*(0.10 if key!="lantern" else 0.02)),Vector2.ONE*w),false,ambient)
+		if key=="lantern": lamp(puppet.hand+Vector2(0,w*0.5),size*(1.5+0.06*sin(elapsed*7)),Color(1,0.70,0.28,0.30+0.55*light))
+	else:
+		var w: float=size*{"mug":0.30,"flowers":0.42,"ring":0.17,"wheat":0.46}.get(key,0.34)
+		draw_set_transform(puppet.hand,puppet.arm*side*0.2,Vector2(side,1))
+		draw_texture_rect(tex,Rect2(Vector2(-w*(0.5 if key!="mug" else 0.30),-w*(0.86 if key!="mug" else 0.62)),Vector2.ONE*w),false,ambient)
+	draw_set_transform(Vector2.ZERO)
+
 func held(key:String, size:float, turn:float):
 	## Something in the working hand, swinging with the arm.
+	if key in TWO_HANDS or key in HANGS or key in ["mug","flowers","ring","umbrella","wheat"]:
+		carried(key,size,turn)
+		return
 	var tex=art.tool(key)
 	var angle: float=puppet.arm*signf(turn)+0.36      # the flip below mirrors the turn as well
 	var grip: Vector2=puppet.hand
@@ -608,7 +657,6 @@ func held(key:String, size:float, turn:float):
 	draw_set_transform(grip,angle,Vector2(signf(turn),1))
 	var k:=size*(0.62 if key in ["ball","bone","basket","sack"] else 0.74)
 	if key in ["ball","bone"]: k=size*0.27
-	if key in ["basket","sack"]: k=size*0.46
 	draw_texture_rect(tex,Rect2(Vector2(-k*0.5,-k*(0.84 if key not in ["ball","bone","basket","sack"] else 0.6)),Vector2.ONE*k),false,ambient)
 	draw_set_transform(Vector2.ZERO)
 
@@ -639,6 +687,10 @@ func _draw():
 		draw_title()
 	elif not tale.is_empty():
 		draw_tale()
+		if not passing.is_empty(): draw_passage()
+		return
+	elif not date.is_empty():
+		draw_date()
 		if not passing.is_empty(): draw_passage()
 		return
 	elif not duel.is_empty():
@@ -768,6 +820,165 @@ func draw_tale():
 	if game and is_instance_valid(game.book.tale_line):
 		game.book.tale_line.text=TALE[n][0]
 		game.book.tale_line.modulate.a=clampf((t-0.5)/0.7,0,1)*(clampf((long-t)/0.4,0,1) if n<TALE.size()-1 else 1.0)
+
+## ---- evenings out, the proposal and the wedding
+
+func stars(n:int):
+	for i in n:
+		var at:=Vector2(fposmod(i*173.7,1280+margin.x*2)-margin.x,fposmod(i*97.3,330)-margin.y)
+		var a:=0.35+0.65*absf(sin(elapsed*(0.6+0.2*(i%5))+i))
+		draw_circle(at,1.2+(i%4)*0.7,Color(1,0.97,0.82,a),true,-1,true)
+
+func string_of_lights(y:float, dip:float):
+	var left:=-margin.x
+	var wide:=1280+margin.x*2
+	var last:=Vector2(left,y)
+	for i in range(1,41):
+		var x:=left+wide*i/40.0
+		var at:=Vector2(x,y+dip*absf(sin(i*PI/10))+3*sin(elapsed*1.2+i*0.4))
+		draw_line(last,at,INK,3,true)
+		if i%2==1:
+			var hue: Color=[Color("ffd36b"),Color("ff9f6b"),Color("9fe0c2"),Color("ffb3c6")][(i/2)%4]
+			draw_circle(at+Vector2(0,11),9,INK,true,-1,true)
+			draw_circle(at+Vector2(0,11),7,hue,true,-1,true)
+			lamp(at+Vector2(0,11),62+6*sin(elapsed*2+i),Color(hue,0.42))
+		last=at
+
+func sky_night():
+	var full:=Rect2(-margin-Vector2(60,60),Vector2(1280,720)+margin*2+Vector2(120,120))
+	draw_rect(full,Color(0.08,0.07,0.24,0.52))
+	stars(70)
+
+func draw_date():
+	var t: float=date.t
+	var me=art.ruler(c)
+	var you: Dictionary=Looks.of(date.person)
+	var a:=Vector2(520,600)
+	var b:=Vector2(700,600)
+	var pose:="Talking" if date.get("said",false) else "Idle"
+	var close: bool=date.get("close",false)
+	facing["dme"]=1.0
+	facing["dyou"]=-1.0
+	match date.place:
+		"river":
+			backdrop("Islands",-t*9,Vector2.ZERO)
+			living_air("Islands")
+			ambient=Color(1.0,0.90,0.80)
+			lamp(Vector2(980,250),340,Color(1,0.70,0.36,0.30))
+			var on: bool=t<4.0 or date.has("done")
+			var bob: float=minf(t,4.0)*16+maxf(0,t-float(date.get("done",t)))*22
+			facing["dyou"]=1.0 if on else -1.0
+			actor(me,a+Vector2(bob-40,0),204,"dme","Walking" if on else "Idle")
+			actor(you,b+Vector2(bob-40,4),204,"dyou","Walking" if on else pose)
+		"fire":
+			backdrop("Forest",0,Vector2.ZERO)
+			sky_night()
+			ambient=Color(0.98,0.84,0.78)
+			sprite(art.piece("campfire"),Vector2(610,606),Vector2(122,122),0,ambient)
+			flame(Vector2(610,588),32)
+			lamp(Vector2(610,540),330+18*sin(elapsed*9),Color(1,0.55,0.2,0.5))
+			actor(me,Vector2(445,584),204,"dme","Sitting")
+			actor(you,Vector2(775,584),204,"dyou","Sitting",Color.WHITE,0,0,0,"mug")
+			motes(16,Color(1,0.6,0.2,0.9),-70,3.6,true)
+		"stars":
+			backdrop("Grasslands",0,Vector2.ZERO)
+			sky_night()
+			ambient=Color(0.70,0.72,1.0)
+			var fall:=fmod(t,5.2)
+			if fall<0.7:
+				var from:=Vector2(980-fall*520,60+fall*210)
+				draw_line(from,from+Vector2(120,-48),Color(1,1,0.9,0.8*(1-fall/0.7)),4,true)
+			facing["dyou"]=1.0
+			lamp(Vector2(600,520),260,Color(0.6,0.7,1,0.22))
+			actor(me,Vector2(550,606),204,"dme","Sitting")
+			actor(you,Vector2(690,610),204,"dyou","Sitting")
+		"dance":
+			backdrop("Grasslands",0,Vector2.ZERO)
+			sky_night()
+			ambient=Color(1.0,0.90,0.84)
+			sprite(art.house("Tavern"),Vector2(1010,566),Vector2(420,420),0,ambient)
+			lamp(Vector2(1010,430),260,Color(1,0.7,0.3,0.4))
+			string_of_lights(66,54)
+			guests(6,Vector2(120,560),true)
+			var sway:=26*sin(elapsed*1.6)
+			facing["dme"]=1.0 if sin(elapsed*0.8)>0 else -1.0
+			facing["dyou"]=-facing["dme"]
+			actor(me,Vector2(560+sway,606),204,"dme","Dancing")
+			actor(you,Vector2(710+sway,610),204,"dyou","Dancing")
+		"proposal":
+			backdrop("Grasslands",0,Vector2.ZERO)
+			living_air("Grasslands")
+			ambient=Color(1.0,0.88,0.80)
+			lamp(Vector2(640,360),420,Color(1,0.72,0.45,0.14))
+			for i in 7: sprite(art.part("flowers"),Vector2(330+i*104,640+i%2*14),Vector2(76,76),0,ambient)
+			var up: bool=t>4.2
+			if up:
+				actor(me,Vector2(578,604),204,"dme","Embrace")
+				actor(you,Vector2(662,606),204,"dyou","Embrace")
+			else:
+				actor(me,Vector2(540,606),204,"dme","Kneeling")
+				if t>0.8:
+					var glint:=Vector2(606,520)
+					sprite(art.good("ring"),glint,Vector2(50,50),0)
+					sprite(art.tool("star"),glint-Vector2(-14,34),Vector2.ONE*(20+9*sin(elapsed*6)),elapsed*2)
+				actor(you,Vector2(706,606),204,"dyou","Idle" if t<2.6 else "Celebrating")
+			close=up
+		"wedding":
+			backdrop("Grasslands",0,Vector2.ZERO)
+			living_air("Grasslands")
+			ambient=Color(1.0,0.96,0.90)
+			lamp(Vector2(640,330),460,Color(1,0.84,0.5,0.12))
+			string_of_lights(40,46)
+			arch(Vector2(640,560))
+			guests(10,Vector2(70,520),t>5.0)
+			var k:=ease_in(clampf(t/3.0,0,1))
+			var kiss: bool=t>5.0
+			if kiss:
+				actor(me,Vector2(598,604),204,"dme","Embrace")
+				actor(you,Vector2(682,606),204,"dyou","Embrace")
+			else:
+				actor(me,Vector2(lerpf(260,560,k),604),204,"dme","Walking" if k<1 else "Idle")
+				facing["dyou"]=-1.0
+				actor(you,Vector2(lerpf(1020,720,k),606),204,"dyou","Walking" if k<1 else "Idle",Color.WHITE,0,0,0,"flowers")
+			var pup=art.dog("Idle" if not kiss else "Celebrating",elapsed)
+			puppet.manner=""
+			puppet.draw(self,pup,Vector2(860,632),92,"wpup","Idle" if not kiss else "Playing",-1.0,ambient,0,0,1.0)
+			for i in 46:
+				var at:=Vector2(fposmod(i*211.3+30*sin(elapsed+i),1280+margin.x*2)-margin.x,fposmod(i*83.1+elapsed*(46+i%5*11),760+margin.y*2)-margin.y-20)
+				draw_set_transform(at,elapsed*1.3+i,Vector2(1,0.5+0.5*sin(elapsed*2+i)))
+				draw_circle(Vector2.ZERO,6.5,[Color("ffc9d6"),Color("fff1d0"),Color("ff9fb4")][i%3],true,-1,true)
+			draw_set_transform(Vector2.ZERO)
+			close=kiss
+	if (close or date.warm>0) and int(elapsed*30)%7==0:
+		bit(Vector2(randf_range(560,740),440),Vector2(randf_range(-40,40),randf_range(-120,-60)),1.5,"heart",randf_range(20,32))
+	draw_marks()
+	if banner_time>0: draw_banner()
+	if date.place in ["fire","stars"]: weather_fx("Clear",0.16)
+
+## Neighbours who came to watch.
+func guests(n:int, at:Vector2, merry:bool):
+	var shown:=0
+	for i in c.town.people.size():
+		var p: Dictionary=c.town.people[i]
+		if p.name==date.name or shown>=n: continue
+		var right:=shown%2==1
+		var x: float=(1280-at.x-shown/2*92) if right else (at.x+shown/2*92)
+		facing["g%d"%shown]=-1.0 if right else 1.0
+		var size:=150.0 if p.age>=16 else 104.0
+		actor(Looks.of(p),Vector2(x,at.y+(shown/2)%2*26),size,"g%d"%shown,(["Celebrating","Dancing","Waving"][shown%3]) if merry else "Idle",Color(0.94,0.90,0.94))
+		shown+=1
+
+func arch(at:Vector2):
+	for w in [[INK,26.0],[Color("8a5a3c"),17.0]]:
+		draw_line(at+Vector2(-150,30),at+Vector2(-150,-230),w[0],w[1],true)
+		draw_line(at+Vector2(150,30),at+Vector2(150,-230),w[0],w[1],true)
+		draw_arc(at+Vector2(0,-230),150,PI,TAU,40,w[0],w[1],true)
+	for i in 21:
+		var k:=i/20.0
+		var spot:=at+Vector2(0,-230)+Vector2.from_angle(PI+PI*k)*150
+		sprite(art.part("flowers" if i%2 else "bush"),spot+Vector2(0,30),Vector2(62,62),0.1*sin(elapsed+i),ambient)
+	for side in [-1,1]:
+		sprite(art.part("flowers"),at+Vector2(150*side,44),Vector2(100,100),0,ambient)
 
 func pointer(n:Dictionary):
 	var at: Vector2=to_screen(n.at) if over() else n.at
@@ -957,7 +1168,7 @@ func field():
 	var f: Rect2=town.FIELD.grow(16)
 	draw_rect(f.grow(4),Color("5e3d22"))
 	draw_rect(f,Color("a06d3d") if c.town.season!="Winter" else Color("cdd3e0"))
-	for r in 6:
+	for r in mini(6,2+c.town.level("Farm")):
 		var y:=f.position.y+16+r*(f.size.y-14)/6
 		draw_line(Vector2(f.position.x+8,y+9),Vector2(f.end.x-8,y+9),Color("7d5230"),7,true)
 		if c.town.season=="Winter":
@@ -1030,7 +1241,7 @@ func house(m:Transform2D, kind:String):
 	var rank: int=c.town.level(kind)
 	var full: float=town.house_size(kind,rank)*magnify
 	var size:=full
-	var picture=art.still(kind)
+	var picture=art.stage_of(kind,rank)
 	var job:={}
 	for q in c.town.projects:
 		if q.kind==kind: job=q
@@ -1044,11 +1255,14 @@ func house(m:Transform2D, kind:String):
 		pop=1.0+0.22*exp(-t*5)*sin(t*16)
 	shade(pt+Vector2(0,-4)*magnify,size*0.5,0.40)
 	var paint:=ambient if kind in ["Bridge","Gate"] else veil(at,size/magnify*0.42,size/magnify*0.86)
+	if job.is_empty() or rank>0: finery(kind,rank,pt,size,paint,true)
 	if job.is_empty(): machinery(kind,pt,size,paint,true)
 	draw_set_transform(pt,0,Vector2(2.0-pop,pop))
 	draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,paint)
 	draw_set_transform(Vector2.ZERO)
-	if job.is_empty(): machinery(kind,pt,size,paint,false)
+	if job.is_empty():
+		machinery(kind,pt,size,paint,false)
+		finery(kind,rank,pt,size,paint,false)
 	if not job.is_empty():
 		crane(pt+Vector2(-88,2)*magnify,magnify,int(at.x))
 		var w:=94*magnify
@@ -1058,13 +1272,72 @@ func house(m:Transform2D, kind:String):
 		if randf()<0.05 and not low:
 			bit(at+Vector2(randf_range(-60,60),randf_range(-60,-10)),Vector2(0,-14),0.8,"dust",13)
 	else:
-		if rank>1:
-			puppet.sway(self,art.part("flag"),pt+Vector2(size*0.43,5*magnify),Vector2(58,64)*magnify,3*sin(elapsed*4+at.x),ambient)
 		if kind in ["House","Bakery","Forge","Tavern","Mill"] and not low and randf()<0.035:
 			bits.append([at+Vector2(38,-168),Vector2(9,-34),2.2,2.2,"smoke",9.0,randf()*6])
 		if light>0.2:
 			lamp(pt+Vector2(0,-size*0.24),size*0.52,Color(1.0,0.66,0.26,light*0.72))
 	hits.append([Rect2(pt-Vector2(size*0.44,size*0.86),Vector2(size*0.88,size*0.86)),"build",kind])
+
+## What a building gathers around itself as it grows. [from level, what, across, down, how big, behind?]
+const FINERY=[[2,"bush",-0.47,0.02,0.26,true],[2,"barrel",0.44,0.03,0.17,false],[3,"lamp",-0.40,0.05,0.42,false],[3,"flowers",0.36,0.07,0.20,false],
+	[4,"pave",0.0,0.03,1.0,true],[4,"lamp",0.42,0.05,0.42,false],[5,"banner",-0.52,-0.02,0.46,true],[5,"banner",0.52,-0.02,0.46,true],[6,"flowers",-0.30,0.08,0.20,false],
+	[7,"fount",-0.60,0.10,0.24,false],[8,"brazier",0.60,0.07,0.24,false],[9,"bunting",0.0,-0.02,1.04,false]]
+const SPAN=[[2,"lamp",-0.46,-0.02,0.20,false],[2,"lamp",0.46,-0.02,0.20,false],[3,"flowers",-0.52,0.04,0.11,false],[3,"flowers",0.52,0.04,0.11,false],[5,"banner",-0.40,-0.42,0.22,true],[5,"banner",0.40,-0.42,0.22,true]]
+const BARE=["Gate","Wall","Bridge","Quarry","Mine"]
+func finery(kind:String, rank:int, pt:Vector2, size:float, paint:Color, behind:bool):
+	for f in (SPAN if kind=="Bridge" else FINERY):
+		if rank<f[0] or f[5]!=behind: continue
+		if kind in BARE and kind!="Bridge" and f[1] in ["pave","flowers","bush"]: continue
+		if kind=="Gate" and absf(f[2])<0.4: continue
+		var at:=pt+Vector2(f[2],f[3])*size
+		var w: float=f[4]*size
+		match f[1]:
+			"pave":
+				draw_set_transform(pt+Vector2(0,size*0.035),0,Vector2(1,0.26))
+				draw_circle(Vector2.ZERO,size*0.54,Color("8d8478")*Color(ambient,1),true,-1,true)
+				draw_circle(Vector2.ZERO,size*0.52,Color("cbbfa9")*Color(ambient,1),true,-1,true)
+				for i in 3: draw_arc(Vector2.ZERO,size*(0.26+i*0.12),0,TAU,40,Color("a89d8a")*Color(ambient,1),size*0.010,true)
+				for i in 14: draw_line(Vector2.from_angle(i*TAU/14)*size*0.26,Vector2.from_angle(i*TAU/14)*size*0.52,Color("a89d8a")*Color(ambient,1),size*0.010,true)
+				draw_set_transform(Vector2.ZERO)
+			"lamp":
+				shade(at,w*0.16,0.3)
+				draw_line(at,at-Vector2(0,w),INK,size*0.026,true)
+				draw_line(at-Vector2(0,size*0.008),at-Vector2(0,w),Color("6b5a4e")*Color(ambient,1),size*0.013,true)
+				sprite(art.good("lantern"),at-Vector2(0,w*0.72),Vector2.ONE*w*0.46,0,paint)
+				if light>0.05: lamp(at-Vector2(0,w*0.92),size*0.42,Color(1,0.72,0.32,0.9*light))
+			"banner":
+				draw_line(at,at-Vector2(0,w*1.05),INK,size*0.024,true)
+				draw_line(at,at-Vector2(0,w*1.05),Color("d8a640")*Color(ambient,1),size*0.012,true)
+				puppet.sway(self,art.part("flag"),at+Vector2(w*0.28,-w*0.52),Vector2(w*0.58,w*0.52),size*0.018*sin(elapsed*3.6+f[2]*9),paint)
+			"fount":
+				for ring in [[0.50,INK],[0.46,Color("b9b0a4")],[0.37,Color("5b7f9a")],[0.34,Color("63c3e6")]]:
+					draw_set_transform(at-Vector2(0,w*0.10),0,Vector2(1,0.46))
+					draw_circle(Vector2.ZERO,w*ring[0],ring[1]*(Color.WHITE if ring[0]==0.50 else Color(ambient,1)),true,-1,true)
+				draw_set_transform(Vector2.ZERO)
+				draw_line(at-Vector2(0,w*0.08),at-Vector2(0,w*0.62),INK,w*0.17,true)
+				draw_line(at-Vector2(0,w*0.10),at-Vector2(0,w*0.60),Color("cfc6b8")*Color(ambient,1),w*0.10,true)
+				for i in 8:
+					var k:=fposmod(elapsed*0.9+i*0.125,1.0)
+					var side:=-1.0 if i%2 else 1.0
+					draw_circle(at+Vector2(side*w*0.34*k,-w*0.64-w*0.30*k+w*0.80*k*k),w*0.040*(1.2-k*0.5),Color(0.72,0.92,1,0.95)*Color(ambient,1),true,-1,true)
+			"bunting":
+				var last:=at+Vector2(-w*0.5,-size*0.45)
+				for i in range(1,13):
+					var k:=i/12.0
+					var next:=at+Vector2(w*(k-0.5),-size*0.45+size*0.13*sin(k*PI)+size*0.006*sin(elapsed*2.4+i))
+					draw_line(last,next,INK,size*0.010,true)
+					var mid:=(last+next)*0.5
+					var half:=size*0.034
+					var swing_:=size*0.010*sin(elapsed*3.1+i*0.8)
+					draw_colored_polygon(PackedVector2Array([mid+Vector2(-half*1.25,-1),mid+Vector2(half*1.25,-1),mid+Vector2(swing_,half*2.5)]),INK)
+					draw_colored_polygon(PackedVector2Array([mid+Vector2(-half*0.85,2),mid+Vector2(half*0.85,2),mid+Vector2(swing_,half*1.8)]),[Color("d8443f"),Color("f3c04b"),Color("3f9c8f"),Color("fff0c8")][i%4]*Color(ambient,1))
+					last=next
+			"bush","flowers":
+				puppet.sway(self,art.part(f[1]),at+Vector2(0,w*0.08),Vector2(w,w),size*0.006*sin(elapsed*1.4+f[2]*7),paint)
+			_:
+				shade(at,w*0.4,0.3)
+				sprite(art.piece(f[1]),at+Vector2(0,w*0.06),Vector2(w,w),0,paint)
+				if f[1]=="brazier": flame(at-Vector2(0,w*0.52),w*0.20)
 
 ## How hard the wind blows: gently always, in gusts, and hard in a storm.
 func wind() -> float:
@@ -1165,7 +1438,7 @@ func cottage(m:Transform2D, i:int):
 	var size:=(238+8*(i%3))*magnify
 	shade(pt,size*0.48,0.40)
 	draw_set_transform(pt,0,Vector2(-1 if i%2 else 1,1))
-	draw_texture_rect(art.house("House"),Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,veil(at,size/magnify*0.42,size/magnify*0.86))
+	draw_texture_rect(art.stage_of("House",c.town.level("House")-i-1),Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,veil(at,size/magnify*0.42,size/magnify*0.86))
 	draw_set_transform(Vector2.ZERO)
 	if not low and randf()<0.02:
 		bits.append([at+Vector2(-34 if i%2 else 34,-150),Vector2(9,-34),2.0,2.0,"smoke",8.0,randf()*6])
@@ -1224,19 +1497,24 @@ func person(m:Transform2D, i:int):
 	var f: Dictionary=town.folk[i]
 	var p: Dictionary=c.town.people[i]
 	var pt: Vector2=stands(m,f.at)
-	var size: float=town.ADULT*clampf(0.42+p.age*0.036,0.5,1.0)*(0.94 if p.age>65 else 1.0)*magnify
-	var code: int=35 if p.age>65 else art.JOBS.get(p.job,10)
-	facing[i]=f.face
+	var size: float=town.ADULT*clampf(0.42+p.age*0.036,0.5,1.0)*(0.95 if p.age>65 else 1.0)*magnify
+	var key: String="p"+p.name
+	facing[key]=f.face
 	var pose: String=f.pose
+	var with: String=f.hold
 	var swing:=0.0
-	if pose=="Working" and f.path.is_empty():
-		swing=fmod(elapsed*0.9+i*0.37,1.0)
-		if f.tool in ["axe","pick","hammer","hoe"] and swing>0.5 and swing<0.53 and not low:
-			for k in 3: bit(f.at+Vector2(25*f.face,-16),Vector2(randf_range(-60,60),randf_range(-120,-40)),0.4,{"axe":"wood","pick":"stone","hoe":"leaf"}.get(f.tool,"spark"),6)
-	actor(art.frame(code),pt,size,i,pose,art.COLORS[i%4],swing,0,0.35 if p.age<8 else 0.0,"" if code in [6,11,36,37] else f.tool)
-	if f.carry!="":
-		var on: Vector2=puppet.hand+Vector2(0,-size*0.44)
-		sprite({"logs":art.icon(2),"stone":art.icon(3),"bread":art.icon(1),"wheat":art.tool("wheat"),"sack":art.tool("sack")}[f.carry],on,Vector2.ONE*size*0.42,0.06*sin(elapsed*9))
+	if pose=="Working" and f.path.is_empty() and with in ["axe","pick","hammer","hoe","broom","basket","rod"]:
+		# A few strokes, then a breather. Nobody works like a clock.
+		var t: float=elapsed*(0.72+0.03*(i%7))+i*0.37
+		if fmod(t,6.0)<4.4: swing=fmod(t,1.0)
+		else: pose="Idle"
+		if with in ["axe","pick","hammer","hoe"] and swing>0.52 and swing<0.55 and not low:
+			for k in 3: bit(f.at+Vector2(25*f.face,-16),Vector2(randf_range(-60,60),randf_range(-120,-40)),0.4,{"axe":"wood","pick":"stone","hoe":"leaf"}.get(with,"spark"),6)
+	if f.gest!="": pose=f.gest
+	actor(Looks.of(p),pt,size,key,pose,Color.WHITE,swing,0,0.35 if p.age<8 else 0.0,with)
+	if f.get("heart",0.0)>0:
+		var h: float=f.heart
+		sprite(art.icon(12),pt+Vector2(6*sin(elapsed*5),-size*(1.12+0.22*(1.0-h))),Vector2.ONE*size*0.30,0,Color(1,1,1,minf(1,h*2)))
 	hits.append([Rect2(pt-Vector2(size*0.5,size*1.05),Vector2(size,size*1.1)),"person",i])
 
 func beast(m:Transform2D, i:int):

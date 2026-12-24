@@ -52,6 +52,10 @@ var chat:=0
 const Voices=preload("res://voices.gd")
 const Talk=preload("res://talk.gd")
 const Pets=preload("res://pets.gd")
+const Works=preload("res://works.gd")
+const Romance=preload("res://romance.gd")
+const Face=preload("res://face.gd")
+var from_site:=false         # the townsperson was met on a building's page
 var companion:="Dante"
 var said:=""
 var bubble:PanelContainer
@@ -156,6 +160,17 @@ func picture(parent:Control, texture, size:float):
 	parent.add_child(pic)
 	return pic
 
+func portrait(parent:Control, person:Dictionary, size:float, alive:=false, whole:=false):
+	var f=Face.new()
+	f.person=person
+	f.alive=alive
+	f.whole=whole
+	f.custom_minimum_size=Vector2.ONE*size
+	f.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	f.size=Vector2.ONE*size
+	parent.add_child(f)
+	return f
+
 func button(parent:Control, title:String, callback:Callable, color:=TEAL, icon=-1, width:=0, height:=67) -> Button:
 	var btn:=Button.new()
 	btn.text=title
@@ -235,9 +250,15 @@ func back():
 		"People":"Court","Record":"People","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
 		"Quests":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
 		"Settings":"Pause" if c else "Start","Saves":"Pause" if c else "Start","Create":"Start",
-		"Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
+		"Romance":"Ruler","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
 	if page=="Tale":
 		game.end_tale()
+		return
+	if page=="Date":
+		if game.stage.date.has("done"): game.end_date()
+		return
+	if page=="Record" and from_site:
+		show_page("Site")
 		return
 	if page in HALLS and hub:
 		show_page("Kingdom")
@@ -266,6 +287,7 @@ func show_page(to:String, redraw:=false):
 	previous=page
 	if to!=page:
 		chat=0
+	if to!="Record": from_site=false
 	hub=to!="" and (hub or page=="Kingdom" or to=="Kingdom")
 	page=to
 	wanted=null
@@ -293,6 +315,9 @@ func show_page(to:String, redraw:=false):
 	game.update_audio()
 	if to=="Tale":
 		tale_screen()
+		return
+	if to=="Date":
+		date_screen()
 		return
 	if to=="Start":
 		start_screen()
@@ -935,17 +960,19 @@ func halls():
 	rows.add_child(grid)
 	for title in doors:
 		var d: Array=doors[title]
-		var tile:=button(grid,title,show_page.bind(d[0]),TEAL,-1,298,190)
+		var tile:=button(grid,title,show_page.bind(d[0]),TEAL,-1,298,168)
 		tile.text=""
-		fixed(picture(tile,art.ruler(c) if d[2]==-1 else (art.frame(2) if d[2]==-2 else art.icon(d[2])),0),101,8,96,96)
-		typography(fixed(label(tile,title,29,PAPER,true),6,102,286,42),29,true,PAPER,5)
-		fixed(label(tile,d[1],21,Color("ffe6a0") if d[3] else Color("cfe6dc")),6,140,286,36)
+		fixed(picture(tile,art.ruler(c) if d[2]==-1 else (art.frame(2) if d[2]==-2 else art.icon(d[2])),0),107,7,84,84)
+		typography(fixed(label(tile,title,29,PAPER,true),6,86,286,42),29,true,PAPER,5)
+		fixed(label(tile,d[1],21,Color("ffe6a0") if d[3] else Color("cfe6dc")),6,123,286,36)
 		if d[3]:
 			var dot:=Panel.new()
 			dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			dot.add_theme_stylebox_override("panel",leather(Color("e8564f"),PAPER,14,3))
 			tile.add_child(dot)
 			fixed(dot,258,12,28,28)
+
+	link("Matters of the heart","Romance",12,Color("a8325a"))
 
 func play_pages():
 	var t=c.town
@@ -957,7 +984,7 @@ func play_pages():
 			prose("Three crews   •   %d busy      %d wood     %d stone     %d beds"%[t.projects.size(),t.wood,t.stone,t.beds()])
 			for plan in (t.FIRST+t.PLANS.keys().filter(func(k):return k not in t.FIRST) if t.bare else t.PLANS.keys()):
 				var r=line()
-				picture(r,art.house(plan),94)
+				picture(r,art.stage_of(plan,maxi(1,t.level(plan))),94)
 				var lvl: int=t.level(plan)
 				var price: Array=t.price(plan)
 				var desc: String=t.BENEFIT[plan]
@@ -969,20 +996,8 @@ func play_pages():
 				for job in t.projects:
 					if job.kind==plan:
 						btn.text="%dh left"%job.remaining
-		"Site":
-			var price: Array=t.price(kind)
-			var r=line()
-			picture(r,art.house(kind),174)
-			label(r,"%s   •   Level %d\n%s\n%d wood, %d stone, %d gold   •   %dh"%[kind,t.level(kind),t.BENEFIT[kind],price[0],price[1],price[2],price[3]],27,INK,false,true)
-			for task in t.projects:
-				if task.kind==kind:
-					prose("Under construction   •   %d hours left"%task.remaining)
-					link("Return to town","",7)
-					return
-			var b=button(rows,"Start upgrade" if t.level(kind)>0 else "Begin construction",build,RED,5)
-			b.disabled=c.world.mode=="Observer"
-			if goal().get("build","")==kind and c.world.tutor: wanted=b
-			link("All buildings","Build",5)
+		"Site": site_page()
+		"Romance": romance_page()
 		"Market":
 			heading("The traveling fair" if c.world.merchant else "Clover market")
 			prose("Food %d    •    Wood %d    •    Stone %d    •    Gold %d"%[t.food,t.wood,t.stone,t.gold])
@@ -1003,7 +1018,7 @@ func play_pages():
 		"Record":
 			var person: Dictionary=t.people[index]
 			var r=line()
-			picture(r,art.frame(35 if person.age>65 else art.JOBS.get(person.job,10)),147)
+			portrait(r,person,150,true,true)
 			var quote: String=Talk.tidy(Voices.say(person,c,chat),c)
 			label(r,"%s   •   %s, %d\n“%s”\n%s   •   %s   •   Trust %d"%[person.name,person.job,person.age,quote,person.trait,person.activity,person.trust],25,INK,false,true)
 			if c.world.place==0:
@@ -1021,9 +1036,11 @@ func play_pages():
 				prose("Nobody lives here yet. Build a house and keep a little food about. Somebody will see the smoke.")
 			for i in t.people.size():
 				var person: Dictionary=t.people[i]
-				button(rows,"%s   •   %s   •   %s"%[person.name,person.job,person.activity],func():
+				var r=line()
+				portrait(r,person,72)
+				button(r,"%s   •   %s   •   %s"%[person.name,person.job,person.activity],func():
 					index=i
-					show_page("Record"),TEAL,art.frame(art.JOBS.get(person.job,10)))
+					show_page("Record"),TEAL)
 		"Company":
 			heading("The royal company")
 			prose("%d of %d troops   •   %d heroes   •   %d lands   •   Morale %d"%[c.realms.army,t.army_limit(),c.heroes.roster.size(),c.realms.land,c.world.morale])
@@ -1039,6 +1056,7 @@ func play_pages():
 			picture(r,art.ruler(c),150)
 			label(r,c.title()+" %s of House %s   •   %s\nLevel %d    XP %d / %d     Health %d / 120\n%s   •   %s"%[s.name,s.house,s.trait,p.level,p.xp,50*p.level,p.hp,p.gear[0],p.gear[1]],25,INK,false,true)
 			pair({"Equipment":"Gear","Skills":"Skills","Dante":"Dante"})
+			link("Matters of the heart","Romance",12,Color("a8325a"))
 			decision(rows,"Dismount" if p.mount else "Saddle up",mount,"Ready for the road",art.frame(24),"Build stables first")
 			button(rows,"Change colors",func():
 				c.player.color=(c.player.color+1)%4
@@ -1085,6 +1103,85 @@ func play_pages():
 			if c.world.place:
 				button(rows,"Return home",journey.bind(0),DARK,4)
 		_: government()
+
+## Everything about one building.
+func site_page():
+	var t=c.town
+	var lvl: int=t.level(kind)
+	var price: Array=t.price(kind)
+	var job:={}
+	for task in t.projects:
+		if task.kind==kind: job=task
+	var r=line()
+	picture(r,art.stage_of(kind,maxi(1,lvl)),188)
+	var side:=VBoxContainer.new()
+	side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	side.alignment=BoxContainer.ALIGNMENT_CENTER
+	r.add_child(side)
+	label(side,"Level %d   •   %s"%[lvl,["Humble","Settled","Grand"][art.rank_of(lvl)]] if lvl else "Not built yet",29,RED,true)
+	label(side,t.BENEFIT[kind],25,INK,false,true)
+	label(side,Works.news(kind,t) if lvl else Works.TALE.get(kind,""),22,Color("6d4a55"),false,true)
+	if job:
+		prose("%s   •   %d hours left"%["The builders are at work" if lvl==0 else "Being improved to level %d"%(lvl+1),job.remaining])
+		link("Return to town","",7)
+	else:
+		var need=line()
+		for i in 3:
+			if price[i]<=0: continue
+			var have: int=[t.wood,t.stone,t.gold][i]
+			var enough: bool=have>=price[i] or t.unlimited
+			var l:=label(need,"%s  %d / %d"%[["Wood","Stone","Gold"][i],mini(have,99999),price[i]],24,Color("2c6b3f") if enough else RED,true)
+			l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var hours:=label(need,"%d hours"%price[3],24,INK,true)
+		hours.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var b=button(rows,"Start upgrade" if lvl>0 else "Begin construction",build,RED,5)
+		b.disabled=c.world.mode=="Observer"
+		if goal().get("build","")==kind and c.world.tutor: wanted=b
+	var both=line()
+	for n in ([lvl,lvl+1] if lvl else [1]):
+		var card:=PanelContainer.new()
+		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var look: StyleBoxFlat=leather(Color("f7e3b0") if n==lvl or lvl==0 else Color("d9ead0"),Color("b98a55"),16,3)
+		look.content_margin_left=18
+		look.content_margin_right=14
+		look.content_margin_top=10
+		look.content_margin_bottom=12
+		look.shadow_size=0
+		card.add_theme_stylebox_override("panel",look)
+		both.add_child(card)
+		var v:=VBoxContainer.new()
+		card.add_child(v)
+		label(v,"Now" if lvl and n==lvl else ("At level %d"%n if lvl else "When it is built"),25,RED,true)
+		for fact in Works.does(kind,n,t): label(v,"•  "+fact,22,INK,false,true)
+		var gains: Dictionary=Works.SPANS if kind=="Bridge" else Works.GAINS
+		if lvl and n>lvl and gains.has(n): label(v,"•  Looks: "+gains[n].to_lower(),22,INK,false,true)
+	if lvl:
+		var crew:=Works.staff(kind,t)
+		if crew:
+			heading("Who lives here" if kind=="House" else "Who works here")
+			var faces:=GridContainer.new()
+			faces.columns=8
+			faces.add_theme_constant_override("h_separation",12)
+			rows.add_child(faces)
+			for i in crew.slice(0,24):
+				var person: Dictionary=t.people[i]
+				var hold_:=Button.new()
+				hold_.flat=true
+				hold_.focus_mode=Control.FOCUS_NONE
+				hold_.custom_minimum_size=Vector2(104,124)
+				for state in ["normal","pressed","hover","focus"]: hold_.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+				hold_.tooltip_text=person.name
+				hold_.pressed.connect(func():
+					index=i
+					show_page("Record")
+					from_site=true)
+				faces.add_child(hold_)
+				fixed(portrait(hold_,person,90),7,0,90,90)
+				fixed(label(hold_,person.name.split(" ")[0],20,INK,true),0,92,104,28)
+			if crew.size()>24: prose("And %d more."%(crew.size()-24))
+		elif Works.HANDS.has(kind):
+			prose("Nobody works here yet. It takes a %s."%" or a ".join(Works.HANDS[kind]).to_lower())
+	link("All buildings","Build",5)
 
 func mount():
 	if c.town.level("Stables")==0:
@@ -1193,14 +1290,20 @@ func talk_ui(person:Dictionary, options:Array, top:bool):
 	var card:=Panel.new()
 	card.add_theme_stylebox_override("panel",leather(DARK,GOLD,22))
 	ui.add_child(card)
-	fixed(card,22,14,410,96)
-	fixed(picture(ui,art.frame(35 if person.age>65 else art.JOBS.get(person.job,10)),0),28,16,90,90)
+	var hearts_: int=Romance.hearts(person,c)
+	var tender: bool=hearts_>0 or Romance.with_me(person,c)
+	fixed(card,22,14,410,130 if tender else 96)
+	fixed(portrait(ui,person,90,true),28,17,90,90)
 	var title=fixed(label(ui,person.name+"   •   "+person.job,24,PAPER,true),122,20,300,36)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	meters.clear()
 	meter("Trust",122,64,294,28,Color("ff8fa6"))
 	meters.Trust[0].size.x=meters.Trust[1]*person.trust/100.0
 	meters.Trust[2].text="Trust  %d   •   %s"%[person.trust,person.trait]
+	if tender:
+		meter("Hearts",122,99,294,28,Color("ff5f86"))
+		meters.Hearts[0].size.x=meters.Hearts[1]*hearts_/100.0
+		meters.Hearts[2].text="♥  %d   •   %s"%[hearts_,Romance.stage_name(person,c)]
 	bubble=PanelContainer.new()
 	var paper_: StyleBoxFlat=leather(PAPER,INK,24,4)
 	paper_.content_margin_top=12
@@ -1239,7 +1342,7 @@ func talk_ui(person:Dictionary, options:Array, top:bool):
 	for i in all.size():
 		var option: Array=all[i]
 		var tone: String=option[2]
-		var b:=button(ui,option[0],answer.bind(option),{"kind":TEAL,"joke":Color("8a5a16"),"firm":Color("5b3a78")}.get(tone,DARK),{"kind":12,"joke":14,"firm":6}.get(tone,-1),wide,high)
+		var b:=button(ui,option[0],answer.bind(option),{"kind":TEAL,"joke":Color("8a5a16"),"firm":Color("5b3a78"),"heart":Color("a8325a")}.get(tone,DARK),{"kind":12,"joke":14,"firm":6,"heart":12}.get(tone,-1),wide,high)
 		b.add_theme_font_size_override("font_size",20 if per==3 else 22)
 		b.clip_text=false
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1289,6 +1392,9 @@ func answer(option:Array):
 			talk_ui(person,Talk.hub(person,c),true)
 			return
 	chat+=1
+	if id.begins_with("love:"):
+		court_(id,option[0],person)
+		return
 	game.stage.voice(option[0])
 	if id=="gift":
 		var before: int=person.trust
@@ -1309,6 +1415,161 @@ func answer(option:Array):
 	talk_ui(person,n.options if n.options else Talk.hub(person,c),n.options.is_empty())
 	c.world["hello"]=true
 	print("TK_TALK ",id," trust=",person.trust)
+
+## Sweet talk.
+func court_(id:String, words:String, person:Dictionary):
+	match id:
+		"love:hub":
+			said=["I'm listening. My ears are a bit red. Ignore them.","Yes?","Go on. Quietly, the baker's looking."][chat%3]
+			talk_ui(person,Romance.options(person,c),false)
+			return
+		"love:gifts":
+			said="Is that something behind your back?"
+			talk_ui(person,Romance.gifts(person,c),false)
+			return
+		"love:places":
+			said="Out? With you? Where were you thinking?"
+			talk_ui(person,Romance.places(person,c),false)
+			return
+	if not Romance.can_court(person,c) or c.world.mode=="Observer":
+		return
+	var parts:=id.split(":")
+	var r:=Romance.does(id,person,c)
+	print("TK_LOVE ",id," hearts=",Romance.hearts(person,c))
+	c.refill()
+	if r.has("scene"):
+		game.begin_date(r.scene,index)
+		return
+	if parts[1]=="say" or parts[1]=="ask": game.stage.voice(words)
+	said=r.say
+	warm(r.get("hearts",0))
+	if r.has("cheer"):
+		game.stage.cheer(game.stage.town.folk[index].at)
+		game.sound.cue("achievement")
+	talk_ui(person,Talk.hub(person,c),true)
+	if r.has("cheer"): toast(r.cheer)
+
+func warm(n:int):
+	if n<=0: return
+	var stage=game.stage
+	var at: Vector2=stage.town.folk[index].at
+	stage.rise("♥ +%d"%n,at+Vector2(-40,-20),Color("ff8fb0"),30)
+	for i in mini(14,n+3):
+		stage.bit(at+Vector2(randf_range(-30,30),-70),Vector2(randf_range(-55,55),randf_range(-130,-60)),randf_range(1.0,1.7),"heart",randf_range(14,24))
+	game.sound.cue("achievement" if n>=9 else "tap")
+
+## The words over an evening out.
+func date_screen():
+	var d: Dictionary=game.stage.date
+	if d.is_empty():
+		show_page("")
+		return
+	var person: Dictionary=d.person
+	if d.place in Romance.PLACES:
+		var lines: Array=Romance.TALK[d.place]
+		date_say(lines[0],Vector2(740,360),1.4)
+		get_tree().create_timer(2.6).timeout.connect(func():
+			if not is_instance_valid(ui) or page!="Date" or game.stage.date!=d: return
+			var y:=632.0
+			for i in 3:
+				var o: Array=lines[i+1]
+				var b:=button(ui,o[0],func():date_answer(o,person),{"sweet":TEAL,"playful":Color("8a5a16"),"bold":Color("5b3a78")}[o[1]],{"sweet":12,"playful":14,"bold":6}[o[1]],404,72)
+				b.clip_text=false
+				b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+				b.add_theme_font_size_override("font_size",21)
+				fixed(b,14+i*418,y,404,72))
+		return
+	var proposal: bool=d.place=="proposal"
+	caption_(("%s. Will you marry me?"%person.name.split(" ")[0]) if proposal else "%s and %s, before the whole valley."%[c.court.state.name,person.name])
+	get_tree().create_timer(4.4 if proposal else 5.4).timeout.connect(func():
+		if not is_instance_valid(ui) or page!="Date" or game.stage.date!=d: return
+		d["done"]=d.t
+		game.sound.cue("achievement")
+		game.stage.shout("They said yes!" if proposal else "Just married!")
+		bar("Walk home together",func():game.end_date(),440,640,400,66,12,Color("a8325a")))
+
+func caption_(text:String):
+	var l=label(ui,text,33,PAPER,true)
+	fixed(l,60,20,1160,62)
+	typography(l,33,true,PAPER,7)
+	l.modulate.a=0
+	ui.create_tween().tween_property(l,"modulate:a",1.0,0.7)
+
+func date_say(words:String, at:Vector2, wait:float):
+	var box_:=PanelContainer.new()
+	var paper_: StyleBoxFlat=leather(PAPER,INK,24,4)
+	paper_.content_margin_left=22
+	paper_.content_margin_right=22
+	paper_.content_margin_top=12
+	paper_.content_margin_bottom=14
+	box_.add_theme_stylebox_override("panel",paper_)
+	box_.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var l:=label(box_,words,27,INK,false,true)
+	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size=Vector2(clampf(art.TEXT.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x+8,150,480),0)
+	ui.add_child(box_)
+	box_.name="Bubble"
+	box_.size=box_.get_combined_minimum_size()
+	box_.position=at-Vector2(box_.size.x/2,box_.size.y)
+	box_.pivot_offset=Vector2(box_.size.x/2,box_.size.y)
+	box_.scale=Vector2.ZERO
+	var tween:=ui.create_tween()
+	tween.tween_interval(wait)
+	tween.tween_property(box_,"scale",Vector2.ONE,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func date_answer(option:Array, person:Dictionary):
+	var d: Dictionary=game.stage.date
+	if d.has("done"): return
+	for child in ui.get_children(): child.queue_free()
+	menu_buttons.clear()
+	var r:=Romance.evening(person,c,d.place,option[1])
+	d["done"]=d.t
+	d["said"]=true
+	d.warm=2.6
+	date_say(r.say,Vector2(740,360),0.2)
+	game.sound.cue("achievement")
+	caption_("♥ +%d     %s"%[r.hearts,Romance.stage_name(person,c)])
+	bar("Walk home together",func():game.end_date(),440,640,400,66,12,Color("a8325a"))
+	print("TK_EVENING ",d.place," hearts=",Romance.hearts(person,c))
+
+func romance_page():
+	var s: Dictionary=Romance.st(c)
+	var t=c.town
+	if c.court.state.age<18:
+		prose("You are too young for this. Go and climb something.")
+		return
+	for i in t.people.size():
+		var p: Dictionary=t.people[i]
+		if p.name!=s.with: continue
+		var r=line()
+		portrait(r,p,150,true)
+		label(r,"%s   •   %s\n%s, %d. %s.\n♥ %d of 100"%[p.name,Romance.stage_name(p,c),p.job,p.age,p.trait,Romance.hearts(p,c)],27,INK,false,true)
+		prose(likes(p))
+		prose({"sweetheart":"With 75 hearts and two days together, you can ask for their hand. A ring takes 1 gem and 30 gold.","betrothed":"Talk to them to hold the wedding. The feast takes 20 food.","married":"Married life brings 4 food every morning, a kiss that heals you once a day, and one day children."}.get(s.stage,""))
+		if c.world.place==0: button(rows,"Go and see them",func():game.meet(i),Color("a8325a"),12)
+	if s.with=="":
+		prose("Get to know somebody. Talk to them, bring presents, take them out. At 50 hearts you can ask them to be your sweetheart." if c.court.state.spouse=="" else "You are married to %s."%c.court.state.spouse)
+	var sparks:=range(t.people.size()).filter(func(i):return t.people[i].name!=s.with and Romance.bar(t.people[i],c)=="")
+	sparks.sort_custom(func(a,b):return Romance.hearts(t.people[a],c)*200+t.people[a].trust>Romance.hearts(t.people[b],c)*200+t.people[b].trust)
+	if sparks.is_empty():
+		if s.with=="": prose("Nobody here is free just now. New people arrive when there are beds and food.")
+		return
+	heading("Unattached")
+	for i in sparks.slice(0,12):
+		var p: Dictionary=t.people[i]
+		var r=line()
+		portrait(r,p,92)
+		var h: int=Romance.hearts(p,c)
+		label(r,"%s   •   %s, %d\n%s"%[p.name,p.job,p.age,("♥ %d   •   %s"%[h,Romance.stage_name(p,c)]) if h else ("Trust %d"%p.trust if p.trust>=45 else "Trust %d, needs 45 first"%p.trust)],24,INK,false,true)
+		if c.world.place==0: button(r,"Visit",func():game.meet(i),TEAL,12,190)
+
+func likes(p:Dictionary) -> String:
+	var n: Dictionary=Romance.note(p,c)
+	var like:=Romance.taste(p)
+	var out:=[]
+	if n.get("likes_gift",false): out.append(Romance.GIFTS[like.gift][0].to_lower())
+	if n.get("likes_place",false): out.append(Romance.PLACES[like.place].to_lower())
+	return "You don't know their favourites yet. Try different presents and places." if out.is_empty() else "Loves: "+", ".join(out)+"."
 
 ## Show on the person what your words did.
 func feel(_person:Dictionary, change:int):
@@ -1626,6 +1887,7 @@ func government():
 				prose(rival.name+" holds a claim to the throne.")
 			r=line()
 			for action in ["Marry","Welcome heir","Abdicate"]:
+				if action=="Marry" and Romance.st(c).with!="": continue
 				decision(r,{"Marry":"Marry   •   30g","Welcome heir":"Heir   •   20g","Abdicate":"Abdicate"}[action],c.court.act.bind(action,t),"Dynasty updated",4)
 			prose("Your eldest inherits at age 70. Abdicate earlier with an adult heir. Rival claimants may rise if legitimacy falls below 35.")
 		"Decrees":

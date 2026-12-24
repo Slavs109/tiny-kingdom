@@ -71,6 +71,17 @@ func still(kind:String):
 	if id<0: return house(kind)
 	return cut("s"+kind,preload("res://art/homes3.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
 
+## 0 humble, 1 as painted, 2 grand.
+static func rank_of(level:int) -> int:
+	return 0 if level<=1 else (1 if level<5 else 2)
+
+func stage_of(kind:String, level:int):
+	var id: int=Move.TIERS.find(kind)
+	var rank:=rank_of(level)
+	if id<0 or rank==1: return still(kind)
+	var n:=id*2+(0 if rank==0 else 1)
+	return cut("t%d"%n,preload("res://art/homes_tiers.webp"),Rect2(n%8*256+1,n/8*256+1,254,254))
+
 func icon(id:int):
 	return frame(48+id)
 
@@ -99,6 +110,10 @@ func dog(pose:String, elapsed:float):
 func tool(key:String):
 	var id:=TOOLS.find(key)
 	return cut("t"+key,HAND,Rect2(id%5*204,id/5*204,200,200))
+
+const Folk=preload("res://folk.gd")
+func good(key:String):
+	return cut("g"+key,preload("res://art/goods.webp"),Rect2(Folk.GOODS.find(key)*128+1,1,126,126))
 
 func piece(key:String):
 	var id:=PIECES.find(key)

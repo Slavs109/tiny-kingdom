@@ -17,6 +17,7 @@ const GEAR = {"Walking stick":[-2,0,""],"Oak blade":[0,0,"carve"],"Iron blade":[
 const ARMOR = ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"]
 const PRICES = {"carve":[0,6,0,0],"weave":[8,0,0,0],"forge":[25,0,3,0],"smith":[60,0,4,3]}
 const Pets = preload("res://pets.gd")
+const Romance=preload("res://romance.gd")
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var realms = preload("res://realms.gd").new()
@@ -312,6 +313,7 @@ func advance():
 	if not town.bare:
 		realms.advance(town)
 		court.advance(town)
+		Romance.dawn(self)
 		director.advance(town,court,player)
 		quests.advance(town,court)
 	refill()

@@ -3,6 +3,7 @@ extends SceneTree
 const Campaign=preload("res://campaign.gd")
 const Archive=preload("res://archive.gd")
 const Talk=preload("res://talk.gd")
+const R=preload("res://romance.gd")
 var bad:=0
 var total:=0
 func check(ok:bool, title:String):
@@ -94,6 +95,9 @@ func _initialize():
 				p.erase("talked")
 				p.trust=60
 				for option in Talk.hub(p,c):
+					if option[1]=="love:hub":
+						for o in R.options(p,c): check(o[0].length()>3,"Sweet talk has words")
+						continue
 					var n:=Talk.node(option[1],p,c,said)
 					check(n.say.length()>3 and not "%s" in n.say,"Says something: "+option[1])
 					for o in n.options:
@@ -160,6 +164,93 @@ func _initialize():
 		for outfit in ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"]:
 			check(rig.has(art.outfit(who,outfit).get_meta("rig")),"%s moves"%outfit)
 	for kind in art.BUILDINGS: check(art.house(kind)!=null,"%s is painted"%kind)
+	# everybody looks like themselves, and children like their parents
+	var Looks=preload("res://looks.gd")
+	var crowd=Campaign.new()
+	crowd.start(9,"Kingdom","Wren",0)
+	crowd.town.buildings.House=12
+	crowd.town.food=900
+	while crowd.town.people.size()<60: crowd.town.arrive()
+	var faces:={}
+	var names:={}
+	for q_ in crowd.town.people:
+		faces[str(Looks.genes(q_))]=true
+		names[q_.name]=true
+		check(Looks.of(q_).legs.size()>=2 and Looks.of(q_).has("head"),q_.name+" has a body")
+	check(faces.size()>=58,"%d different looks among 60"%faces.size())
+	check(names.size()==60,"No two people share a name")
+	var ma: Dictionary=crowd.town.people[10]
+	var pa: Dictionary=crowd.town.people[11]
+	crowd.town.arrive([ma.name,pa.name])
+	var baby: Dictionary=crowd.town.people[-1]
+	check(Looks.genes(baby)[2] in [ma.genes[2],pa.genes[2],Looks.HAIR_FOR[baby.genes[1]][0]],"Hair runs in the family")
+	check(baby.name.split(" ")[1] in [ma.name.split(" ")[1],pa.name.split(" ")[1]] ,"So does the name")
+	# buildings
+	var Works=preload("res://works.gd")
+	for kind in crowd.town.PLANS:
+		check(kind=="Bridge" or kind in art.Move.TIERS and art.stage_of(kind,1)!=art.stage_of(kind,3) and art.stage_of(kind,3)!=art.stage_of(kind,6),kind+" looks better as it grows")
+		check(Works.does(kind,1,crowd.town).size()>0 and Works.TALE.has(kind),kind+" explains itself")
+	for n in range(1,8): check(map.house_size("Farm",n+1)>=map.house_size("Farm",n),"Farms grow")
+	# courting
+	crowd.court.state.age=25
+	crowd.court.state.spouse=""
+	var one:={}
+	for q_ in crowd.town.people:
+		var was: int=q_.age
+		for age in [0,8,15,17]:
+			q_.age=age
+			q_.trust=100
+			check(not R.can_court(q_,crowd),"Nobody under eighteen is ever courted")
+			check(not Talk.hub(q_,crowd).any(func(o):return str(o[1]).begins_with("love")),"Nor is it offered")
+		q_.age=was
+		if one.is_empty() and R.can_court(q_,crowd) and not R.shy(q_): one=q_
+	one.trust=80
+	crowd.court.state.age=17
+	check(not R.can_court(one,crowd),"Nor may a ruler under eighteen court")
+	crowd.court.state.age=25
+	one["partner"]="Somebody"
+	check(not R.can_court(one,crowd),"Married people are left in peace")
+	one.erase("partner")
+	check(R.can_court(one,crowd),"A free grown-up can be courted")
+	check(R.does("love:say:"+R.taste(one).tone,one,crowd).hearts>=9,"The right words count")
+	check(not R.does("love:say:sweet",one,crowd).has("hearts"),"Once a day")
+	crowd.town.gold=200
+	crowd.town.food=200
+	crowd.town.stock.gems=3
+	R.does("love:gift:"+R.taste(one).gift,one,crowd)
+	check(R.hearts(one,crowd)>=23 and R.note(one,crowd).likes_gift,"A favourite present is remembered")
+	crowd.town.gold=0
+	crowd.town.food=0
+	check(not R.pay(crowd,"gold",4) and crowd.town.gold==0,"No money, no flowers")
+	crowd.town.gold=200
+	crowd.town.food=200
+	for i in 4: R.evening(one,crowd,R.taste(one).place,R.taste(one).tone)
+	check(R.options(one,crowd).any(func(o):return o[1]=="love:ask"),"In love")
+	R.does("love:ask",one,crowd)
+	check(R.with_me(one,crowd) and one.courting,"Sweethearts")
+	var saved_: Dictionary=crowd.world.love.duplicate(true)
+	check(R.valid(saved_),"Love can be saved")
+	crowd.slot=2
+	check(a.save(crowd,2),"And is")
+	var again=a.restore(2,false)
+	check(again!=null and again.world.love.with==one.name and R.st(again).stage=="sweetheart","And comes back")
+	crowd.world.love.since-=5
+	R.does("love:ring",one,crowd)
+	check(crowd.world.love.stage=="betrothed" and crowd.town.stock.gems<=2,"A ring costs a gem")
+	R.does("love:wed",one,crowd)
+	check(crowd.court.state.spouse==one.name and crowd.world.love.stage=="married","Married")
+	var other_: Array=crowd.town.people.filter(func(q):return q.name!=one.name and q.age>=18)
+	for q in other_: check(not R.can_court(q,crowd),"Married to one person")
+	crowd.world.love.since-=5
+	var kids: int=crowd.court.state.heirs.size()
+	R.does("love:child",one,crowd)
+	check(crowd.court.state.heirs.size()==kids+1,"A child")
+	crowd.town.people.erase(one)
+	crowd.town.day+=1
+	R.dawn(crowd)
+	check(crowd.world.love.with=="" and crowd.court.state.spouse=="","Widowed")
+	crowd.world.love={"with":3}
+	check(R.st(crowd).stage=="","A broken note is thrown away")
 	# a save from before any of this
 	var old=Campaign.new()
 	old.start(5,"Kingdom","Ada",1)

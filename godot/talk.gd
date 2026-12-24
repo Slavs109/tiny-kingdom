@@ -46,6 +46,7 @@ const AMBITION={
 const REPLIES=["Ha! True enough.","Keep your voice down.","You're not wrong.","I told you that. Tuesday.","Mm. And the goat?","Say that again, slower.","Not in front of the hens.","I'd pay to see it.","Don't let the baker hear you.","That explains the smell.","You always say that.","And did it? Did it float?"]
 const FAVORS=[["food",5,"My cupboard's down to a spoon. Could you spare five food?"],["wood",6,"The roof's letting the stars in. Six wood would see to it."],["stone",4,"My step's gone. Four stones and I'd stop falling out of my house."],["gold",8,"I owe eight gold to a man with a very patient face."]]
 
+const Romance=preload("res://romance.gd")
 static func tidy(line:String, c) -> String:
 	## Nobody calls a barefoot stranger "sire".
 	if c.standing()>=4:
@@ -79,6 +80,8 @@ static func favor(p:Dictionary, c) -> Array:
 	return FAVORS[(absi(hash(p.name))+c.town.day)%FAVORS.size()]
 
 static func greeting(p:Dictionary, c, turn:int) -> String:
+	var dear: String=Romance.greeting(p,c)
+	if dear!="" and turn%2==1: return dear
 	if p.trust<20:
 		return "Oh. It's you. Say what you came to say."
 	if today(p,c).size()>1:
@@ -95,7 +98,10 @@ static func hub(p:Dictionary, c) -> Array:
 		out.append(["What do you dream about?","dream",""])
 	if not child(p):
 		out.append(["Do you need anything?","favor",""])
-	out.append(["Want to meet the dog?","pet",""])
+	if Romance.can_court(p,c):
+		out.append(["Can I say something?" if Romance.hearts(p,c)==0 else ("My love…" if Romance.with_me(p,c) else "About us…"),"love:hub","heart"])
+	else:
+		out.append(["Want to meet the dog?","pet",""])
 	return out
 
 ## id is a topic, or "topic:tone" for an answer to it.

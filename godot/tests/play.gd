@@ -317,7 +317,7 @@ func start():
 	await tap(8,92)
 	await tap(74,36)
 	expect(w.book.page=="Site" and w.book.kind=="Farm","Upgrade card")
-	await tap(50,50)
+	await tap(50,58)
 	for i in 3:
 		await press("Clock")
 	await create_timer(3.0).timeout
@@ -341,6 +341,33 @@ func start():
 	c=w.c
 	expect(c.realms.army==5 and c.town.level("Farm")==2 and c.player.bond==30,"Cold scene restore")
 	expect(c.world.get("hello",false)==true,"Greetings are remembered")
+	# an evening out, all by touch
+	var dear: Dictionary=c.town.people[0]
+	dear.age=c.court.state.age
+	dear.erase("partner")
+	dear.trust=80
+	while w.book.Romance.shy(dear): dear.name+="a"
+	w.book.Romance.st(c).hearts[dear.name]=30
+	c.town.buildings.Tavern=1
+	w.meet(0)
+	await create_timer(1.5).timeout
+	await press("About us…")
+	await press("Ask them out")
+	await press("Watch the stars")
+	await create_timer(5.0).timeout
+	expect(w.book.page=="Date" and w.stage.date.place=="stars" and w.book.menu_buttons.size()==3,"Under the stars, three things to say")
+	await press("It suits you.")
+	expect(w.book.Romance.hearts(dear,c)>30,"A good evening")
+	await press("Walk home together")
+	await create_timer(3.0).timeout
+	expect(w.stage.date.is_empty() and w.book.page=="","Home again")
+	await press("Kingdom")
+	await press("You")
+	await press("Matters of the heart")
+	expect(w.book.page=="Romance","The page of the heart")
+	await press("Back")
+	await press("Back")
+	await press("Back")
 	await press("Kingdom")
 	await press("Company")
 	await press("Heroes")

@@ -147,6 +147,44 @@ with open(ROOT+'/godot/homes_move.gd','w') as f:
     for k in moves: f.write('\t"%s":[%s],\n'%(k,','.join('[%d,%d,%d,%d,%d,%d,%d,%d,"%s",%s,%s,%s]'%(*(at[m[0]] if m[0]>=0 else (0,0)),*((parts[m[0]].shape[1],parts[m[0]].shape[0]) if m[0]>=0 else (0,0)),m[1],m[2],m[3],m[4],m[5],m[6],m[7],str(m[8]).lower()) for m in moves[k])))
     f.write('}\n')
 z=np.zeros((1280,1536,4),np.uint8)+np.array([150,185,140,255],np.uint8); put(z,S3,0,0); put(z,PS,1024,0); Image.fromarray(z[...,:3]).save('/tmp/v/move.jpg',quality=90); print(len(kinds),PS.shape)
+# ---- three stages of every building: humble (level 1), as painted, and grand (level 5 and up)
+EXTRA={'v':None}
+def roofmask(im):
+    h=cv2.cvtColor(im[...,:3],cv2.COLOR_RGB2HSV).astype(int); H_,S_,V_=h[...,0],h[...,1],h[...,2]; a=im[...,3]>100
+    m=a&(S_>95)&(V_>70)&((H_<9)|(H_>172)|((H_>9)&(H_<15)&(S_>165)&(V_>150))|((H_>34)&(H_<74)&(S_>120)&(V_>110)&(S_*V_>19000)*0)|((H_>78)&(H_<118)))
+    yy=np.mgrid[0:256,0:256][0]
+    if EXTRA['v'] in ('House','Farm','Warehouse'): m|=a&(H_>14)&(H_<28)&(S_>110)&(V_>105)&(yy<(168 if EXTRA['v']=='House' else 178))
+    if EXTRA['v']=='Hospital': m|=a&(H_>38)&(H_<78)&(S_>70)&(V_>70)&(yy<128)
+    m=cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8)); n,lab,st,_=cv2.connectedComponentsWithStats(cv2.dilate(m,np.ones((3,3),np.uint8)),connectivity=8); k=np.zeros(a.shape,bool)
+    for i in range(1,n):
+        if st[i,4]>420 and st[i,1]<150: k|=lab==i
+    return k&a
+def humble(im,seed):
+    r=np.random.default_rng(seed); o=im.copy(); f=o[...,:3].astype(float); rm=roofmask(im); v=f.max(-1,keepdims=True)
+    k=cv2.GaussianBlur(rm.astype(np.float32),(3,3),0)[...,None]; straw=np.array([176,142,92])*(v/215.); f=f*(1-k)+straw*k
+    g=f.mean(-1,keepdims=True); f=(g+(f-g)*.74)*.93; o[...,:3]=f.clip(0,255).astype(np.uint8); ys,xs=np.nonzero(cv2.erode(rm.astype(np.uint8),np.ones((13,13),np.uint8)))
+    for _ in range(4 if len(xs)>300 else 0):       # boards nailed over the leaks
+        j=r.integers(len(xs)); c=(int(xs[j]),int(ys[j])); w,h=int(r.integers(9,15)),int(r.integers(4,6)); q=cv2.boxPoints((c,(w*2,h*2),float(r.uniform(-22,22)))).astype(np.int32); lay=np.zeros(o.shape,np.uint8); cv2.fillPoly(lay,[q],(*INK,255),cv2.LINE_AA); q2=cv2.boxPoints((c,(w*2-4,h*2-4),float(0))) if 0 else (np.array(q)-np.array(c))*.80+np.array(c); cv2.fillPoly(lay,[q2.astype(np.int32)],(150,108,66,255),cv2.LINE_AA)
+        a0=lay[...,3:]/255.*(im[...,3:]>100); o[...,:3]=(o[...,:3]*(1-a0)+lay[...,:3]*a0).astype(np.uint8)
+    return o
+def grand(im):
+    o=im.copy(); rm=roofmask(im); h=cv2.cvtColor(o[...,:3],cv2.COLOR_RGB2HSV).astype(float); h[...,1]=(h[...,1]*1.14).clip(0,255); h[...,2]=(h[...,2]*1.06).clip(0,255); o[...,:3]=cv2.cvtColor(h.astype(np.uint8),cv2.COLOR_HSV2RGB)
+    hh=cv2.cvtColor(im[...,:3],cv2.COLOR_RGB2HSV); wall=(hh[...,1]<62)&(hh[...,2]>150)&(im[...,3]>100)&~rm; w=cv2.GaussianBlur(wall.astype(np.float32),(3,3),0)[...,None]*.42; o[...,:3]=(o[...,:3]*(1-w)+np.array([255,250,236])*w).astype(np.uint8)
+    solid=cv2.morphologyEx(rm.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((9,9),np.uint8)); cs,_=cv2.findContours(solid,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE); lay=np.zeros(o.shape,np.uint8)
+    for c in cs:
+        if cv2.contourArea(c)<1100 or c[:,0,1].min()>118: continue
+        c=cv2.approxPolyDP(c,1.6,True); cv2.polylines(lay,[c],True,(*INK,255),6,cv2.LINE_AA); cv2.polylines(lay,[c],True,(236,184,72,255),3,cv2.LINE_AA)
+    a=lay[...,3:]/255.*(im[...,3:]>60); o[...,:3]=(o[...,:3]*(1-a)+lay[...,:3]*a).astype(np.uint8); return o
+ALL=['House','Farm','Mill','Sawmill','Quarry','Forge','Market','Tavern','Church','Mage tower','Barracks','Mine','Stables','Town hall','Castle']+order
+IDX={'Castle':0,'House':1,'Farm':2,'Mill':3,'Sawmill':4,'Quarry':5,'Forge':6,'Market':7,'Tavern':8,'Church':9,'Mage tower':10,'Barracks':11,'Mine':13,'Stables':14,'Town hall':15}
+def plain(k): return still[k] if k in still else (out[k] if k in out else cell(IDX[k]))
+TS=np.zeros((256*6,2048,4),np.uint8)
+for i,k in enumerate(ALL):
+    EXTRA['v']=k
+    for t,im in enumerate((humble(plain(k),i+3),grand(plain(k)))): j=i*2+t; TS[j//8*256:j//8*256+256,j%8*256:j%8*256+256]=im
+Image.fromarray(TS).save(A+'homes_tiers.webp',quality=92,method=6,exact=True)
+with open(ROOT+'/godot/homes_move.gd','a') as f: f.write('## homes_tiers.webp holds two cells for each: humble, then grand.\nconst TIERS=%s\n'%str(ALL).replace("'",'"'))
+z=np.zeros((1536,2048,4),np.uint8)+np.array([150,185,140,255],np.uint8); put(z,TS,0,0); Image.fromarray(z[...,:3]).resize((1536,1152)).save('/tmp/v/tiers.jpg',quality=90)
 # the bridge, plank by plank
 B=size(orig('bridge.webp','1f8fab9'),560,560); a=B[...,3]; g=B[...,:3].min(-1); solid=((g>70)&(a>150)).astype(np.uint8); n,lab,st,_=cv2.connectedComponentsWithStats(solid,connectivity=4)
 yy,xx=np.mgrid[0:560,0:560]; P=np.zeros((560,560,3),float)+np.array(INK); grain=cv2.GaussianBlur(rng.normal(0,1,(560,560)).astype(np.float32),(0,0),sigmaX=1.1,sigmaY=14)*9; fleck=cv2.GaussianBlur(rng.normal(0,1,(560,560)).astype(np.float32),(0,0),1.2)*2.4

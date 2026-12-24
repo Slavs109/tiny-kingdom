@@ -1,4 +1,5 @@
 extends RefCounted
+const Looks=preload("res://looks.gd")
 const NAMES = ["Mara","Osric","Bram","Ada","Silas","Rowan"]
 const JOBS = ["Baker","Innkeeper","Smith","Healer","Merchant","Scholar"]
 const TRAITS = ["Ambitious","Sarcastic","Generous","Paranoid","Greedy","Curious"]
@@ -79,10 +80,24 @@ func welcome():
 		for k in people.size():
 			people[k].friend=(k+rng.randi_range(1,5))%people.size()
 
+const SURNAMES:=["Ashby","Barrow","Cobb","Dell","Elder","Fairway","Gorse","Hollin","Inkpen","Jessop","Kettle","Larch","Mossop","Nettle","Oakes","Penny","Quince","Reed","Sorrel","Thatch","Underhill","Vetch","Wick","Yarrow","Bramble","Copper","Drover","Fennel","Garland","Hart","Ivory","Lantern","Marsh","Pepper","Rook","Salter","Tansy","Willow"]
+## A first name and a family name that nobody here has, or had. Children take a parent's.
+func full_name(first:String, parents:Array) -> String:
+	var taken:={}
+	for p in people: taken[p.name]=true
+	var tries:=[]
+	for parent in parents:
+		var bits: PackedStringArray=str(parent).split(" ")
+		if bits.size()==2 and not bits[1].is_valid_int(): tries.append(bits[1])
+	for i in SURNAMES.size(): tries.append(SURNAMES[(serial*7+i)%SURNAMES.size()])
+	for family in tries:
+		if not taken.has(first+" "+family) and not departed.any(func(line):return str(line).contains(first+" "+family)): return first+" "+family
+	return first+" "+str(serial)
+
 func arrive(parents: Array = []):
 	serial += 1
 	var title: String = ["Fenn","Iris","Gale","Pip","Una","Lark","Nico","Quill","Tove","Kit","Fern","Linn"][rng.randi_range(0,11)]
-	var p := {"name":title+" "+str(serial),"job":"Child" if parents else "Settler","trait":TRAITS[rng.randi_range(0,5)],
+	var p := {"name":full_name(title,parents),"job":"Child" if parents else "Settler","trait":TRAITS[rng.randi_range(0,5)],
 		"pet":PETS[rng.randi_range(0,5)],"hunger":20,"energy":90,"trust":50,"wealth":5,
 		"activity":"Resting","friend":rng.randi_range(0,maxi(0,people.size()-1)),"parents":parents}
 	settle(p)
@@ -93,6 +108,9 @@ func arrive(parents: Array = []):
 				parent["child"]=p.name
 				if rng.randf()<0.6:
 					p.trait=parent.trait
+		var kin:=people.filter(func(q):return q.name in parents)
+		if kin.size()==2: Looks.inherit(p,kin[0],kin[1])
+		elif kin.size()==1: Looks.inherit(p,kin[0],kin[0])
 	people.append(p)
 	record(p.name+(" was born to "+" and ".join(parents)+"." if parents else " settled in the valley."))
 
@@ -253,7 +271,7 @@ func advance_relationships():
 		score=clampi(score+(3 if p.happiness>=50 and other.happiness>=50 else -2),0,100)
 		bonds[other.name]=score
 		p["bonds"]=bonds
-		if score>=80 and p.age>=18 and other.age>=18 and not related(p,other) and not p.has("partner") and not other.has("partner"):
+		if score>=80 and p.age>=18 and other.age>=18 and not related(p,other) and not p.has("partner") and not other.has("partner") and not p.has("courting") and not other.has("courting"):
 			p["partner"]=other.name
 			other["partner"]=p.name
 			record("%s and %s married." % [p.name,other.name])

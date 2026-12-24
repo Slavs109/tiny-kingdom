@@ -24,6 +24,11 @@ const POSES={
 	"Blocking":[0.0,0.0,-0.07,0.90,0.06,-0.04,0.015,3.0,0.0,0.0],
 	"Dodging":[0.6,10.0,-0.26,0.84,0.0,-0.05,0.0,1.0,-0.28,0.10],
 	"Casting":[0.0,0.0,-0.09,1.05,-0.10,0.12,0.05,7.0,0.0,0.07],
+	"Waving":[0.0,0.0,0.0,1.0,-0.03,0.0,0.03,5.0,0.0,0.0],
+	"Sitting":[0.0,0.0,0.0,1.0,0.02,0.0,0.015,1.8,0.0,0.0],
+	"Kneeling":[0.0,0.0,0.03,1.0,-0.08,0.0,0.01,1.8,0.0,0.0],
+	"Dancing":[0.55,7.0,0.0,1.02,0.0,0.0,0.07,7.0,0.0,0.07],
+	"Embrace":[0.0,0.0,0.07,1.0,0.05,0.0,0.012,1.6,0.0,0.0],
 	"Fallen":[0.0,0.0,0.0,0.94,0.0,0.0,0.0,1.0,1.45,0.0]}
 var state:={}
 var indices:=PackedInt32Array()
@@ -70,7 +75,7 @@ func recall(key, face:float, pose:String) -> Dictionary:
 	var p: Array=s.p
 	for i in 10:
 		p[i]+=(goal[i]-p[i])*k
-	s.beat+=dt*maxf(p[1],0.0)
+	s.beat+=dt*maxf(p[1],0.0)*gait
 	s.wave+=dt*p[7]
 	s.face=move_toward(s.face,signf(face),dt*(9.0 if absf(s.face)>0.6 or signf(s.face)==signf(face) else 30.0))
 	# Hair, tails and heads trail behind a start and swing on after a stop.
@@ -85,6 +90,7 @@ func recall(key, face:float, pose:String) -> Dictionary:
 	return s
 
 var tex_id:=0
+var gait:=1.0
 ## What is in the hand decides how the arm works.
 var manner:=""
 
@@ -104,8 +110,13 @@ func strike(t:float) -> float:
 	return 0.96*(1.0-smoothstep(0.0,1.0,(t-0.68)/0.32))
 
 ## swing runs 0..1 through one blow: draw back, strike, settle. baby 0..1 makes a big head on a small body.
-func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose:String, face:float, tint:=Color.WHITE, swing:=0.0, hurt:=0.0, baby:=0.0):
-	tex_id=tex.get_meta("rig",-1)
+func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face:float, tint:=Color.WHITE, swing:=0.0, hurt:=0.0, baby:=0.0):
+	var own: bool=tex is Dictionary
+	var hops: bool=not own and tex.has_meta("hop")
+	tex_id=tex.id if own else tex.get_meta("rig",-1)
+	leaf=tex.tex if own else PARTS
+	if own: size*=tex.size
+	gait=tex.pace if own else 1.0
 	var s:=recall(key,face,pose)
 	var p: Array=s.p
 	var turn: float=s.face
@@ -118,16 +129,25 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 	squash*=1.0-0.10*sin(s.pop*PI)
 	var nod: float=p[4]+p[6]*0.4*wave+hurt*0.25
 	var reach: float=p[5]+p[6]*0.5*wave+blow*0.17
-	var stride: float=p[0]
+	var stride: float=p[0]*(tex.swing if own else 1.0)
 	var lift: float=p[9]*absf(sin(s.beat*0.5 if p[0]<0.05 else s.beat))*size
 	if p[0]<0.05 and p[9]>0.01:
 		lift=p[9]*(0.6+0.4*wave)*size
 	var tilt: float=p[8]*signf(turn)
 	at.x+=(blow*0.20-hurt*0.5)*size*signf(turn)
 	at.y+=size*0.055          # the drawings leave a little air under the feet
-	var rig: Dictionary=Rig.FIGURES.get(tex.get_meta("rig",-1),{})
+	var rig: Dictionary=tex if own else Rig.FIGURES.get(tex_id,{})
+	s["seat"]=lerpf(s.get("seat",0.0),1.0 if pose in ["Sitting","Kneeling"] else 0.0,1.0-exp(-step_dt*7.0))
+	at.y+=s.seat*size*0.075
+	var fidget:=0
+	var fid:=0.0
+	if own and pose=="Idle" and manner=="":       # small habits, each person in their own time
+		var turn_: float=(now+s.own*5.3)/5.7
+		fidget=absi(hash(int(turn_)*31+tex_id))%7
+		fid=sin(clampf(fmod(turn_,1.0)*2.6,0,1)*PI)
+		if fidget==3: lean+=0.03*fid
 	if stride>0.05:
-		if tex.has_meta("hop"):       # rabbits, cats and birds go in bounds
+		if hops:       # rabbits, cats and birds go in bounds
 			var leap:=fposmod(s.beat*0.26,1.0)      # crouch, spring, float, land
 			var up:=clampf((leap-0.22)/0.62,0.0,1.0)
 			lift=4.0*up*(1.0-up)*0.17*minf(stride,1.0)*size
@@ -146,9 +166,10 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 	pts.resize(us.size())
 	var uvs:=PackedVector2Array()
 	uvs.resize(us.size())
-	var region:=tex.region
-	var sheet: Texture2D=tex.atlas
-	if rig:
+	var region: Rect2=tex.from if own else tex.region
+	var sheet: Texture2D=tex.tex if own else tex.atlas
+	var cell: Rect2=tex.cell if own else Rect2(1,1,254,254)
+	if rig and not own:
 		var n: int=rig.body
 		sheet=BODIES[n/16]
 		region=Rect2(n%4*256+1,n%16/4*256+1,254,254)
@@ -159,10 +180,10 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 	var shear:=nod if crown.is_empty() else nod*0.25
 	bend=[shear,reach,lean,squash,turn,size,at,ca,sa,lift,baby]
 	var drag: float=clampf(p[0]-s.pace,-1.5,1.5)       # pulled back on a start, thrown forward on a stop
-	var beast: bool=rig and rig.legs.size()>2 or tex.has_meta("hop") or tex_id==27
+	var beast: bool=rig and rig.legs.size()>2 or hops or tex_id==27
 	if rig.has("tail"):
 		var wag: float=5.0*sin(now*1.7+s.own)+stride*8.0*sin(s.beat*(2.0 if tex_id!=27 else 1.0)-0.8)+drag*14.0
-		if tex_id>=64: wag=(17.0 if pose in ["Playing","Celebrating","Idle"] else 9.0)*sin(now*(15.0 if pose!="Idle" else 8.0)+s.own)
+		if tex_id>=64 and tex_id<100: wag=(17.0 if pose in ["Playing","Celebrating","Idle"] else 9.0)*sin(now*(15.0 if pose!="Idle" else 8.0)+s.own)
 		if pose=="Sleeping": wag=2.0*sin(now*1.1)
 		limb(canvas,rig.tail,deg_to_rad(wag),Vector2.ZERO,tint,true)
 	if rig:
@@ -174,11 +195,14 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 			var far: bool=i*2<legs.size()
 			var way: float=(sin(beat)+0.16*sin(beat*2.0))*stride
 			var up: float=maxf(0.0,cos(beat))*stride
-			limb(canvas,l,-way*deg_to_rad(20.0 if legs.size()==2 else 16.0),Vector2(way*6.5,-up*7.5),Color(tint.r*0.80,tint.g*0.78,tint.b*0.82,tint.a) if far and stride>0.05 else tint,false,deg_to_rad(maxf(0.0,cos(beat-0.55))*stride*(30.0 if legs.size()==2 else 38.0)))
+			var fold_: float=0.0
+			if s.seat>0.02 and legs.size()==2:
+				fold_=s.seat*(deg_to_rad(-68.0) if pose!="Kneeling" else deg_to_rad(-62.0 if i==1 else 58.0))
+			limb(canvas,l,fold_-way*deg_to_rad(20.0 if legs.size()==2 else 16.0),Vector2(way*6.5,-up*7.5),(Color(tint.r*0.80,tint.g*0.78,tint.b*0.82,tint.a) if far and stride>0.05 else tint)*(tex.skin if own else Color.WHITE),false,deg_to_rad(maxf(0.0,cos(beat-0.55))*stride*(30.0 if legs.size()==2 else 38.0))-fold_*(0.9 if pose!="Kneeling" else 0.4))
 	for i in us.size():
-		var u:=us[i]
-		var v:=vs[i]
-		uvs[i]=Vector2(o.x+(u+0.5)*e.x,o.y+(1.0-v)*e.y)
+		var u:=(cell.position.x+(us[i]+0.5)*cell.size.x-1.0)/254.0-0.5
+		var v:=1.0-(cell.position.y+(1.0-vs[i])*cell.size.y-1.0)/254.0
+		uvs[i]=Vector2(o.x+(us[i]+0.5)*e.x,o.y+(1.0-vs[i])*e.y)
 		var x:=u
 		var y:=v
 		if v<0.36 and stride>0.01 and not rig:
@@ -213,8 +237,44 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 	if rig.has("wing"):
 		var beatw: float=now*(1.6+5.5*clampf(stride+absf(blow)+hurt*4.0,0,1))+s.own
 		limb(canvas,rig.wing,deg_to_rad(5.0*sin(beatw)+clampf(stride+absf(blow),0,1)*13.0*sin(beatw)),Vector2.ZERO,tint,true)
+	# what the arms are busy with: how far each is raised, before the walk swings them
+	var hold:=0.0
+	var hold2:=0.0
+	if own:
+		match manner:
+			"bread","logs","stone","sack","apples2","crate": hold=-58.0; hold2=-52.0
+			"book": hold=-74.0; hold2=-66.0
+			"mug": hold=-62.0+(-46.0*maxf(0.0,sin(now*0.9+s.own)-0.55)*2.2 if stride<0.1 else 0.0)
+			"flowers","wheat","ring": hold=-60.0
+			"lantern","umbrella": hold=-72.0 if manner=="lantern" else -96.0
+			"apples","basket","purse","egg": hold=-14.0
+			"stick","staff","hoe","broom","spear": hold=-34.0 if swing<=0.0 else 0.0
+			"axe","pick","hammer","rod": hold=-40.0 if swing<=0.0 else 0.0
+		match pose:
+			"Waving": hold=-150.0+16.0*sin(now*11.0)
+			"Embrace": hold=-84.0; hold2=-76.0
+			"Dancing": hold=-100.0+34.0*sin(s.beat); hold2=-100.0-34.0*sin(s.beat)
+			"Celebrating": hold=-142.0+16.0*sin(now*9.0+s.own); hold2=-138.0+16.0*sin(now*9.0+s.own+1.0)
+			"Kneeling": hold=-78.0
+			"Eating": hold=-70.0-36.0*maxf(0.0,sin(now*2.2+s.own))
+			"Reading": hold=-74.0; hold2=-66.0
+			"Talking":
+				if hold==0.0: hold=-30.0-34.0*absf(sin(now*2.3+s.own))*maxf(0.0,sin(now*0.9+s.own))
+				hold2=-26.0*maxf(0.0,sin(now*1.4+s.own*3.0))
+			"Sitting": hold=minf(hold,-30.0); hold2=-26.0
+		if fidget==1: hold=-148.0*fid        # scratches the head
+		if fidget==2: hold=-150.0*fid; hold2=-150.0*fid     # stretches
+		if fidget==4: hold2=-62.0*fid        # looks at the hands
+		if fidget==5: hold=-58.0*fid; hold2=-58.0*fid
+		if swing>0.0 and manner in ["axe","pick","hoe","broom","rod"]: hold2=-120.0*maxf(0.0,-blow)*0.9-46.0*maxf(0.0,blow)
+	near_hand=at
 	if rig.has("near"):
-		limb(canvas,rig.near,deg_to_rad(-sin(s.beat)*stride*19.0+blow*-14.0+p[6]*wave*40.0+drag*9.0+1.5*sin(now*1.3+s.own)),Vector2.ZERO,tint,true)
+		var idle_: float=-sin(s.beat)*stride*19.0+p[6]*wave*40.0+drag*9.0+1.5*sin(now*1.3+s.own)
+		var goal2: float=hold2+idle_*(1.0 if hold2>-20.0 else 0.25)+(blow*-14.0 if not own else 0.0)
+		s["second"]=lerpf(s.get("second",0.0),goal2,1.0-exp(-step_dt*(40.0 if swing>0.0 else 11.0)))
+		limb(canvas,rig.near,deg_to_rad(s.second),Vector2.ZERO,tint,true)
+		if own:
+			near_hand=joint+(Vector2((rig.near[8]-rig.near[6])*turn,(rig.near[9]-rig.near[7])*squash)*size/254.0).rotated(deg_to_rad(s.second)*signf(turn))
 	if crown.size()>0:
 		# The head has a life of its own: it looks about, keeps time while walking, chews, chats and follows the blow.
 		var tip: float=1.6*sin(now*0.83+s.own)+1.1*sin(now*1.9+s.own*2.0)
@@ -232,25 +292,33 @@ func draw(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose
 		if beast and absf(blow)>0.01 and rig.arm.is_empty():       # beasts strike with their jaws
 			tip+=blow*10.0
 			dip+=Vector2(6.0*maxf(blow,0.0)-4.0*maxf(-blow,0.0),2.0*blow)
+		if fidget==6: tip-=9.0*fid
+		if fidget==0: tip+=6.0*fid*sin(now*2.0)
+		if manner in ["book"] or pose=="Kneeling": tip+=6.0 if pose!="Kneeling" else -7.0
+		if own: leaf=tex.crown
 		s.nod+=(tip-s.nod)*(1.0-exp(-step_dt*22.0))
 		limb(canvas,crown,deg_to_rad(s.nod),dip,tint,true)
 		if rig.has("lid") and (s.blink<0.0 or pose in ["Sleeping","Fallen"]):
 			limb(canvas,rig.lid,deg_to_rad(s.nod),dip,tint,true)
+		if own: leaf=tex.tex
 	if rig.arm.size()>0:
 		var a: Array=rig.arm
 		var hangs: bool=a.size()>12
 		var raise: float=a[8]*maxf(0.0,-blow)*1.1+a[9]*maxf(0.0,blow)
 		if pose=="Casting" and swing<=0.0: raise=a[8]*0.8+6.0*wave
 		if pose=="Blocking": raise=a[8]*0.3
-		if pose=="Talking" and hangs: raise=-26.0-20.0*sin(now*4.1+s.own)*absf(sin(now*1.3+s.own))
-		if pose=="Celebrating" and hangs: raise=-88.0+20.0*sin(now*9.0+s.own)
-		raise+=sin(s.beat)*stride*(19.0 if hangs else 4.0)+p[6]*wave*(60.0 if swing<=0.0 else 0.0)-drag*(8.0 if hangs else 3.0)+1.2*sin(now*1.6+s.own)
+		if pose=="Talking" and hangs and not own: raise=-26.0-20.0*sin(now*4.1+s.own)*absf(sin(now*1.3+s.own))
+		if pose=="Celebrating" and hangs and not own: raise=-88.0+20.0*sin(now*9.0+s.own)
+		raise+=hold
+		raise+=sin(s.beat)*stride*((19.0 if hold>-20.0 else 4.0) if hangs else 4.0)+p[6]*wave*(60.0 if swing<=0.0 else 0.0)-drag*(8.0 if hangs else 3.0)+1.2*sin(now*1.6+s.own)
 		s.raise+=(raise-s.raise)*(1.0-exp(-step_dt*(60.0 if swing>0.0 else 14.0)))
 		limb(canvas,a,deg_to_rad(s.raise),Vector2(a[10]*maxf(0.0,blow),0),tint,true)
 		if hangs:
 			hand=joint+(Vector2((a[11]-a[6])*turn,(a[12]-a[7])*squash)*size/254.0).rotated(deg_to_rad(s.raise)*signf(turn))
 
 var bend: Array=[]
+var leaf: Texture2D=PARTS
+var near_hand:=Vector2.ZERO
 var joint:=Vector2.ZERO
 
 ## Where a point of the painting (in its 256-pixel cell) ends up on the screen, bent like the rest of the body.
@@ -283,7 +351,7 @@ func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, st
 	var s:=sin(angle)
 	var pts:=PackedVector2Array()
 	var uvs:=PackedVector2Array()
-	var whole:=PARTS.get_size()
+	var whole:=leaf.get_size()
 	var o:=Vector2(l[0],l[1])/whole
 	var e:=Vector2(l[0]+l[2],l[1]+l[3])/whole
 	var order: Array=FLAT
@@ -313,7 +381,7 @@ func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, st
 			pts.append(place(bent+Vector2(d.x*ck-d.y*sk,d.x*sk+d.y*ck),true))
 		var half:=lerpf(o.y,e.y,0.52)
 		uvs=PackedVector2Array([o,Vector2(e.x,o.y),Vector2(e.x,half),Vector2(o.x,half),e,Vector2(o.x,e.y)])
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),PackedInt32Array(order),pts,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),PARTS.get_rid())
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),PackedInt32Array(order),pts,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),leaf.get_rid())
 
 ## A plain picture whose top sways and whose foot stays put. For trees, banners and grass.
 func sway(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:Vector2, bend:float, tint:=Color.WHITE, flip:=1.0):

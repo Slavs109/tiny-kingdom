@@ -62,7 +62,8 @@ func _init():
 				grid.set_point_weight_scale(id,2.3)      # people keep to the road when there is one
 
 func house_size(kind:String, rank:int) -> float:
-	return HOUSE.get(kind,256.0)+mini(24,rank*4)
+	if kind=="Bridge": return HOUSE.get(kind,256.0)+4      # it has to meet both banks
+	return HOUSE.get(kind,256.0)*[0.88,0.88,0.95,1.0,1.03,1.07,1.10,1.12,1.14][clampi(rank,0,8)]
 
 ## ---- what is solid
 
@@ -306,7 +307,7 @@ func home(i:int, c) -> Array:
 
 func newcomer(i:int, c, walking:bool) -> Dictionary:
 	var h:=home(i,c)
-	return {"at":opening(Vector2(1280,1735)+Vector2(i%3*24-24,0) if walking else h[0]+Vector2(rng.randf_range(-70,70),30)),"path":PackedVector2Array(),"pose":"Idle","wait":0.0 if walking else rng.randf()*3,"face":1.0,"inside":false,"tool":"","carry":"","mood":"","key":"","name":c.town.people[i].name,"goal":""}
+	return {"at":opening(Vector2(1280,1735)+Vector2(i%3*24-24,0) if walking else h[0]+Vector2(rng.randf_range(-70,70),30)),"path":PackedVector2Array(),"pose":"Idle","wait":0.0 if walking else rng.randf()*3,"face":1.0,"inside":false,"tool":"","carry":"","mood":"","key":"","name":c.town.people[i].name,"goal":"","hold":"","bag":"","gest":"","gest_t":0.0,"speed":0.0,"met":0.0,"heart":0.0}
 
 func route(from:Vector2, to:Vector2) -> PackedVector2Array:
 	return path(from,to+Vector2(rng.randf_range(-6,6),rng.randf_range(-4,4)))
@@ -320,7 +321,9 @@ func built(kind:String, c) -> bool:
 
 ## One small errand: where to go, what to do there, for how long, with what in hand.
 func errand(i:int, p:Dictionary, c) -> Dictionary:
-	var out:={"to":Vector2.ZERO,"pose":"Idle","time":rng.randf_range(2.5,5.5),"tool":"","carry":"","inside":false}
+	# carry: in the arms on the way. tool: in the hand once there. way: in the hand on the way. face: where to look.
+	var out:={"to":Vector2.ZERO,"pose":"Idle","time":rng.randf_range(2.5,5.5),"tool":"","carry":"","way":"","inside":false,"look":Vector2.ZERO}
+	var kid: bool=p.age<16
 	match p.activity:
 		"Sleeping","Recovering":
 			out.to=home(i,c)[0]+Vector2(0,14)
@@ -331,26 +334,57 @@ func errand(i:int, p:Dictionary, c) -> Dictionary:
 			var spots: Array=[]
 			if built("Tavern",c): spots.append(door("Tavern"))
 			if built("Bakery",c): spots.append(door("Bakery"))
-			out.to=(spots[i%spots.size()] if spots else FIRE)+Vector2(62*cos(i*1.7),26+20*sin(i*1.7))
-			out.pose="Eating"
-			out.carry="bread"
+			var by_fire: bool=spots.is_empty() or i%4==0
+			var hub: Vector2=FIRE if by_fire else spots[i%spots.size()]
+			out.to=hub+(Vector2(74*cos(i*1.7),12+30*sin(i*1.7)) if by_fire else Vector2(62*cos(i*1.7),26+20*sin(i*1.7)))
+			out.pose="Sitting" if by_fire else "Eating"
+			out.look=hub
+			out.time=rng.randf_range(6,12)
+			out.tool=["bread","mug","bread","apples"][(i+int(time/40))%4]
 		"Socializing":
 			var spot:=Vector2(1280,930) if c.town.level("Market")+c.town.level("Town hall")>0 else FIRE
 			if i%3==2 and built("Tavern",c): spot=door("Tavern")+Vector2(0,34)
 			var pair:=i/2
-			out.to=spot+Vector2(140*cos(pair*2.1)+(-21 if i%2 else 21),34+66*sin(pair*2.1))
+			var with: int=beloved(p,c)
+			var turn: int=mini(i,with)*2+3 if with>=0 else pair
+			var left: bool=i<with if with>=0 else i%2==1
+			var ring:=Vector2(140*cos(turn*2.1),34+66*sin(turn*2.1))
+			out.to=spot+ring+Vector2(-19 if left else 19,0)*(0.75 if with>=0 else 1.0)
+			out.look=spot+ring
+			var fun:=rng.randf()
 			out.pose="Talking"
-			out.time=rng.randf_range(6,11)
+			if spot==FIRE or fun<0.22:
+				out.to=FIRE+Vector2(86*cos(turn*1.9)+(-17 if left else 17),14+34*sin(turn*1.9))
+				out.look=FIRE
+				out.pose="Sitting"
+			elif fun<0.40 and built("Tavern",c): out.pose="Dancing"
+			elif with>=0 and fun<0.62: out.pose="Embrace"
+			out.time=rng.randf_range(7,13)
+			out.tool="" if out.pose in ["Dancing","Embrace"] else (["ball","flowers","stick",""][rng.randi_range(0,3)] if kid else ["mug","","","mug" if built("Tavern",c) else "","apples","flowers"][rng.randi_range(0,5)])
 		"Studying":
 			out.to=door("School")+Vector2(rng.randf_range(-70,70),rng.randf_range(4,34))
 			out.pose="Reading"
+			out.tool="book"
+			out.way="book"
 		"Playing":
 			out.to=Vector2(1280,960)+Vector2(rng.randf_range(-230,230),rng.randf_range(-70,150))
 			out.pose="Playing"
 			out.time=rng.randf_range(0.6,2.0)
+			out.way=["","ball","stick","flowers",""][(i+int(time/30))%5]
+			out.tool=out.way
+			if rng.randf()<0.25: out.pose="Dancing"; out.time=2.6
 		_:
 			work(i,p,c,out)
+			if out.tool!="" and out.carry=="" and out.way=="": out.way=out.tool       # tools go along to work
+	if p.age>=66 and out.way=="" and out.carry=="": out.way="stick"
 	return out
+
+## The index of the person this one shares a life with, or -1.
+func beloved(p:Dictionary, c) -> int:
+	if not p.has("partner"): return -1
+	for j in c.town.people.size():
+		if c.town.people[j].name==p.partner: return j
+	return -1
 
 func work(i:int, p:Dictionary, c, out:Dictionary):
 	var job: String=p.job
@@ -408,17 +442,19 @@ func work(i:int, p:Dictionary, c, out:Dictionary):
 			elif walk_on<0.55 and built("Market",c):
 				out.to=door("Market")
 				out.carry="bread"
-				out.pose="Talking"
+				out.pose="Waving"
 			else:
 				out.inside=true
 		"Merchant":
 			out.pose="Talking"
-			out.tool=""
+			out.tool=["purse","","apples"][rng.randi_range(0,2)]
+			out.way="purse"
 			if walk_on<0.25:
 				out.to=nodes.gate
 				out.carry="sack"
 		"Scholar":
 			out.pose="Reading"
+			out.tool="book"
 			out.inside=walk_on<0.4
 		"Wizard":
 			out.pose="Casting"
@@ -428,6 +464,8 @@ func work(i:int, p:Dictionary, c, out:Dictionary):
 		"Healer":
 			if walk_on<0.5:
 				out.to=Vector2(rng.randf_range(1420,1800),rng.randf_range(1090,1170))
+				out.tool="flowers"
+				out.way="basket"
 		"Miner":
 			out.inside=walk_on<0.35
 			if walk_on>0.75:
@@ -457,39 +495,62 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 	for i in folk.size():
 		var f: Dictionary=folk[i]
 		var p: Dictionary=people[i]
+		f.gest_t-=dt
+		f.met-=dt
+		f.heart=maxf(0.0,f.heart-dt*0.5)
+		if f.gest_t<=0: f.gest=""
+		var light: bool=c.town.hour>=20 or c.town.hour<6
 		if i==talking:
 			f.pose="Talking" if fmod(time,3.0)<1.6 else "Listening"
 			f.inside=false
 			f.face=signf(ruler.x-f.at.x)
-			f.tool=""
 			f.path=PackedVector2Array()
 			f.wait=1.5
+			f.speed=0.0
+			f.tool=f.tool if f.tool in ["mug","book","flowers","apples","purse","bread"] else ""
+			f.hold=f.tool
 			continue
 		if f.key!=p.activity:
 			f.key=p.activity
 			f.wait=minf(f.wait,rng.randf()*1.6)
 		if f.path.size()>0:
 			var to: Vector2=f.path[0]
-			var pace: float=(88.0 if p.activity=="Playing" else 56.0+i%5*5)*clampf(speed,1.0,3.0)
-			if absf(to.x-f.at.x)>3:
+			# Everybody has a pace of their own, starts and stops gently, and strolls rather than marches.
+			var own:=0.86+0.30*float(absi(hash(f.name))%10)/9.0
+			var top: float=(92.0 if p.activity=="Playing" else (44.0 if p.age>=58 else 58.0))*own*clampf(speed,1.0,3.0)
+			var left: float=f.at.distance_to(to) if f.path.size()==1 else 999.0
+			var goal: float=minf(top,10.0+left*2.4)*(0.25 if f.gest!="" else 1.0)
+			f.speed+=(goal-f.speed)*(1.0-exp(-dt*(3.4 if goal>f.speed else 7.0)))
+			if absf(to.x-f.at.x)>6:
 				f.face=signf(to.x-f.at.x)
-			f.at=f.at.move_toward(to,pace*dt)
+			f.at=f.at.move_toward(to,f.speed*dt)
 			f.pose="Running" if p.activity=="Playing" or speed>3 else "Walking"
 			f.inside=false
-			if f.at.distance_to(to)<3:
+			f.hold=f.carry if f.carry!="" else (f.next.get("way","") if f.next is Dictionary else "")
+			if f.hold in ["","stick","flowers","purse"]:
+				if c.town.weather in ["Rain","Thunder"] and p.age>=8: f.hold="umbrella"
+				elif light and i%3!=1: f.hold="lantern"
+			if f.at.distance_to(to)<(9.0 if f.path.size()>1 else 2.5):      # round the corner rather than onto it
 				f.path.remove_at(0)
 				if f.path.is_empty():
 					var e: Dictionary=f.next
 					f.pose=e.pose
+					f.speed=0.0
 					f.wait=e.time/clampf(speed,1.0,2.5)
 					f.tool=e.tool
 					f.inside=e.inside
 					if e.carry in ["logs","wheat","sack","stone"]:
 						f.carry=""
-					if e.pose=="Talking":
+					if e.look!=Vector2.ZERO and absf(e.look.x-f.at.x)>4:
+						f.face=signf(e.look.x-f.at.x)
+					elif e.pose=="Talking":
 						f.face=1.0 if i%2 else -1.0
+					if e.pose=="Embrace": f.heart=1.0
 		else:
 			f.wait-=dt
+			f.hold=f.carry if f.carry!="" else f.tool
+			if f.hold=="" and c.town.weather in ["Rain","Thunder"] and f.pose in ["Talking","Idle"] and p.age>=8: f.hold="umbrella"
+			if f.pose=="Embrace" and rng.randf()<dt*0.25: f.heart=1.0
 			if f.wait<=0:
 				var e:=errand(i,p,c)
 				if f.inside and e.inside and f.at.distance_to(e.to)<120:
@@ -499,9 +560,34 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 				f.path=route(f.at,e.to.clamp(Vector2(40,120),SIZE-Vector2(40,20)))
 				f.carry=e.carry
 				f.tool=""
+	greetings(c,talking,ruler)
 	elbow_room(dt,talking,ruler)
 	animals(dt,c,ruler)
 	chatter(dt,c,talking,speed)
+
+## People who pass each other lift a hand. So do people who like you, when you walk by.
+func greetings(c, talking:int, ruler:Vector2):
+	for i in folk.size():
+		var f: Dictionary=folk[i]
+		if f.inside or i==talking or f.met>0 or f.pose in ["Sleeping","Embrace","Dancing"]:
+			continue
+		if f.at.distance_to(ruler)<96 and c.town.people[i].trust>=55:
+			f.met=rng.randf_range(14,26)
+			f.gest="Waving"
+			f.gest_t=1.3
+			if absf(ruler.x-f.at.x)>4: f.face=signf(ruler.x-f.at.x)
+			if c.world.get("love",{}) is Dictionary and c.world.get("love",{}).get("with","")==f.name: f.heart=1.0
+			continue
+		if f.path.is_empty(): continue
+		for j in folk.size():
+			var g: Dictionary=folk[j]
+			if j!=i and not g.inside and g.met<=0 and g.path.size()>0 and f.at.distance_to(g.at)<62 and signf(g.at.x-f.at.x)==f.face:
+				for one in [f,g]:
+					one.met=rng.randf_range(16,34)
+					one.gest="Waving"
+					one.gest_t=1.0
+				g.face=-f.face
+				break
 
 ## Nobody stands inside anybody else, and people step aside for the ruler.
 func elbow_room(dt:float, talking:int, ruler:Vector2):
@@ -512,7 +598,7 @@ func elbow_room(dt:float, talking:int, ruler:Vector2):
 		var push:=Vector2.ZERO
 		for j in folk.size():
 			if j!=i and not folk[j].inside:
-				push+=away(f.at-folk[j].at,34.0,i-j)
+				push+=away(f.at-folk[j].at,34.0 if not (f.pose in ["Embrace","Sitting"] and folk[j].pose==f.pose) else 18.0,i-j)
 		push+=away(f.at-ruler,36.0,1)*1.6
 		if push!=Vector2.ZERO:
 			var to: Vector2=f.at+push.limit_length(1.5)*dt*46
