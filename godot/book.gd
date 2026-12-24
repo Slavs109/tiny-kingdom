@@ -31,6 +31,15 @@ var previous:=""
 var menu_buttons:={}
 var chat:=0
 const Voices=preload("res://voices.gd")
+const Talk=preload("res://talk.gd")
+const Pets=preload("res://pets.gd")
+var companion:="Dante"
+var said:=""
+var bubble:PanelContainer
+var tail:Polygon2D
+var spoken:Label
+var spoken_time:=0.0
+var meters:={}
 
 func init(root):
 	game=root
@@ -64,6 +73,8 @@ func _process(dt):
 	note.modulate.a=clampf(note_time*3,0,1)
 	if is_instance_valid(badge): # The same strip of sky holds both, so the news goes first.
 		badge.visible=note_time<=0
+	if page=="Audience" and is_instance_valid(bubble):
+		place_bubble(dt)
 
 func toast(text:String):
 	note.text=text
@@ -195,7 +206,7 @@ func back():
 		show_page("Pause")
 		return
 	var pages={"Site":"Build","Hero":"Heroes","Heroes":"Company","Hunt":"Company","Army":"Company",
-		"People":"Court","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
+		"People":"Court","Record":"People","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
 		"Quests":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
 		"Settings":"Pause" if c else "Start","Saves":"Pause" if c else "Start","Create":"Start",
 		"Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
@@ -226,7 +237,21 @@ func show_page(to:String, redraw:=false):
 	page=to
 	c=game.c
 	game.active_stick=false
+	if to=="Audience" and (c.world.place!=0 or index>=game.stage.town.folk.size()):
+		to="Record"
+		page=to
 	game.stage.selected=index if to=="Audience" else -1
+	bubble=null
+	if to=="Hunt" and c.combat.active:
+		duel_screen()
+		print("TK_PAGE Duel")
+		return
+	if to!="Hunt":
+		game.stage.duel={}
+	if to=="Audience":
+		talk_screen(redraw)
+		print("TK_PAGE Audience")
+		return
 	game.update_audio()
 	if to=="Start":
 		start_screen()
@@ -250,9 +275,9 @@ func show_page(to:String, redraw:=false):
 	ui.add_child(paper)
 	var ribbon=picture(ui,art.part("ribbon"),0)
 	fixed(ribbon,394,10,492,111)
-	var title: String={"Audience":"Townfolk","Create":"A new reign","Saves":"The royal archive","Site":kind,
+	var title: String={"Record":"Townfolk","Dante":"Companions","Create":"A new reign","Saves":"The royal archive","Site":kind,
 		"Hero":"Hero record","Realm":"Royal audience","Atlas":"The known world","Hunt":"Hero duels","Gear":"Equipment",
-		"Build":"The builders","Import":"Old kingdom","Dante":"Dante","Leave":"Return to title?"}.get(to,to)
+		"Build":"The builders","Import":"Old kingdom","Leave":"Return to title?"}.get(to,to)
 	var heading_label=label(ui,title,39,PAPER,true)
 	typography(heading_label,39,true,PAPER,5)
 	fixed(heading_label,406,24,468,74)
@@ -347,15 +372,15 @@ func create():
 	field(r,number,"Seed",12,func(s):number=s)
 	var looks=line()
 	for i in 2:
-		button(looks,["King","Queen"][i],func():
+		button(looks,["Lad","Lass"][i],func():
 			profile=i
-			refresh(),RED if i==profile else TEAL,art.frame(i),0,76)
+			refresh(),RED if i==profile else TEAL,art.outfit(i,"Patched shirt"),0,76)
 	var modes=line()
 	for i in 4:
 		button(modes,game.Campaign.MODES[i],func():
 			mode=i
 			refresh(),RED if mode==i else TEAL)
-	prose(["Start with nothing at all. Gather by hand, raise the first roof, and people will come.",
+	prose(["A patched shirt, a stick and a puppy. Build a roof, and people will come.",
 		"Experiment with construction and laws. Choose whether supplies run out.",
 		"Explore with a ranger, an iron blade and an extra skill point.",
 		"Watch the council build, recruit and govern at four times normal speed."][mode])
@@ -373,12 +398,26 @@ func compact(n:int):
 
 func hud():
 	if c.battle.active:
-		clock=fixed(label(ui,"",28,PAPER,true),80,20,1120,57)
-		typography(clock,28,true,PAPER,6)
+		meters.clear()
+		var card:=Panel.new()
+		card.add_theme_stylebox_override("panel",leather(Color(0.22,0.14,0.24,0.88),GOLD,22))
+		card.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		ui.add_child(card)
+		fixed(card,20,14,500,92)
+		fixed(picture(ui,art.ruler(c),0),24,16,86,86)
+		for i in 3:
+			meter(["Health","Mana","Morale"][i],116,24+i*26,384,20,[Color("5fd39a"),Color("58a8ef"),Color("ffc858")][i])
+		clock=fixed(label(ui,"",24,PAPER,true),700,20,450,40)
+		typography(clock,24,true,PAPER,6)
 		var actions:=["Charge","Hold","Rally","Starfall","Dodge","Retreat"]
 		for i in actions.size():
 			var command: String=actions[i]
 			bar(command,order.bind(command),28+i*205,619,194,78,[6,4,1,13,14,9][i],RED if i==5 else DARK)
+		var team:=Pets.party(c)
+		for i in team.size():
+			var skill:=Pets.ability(c,team[i])
+			if skill and (i or c.player.loyalty>=30):
+				bar(skill[0],order.bind("Pet Dante" if i==0 else "Pet friend"),20+i*196,116,186,62,art.frame(Pets.KINDS[team[i]].art),TEAL)
 		bar("II",show_page.bind("Pause"),1175,16,80,65)
 		hud_update()
 		return
@@ -393,7 +432,10 @@ func hud():
 		var t: String=tabs[i]
 		var cb=show_page.bind(t)
 		bar(t,cb,19+179*i,621,168,77,NAV[t],RED if t=="Build" else DARK)
-	bar("+",zoom,1182,105,72,62)
+	if game.stage.over():
+		bar("Map",zoom,1140,100,116,60)
+	elif game.stage.inside:
+		bar("Way out",func():game.go(Vector2(110,520),"leave"),1060,100,196,60)
 	if joystick_enabled():
 		joystick=fixed(label(ui,"+",70,PAPER,true),53,424,146,146)
 		joystick.add_theme_stylebox_override("normal",leather(Color("32274392"),PAPER,73))
@@ -406,12 +448,38 @@ func hud():
 		bar("Explore",show_page.bind("Explore"),993,517,237,77,7,TEAL)
 	hud_update()
 
+func meter(title:String,x:float,y:float,w:float,h:float,color:Color):
+	var back:=ColorRect.new()
+	back.color=Color("1f1424")
+	fixed(back,x,y,w,h)
+	back.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(back)
+	var bar_:=ColorRect.new()
+	bar_.color=color
+	fixed(bar_,x+2,y+2,w-4,h-4)
+	bar_.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(bar_)
+	var l=fixed(label(ui,title,16,PAPER,true),x,y-3,w,h+4)
+	typography(l,16,true,PAPER,4)
+	meters[title]=[bar_,w-4,l]
+
+func fill(title:String, now_:float, most:float):
+	if meters.has(title):
+		var m: Array=meters[title]
+		m[0].size.x=lerpf(m[0].size.x,m[1]*clampf(now_/maxf(1,most),0,1),0.2)
+		m[2].text="%s  %d"%[title,now_]
+
 func joystick_enabled():
 	return game.joystick and c.world.mode!="Observer"
 
+## The whole valley, or back to your own two feet.
 func zoom():
-	game.stage.desired=1.0 if game.stage.desired>1.25 else 1.42
-	menu_buttons["+"].text="−" if game.stage.desired>1 else "+"
+	if not game.stage.over():
+		return
+	var far: bool=game.stage.desired>game.stage.fit()+0.12
+	game.stage.desired=game.stage.fit() if far else 1.0
+	game.stage.follow=true
+	menu_buttons["Map"].text="Walk" if far else "Map"
 
 func change_speed():
 	game.speed={1:2,2:4,4:10,10:1}[game.speed]
@@ -428,8 +496,16 @@ func hud_update():
 	if page!="" or not c:
 		return
 	if c.battle.active:
-		clock.text="%s  •  %s     HP %d     Mana %d     Morale %d     %s"%[c.battle.kind,c.battle.order,c.battle.fighters[0].hp,c.town.stock.mana,c.battle.morale,c.battle.terrain]
-		menu_buttons.Starfall.disabled=c.battle.cooldown>0 or c.town.stock.mana<10
+		clock.text="%s   •   %s"%[c.world.regions[c.world.place].title,{"Move":"On the move","Advance":"Advancing","Hold":"Holding the line","Charge":"Charging!"}.get(c.battle.order,c.battle.order)]
+		var me: Dictionary=c.battle.fighters[0]
+		fill("Health",me.hp,me.max)
+		fill("Mana",c.town.stock.mana,100)
+		fill("Morale",c.battle.morale,100)
+		menu_buttons.Starfall.disabled=c.battle.cooldown>0 or c.town.stock.mana<c.battle.star_cost(c)
+		for name in Pets.party(c):
+			var skill:=Pets.ability(c,name)
+			if skill and menu_buttons.has(skill[0]):
+				menu_buttons[skill[0]].disabled=not c.battle.pet_ready(c,name)
 		return
 	for i in stats.size():
 		stats[i].text=compact(c.town.get(["gold","food","wood","stone"][i]))
@@ -499,10 +575,11 @@ func populate():
 			prose(Engine.get_license_text())
 		"Guide":
 			heading("Your first morning")
-			prose("Walk by tapping the road. Tap the tree, rocks or apples and your ruler will collect supplies. Meet your neighbors and play with Dante once each hour.")
+			prose("Tap to walk. Drag to look around, pinch to zoom, and tap Map to see the whole valley. Tap the tree, rocks or apples to gather. Tap a neighbor to talk; what you say, and how, changes what they think of you.")
+			prose("Tap your pets to play or feed them. They start as babies and grow by fighting beside you. A stronger bond opens new abilities.")
 			prose("Build a sawmill and quarry for steady supplies. A mill feeds the bakery. Forge metal from the quarry or mine. Build homes for new families and troops.")
 			prose("Tap the clock for speed. Each day lasts two minutes at normal speed. Open a book to pause. One year takes twelve days.")
-			prose("Company raises troops and recruits heroes. Tap Atlas to travel, then enter each site three times. Tap a battlefield to reposition. Hold reduces damage and Rally costs five food.")
+			prose("Company raises troops and recruits heroes. Tap Atlas to travel, then tap the landmark to go inside. Tap the monsters to fight. Tap a battlefield to reposition. Hold reduces damage and Rally costs five food.")
 			prose("Court sets laws, handles crises and names heirs. Check Journal for petitions and the chronicle. Offline time is capped at eight hours.")
 		_: play_pages()
 
@@ -538,7 +615,7 @@ func saves():
 		if game.archive.occupied(i):
 			var tmp=game.archive.restore(i,false)
 			if tmp:
-				picture(r,art.frame(tmp.court.state.portrait),78)
+				picture(r,art.ruler(tmp),78)
 				label(r,"%d   %s   •   Day %d"%[i+1,tmp.court.state.name,tmp.town.day+1],25,INK,true,true)
 				button(r,"Recover" if tmp.protected else "Load",func():
 					if not c or c.protected or game.store_game():
@@ -630,23 +707,15 @@ func play_pages():
 			for k in t.businesses:
 				var b=t.businesses[k]
 				prose("%s   %s   •   %d workers   •   Cash %d   •   Profit %d"%[k,b.status,b.workers,b.cash,b.profit])
-		"Dante":
-			var r=line()
-			picture(r,art.frame(2),182)
-			label(r,"Royal companion   •   "+p.dante+"\nBond %d / 100     Loyalty %d / 100\nAt bond 50, Dante can dig up gems while gathering."%[p.bond,p.loyalty],25,INK,false,true)
-			var options=line()
-			for play in [true,false]:
-				decision(options,"Play fetch" if play else "Give a treat   •   2 food",pet.bind(play),"Dante wags his tail!",12,"Play again next hour or bring food.")
-			prose("Dante joins adventures at 30 loyalty. He visits the neighbors each evening and sleeps when the bells fall silent.")
-		"Audience":
+		"Dante": pets_page()
+		"Record":
 			var person: Dictionary=t.people[index]
 			var r=line()
-			picture(r,art.frame(art.JOBS.get(person.job,10)),147)
-			var quote: String=Voices.say(person,c,chat)
+			picture(r,art.frame(35 if person.age>65 else art.JOBS.get(person.job,10)),147)
+			var quote: String=Talk.tidy(Voices.say(person,c,chat),c)
 			label(r,"%s   •   %s, %d\n“%s”\n%s   •   %s   •   Trust %d"%[person.name,person.job,person.age,quote,person.trait,person.activity,person.trust],25,INK,false,true)
-			button(rows,"Talk some more",func():
-				chat+=1
-				refresh(),DARK)
+			if c.world.place==0:
+				button(rows,"Go and talk",func():game.meet(index),RED)
 			decision(rows,"Give a gift   •   10 gold",t.gift.bind(index),"A gesture remembered.",0)
 			prose("Health %d    Hunger %d    Energy %d    Joy %d    Loyalty %d\nWealth %d   •   Skill %d   •   Reputation %d   •   Faith of the %s"%[person.health,person.hunger,person.energy,person.happiness,person.loyalty,person.wealth,person.skill,person.reputation,person.belief])
 			prose("Ambition   •   "+person.ambition+"     Pet   •   "+person.pet)
@@ -662,7 +731,7 @@ func play_pages():
 				var person: Dictionary=t.people[i]
 				button(rows,"%s   •   %s   •   %s"%[person.name,person.job,person.activity],func():
 					index=i
-					show_page("Audience"),TEAL,art.frame(art.JOBS.get(person.job,10)))
+					show_page("Record"),TEAL,art.frame(art.JOBS.get(person.job,10)))
 		"Company":
 			heading("The royal company")
 			prose("%d of %d troops   •   %d heroes   •   %d lands   •   Morale %d"%[c.realms.army,t.army_limit(),c.heroes.roster.size(),c.realms.land,c.world.morale])
@@ -675,8 +744,8 @@ func play_pages():
 		"Hunt": duels()
 		"Ruler":
 			var r=line()
-			picture(r,art.frame(s.portrait),136)
-			label(r,"%s of House %s   •   %s\nLevel %d    XP %d / %d     Health %d / 120\n%s   •   %s"%[s.name,s.house,s.trait,p.level,p.xp,50*p.level,p.hp,p.gear[0],p.gear[1]],25,INK,false,true)
+			picture(r,art.ruler(c),150)
+			label(r,c.title()+" %s of House %s   •   %s\nLevel %d    XP %d / %d     Health %d / 120\n%s   •   %s"%[s.name,s.house,s.trait,p.level,p.xp,50*p.level,p.hp,p.gear[0],p.gear[1]],25,INK,false,true)
 			pair({"Equipment":"Gear","Skills":"Skills","Dante":"Dante"})
 			decision(rows,"Dismount" if p.mount else "Saddle up",mount,"Ready for the road",art.frame(24),"Build stables first")
 			button(rows,"Change colors",func():
@@ -684,16 +753,22 @@ func play_pages():
 				show_page(""),TEAL,4)
 			prose("World seed %d   •   %s   •   %s"%[c.world.seed,c.world.mode,c.world.regions[c.world.place].title])
 		"Gear":
-			prose("Forge iron gear for 25 gold and 3 iron. Defeat a dungeon boss for legendary gear.")
+			prose("What you wear is what people see. Bosses guard the legendary pieces. Rank brings the others.")
 			for item in c.GEAR:
 				var buff: Array=c.GEAR[item]
-				var desc: String="Attack +%d"%buff[0] if buff[0] else "Guard +%d"%buff[1]
-				var r=line()
-				label(r,item+"   •   "+desc,24)
+				var armor: bool=item in c.ARMOR
+				var desc: String="Guard +%d"%buff[1] if armor else "Attack %+d"%buff[0]
 				var worn: bool=item in p.gear
 				var available: bool=item in p.items
-				var b=decision(r,"Equipped" if worn else ("Equip" if available else ("Legendary" if item in ["Sunbreaker","Dragon coat"] else "Forge")),c.equip.bind(item),"Equipment updated",6)
-				b.disabled=b.disabled or worn or (not available and item in ["Sunbreaker","Dragon coat"])
+				var price: Array=c.cost(item)
+				var r=line()
+				picture(r,art.outfit(s.portrait,item) if armor else art.tool(art.BLADES[item]),84)
+				var bill: Array=[]
+				for i in price.size():
+					if price[i]: bill.append("%d %s"%[price[i],["gold","wood","iron","metal"][i]])
+				label(r,item+"\n"+desc+("" if available or bill.is_empty() else "   •   "+", ".join(bill)),24,INK,false,true).size_flags_stretch_ratio=1.5
+				var b=decision(r,"Wearing" if worn and armor else ("In hand" if worn else ("Put on" if available and armor else ("Take" if available else {"legend":"Legendary","rank":"Earned by rank"}.get(buff[2],"Make")))),c.equip.bind(item),item,6,"Need the materials"+(", and a forge" if buff[2]=="smith" else ""))
+				b.disabled=b.disabled or worn or (not available and price.is_empty())
 		"Skills":
 			prose("Each level grants one point. Available points   •   "+str(p.points))
 			for branch in c.SKILLS:
@@ -742,18 +817,258 @@ func build():
 		toast("Check your resources and available crews.")
 		return
 	game.sound.cue("build")
-	game.destination=Vector2(game.stage.site_x(game.stage.lots().find(kind)),501)
-	game.pending=""
 	show_page("")
+	if game.stage.over():
+		game.go(game.stage.town.plots[kind][0]+Vector2(0,46),"")
 	toast("Work began on "+kind+".")
 	print("TK_BUILD ",kind)
 
 func pet(play):
-	if not c.tend(play):
-		return false
-	game.sound.cue("bark")
+	var ok: bool=Pets.play(c,companion) if play else Pets.feed(c,companion)
+	if not ok:
+		game.sound.cue("error")
+		toast("Already played this hour. Try again soon." if play else "Bring two food first.")
+		return
+	game.sound.cue("bark" if companion=="Dante" else "food")
 	print("TK_DANTE bond=",c.player.bond)
-	return true
+	show_page("")
+	if play and companion=="Dante":
+		game.go(c.player.pos,"")
+		game.stage.start_fetch()
+	else:
+		game.stage.start_treat(companion)
+
+func pets_page():
+	if not Pets.has(c,companion):
+		companion="Dante"
+	var info: Dictionary=Pets.KINDS[companion]
+	var grown:=Pets.stage(c,companion)
+	var step:=Pets.progress(c,companion)
+	var r=line()
+	var frame_:=Control.new()
+	frame_.custom_minimum_size=Vector2(200,190)
+	r.add_child(frame_)
+	var big: float=[104.0,136.0,166.0,190.0][grown]
+	fixed(picture(frame_,art.frame(info.art),0),100-big/2,188-big,big,big)
+	label(r,"%s   •   %s %s\nLevel %d    %d / %d XP    Bond %d / 100\n%s.\nGrows by fighting beside you."%[companion,Pets.STAGES[grown],info.kind.to_lower(),Pets.level(c,companion),step[0],step[1],Pets.bond(c,companion),info.gift],24,INK,false,true)
+	var options=line()
+	for play in [true,false]:
+		button(options,("Play fetch" if companion=="Dante" else "Play together") if play else "Give a treat   •   2 food",pet.bind(play),RED if play else TEAL,12 if play else 1).disabled=c.world.mode=="Observer"
+	heading("Abilities   •   the one you pick is used in battle")
+	var pick:=Pets.ability(c,companion)
+	for i in 3:
+		var skill: Array=info.skills[i]
+		var open: bool=Pets.bond(c,companion)>=skill[1]
+		var row=line()
+		label(row,skill[0]+"\n"+skill[4],22,INK,false,true).size_flags_stretch_ratio=1.6
+		var b=button(row,("Chosen" if pick and pick[0]==skill[0] else "Use this") if open else "Bond %d"%skill[1],func():
+			Pets.book(c)[companion]["pick"]=i
+			refresh(),TEAL)
+		b.disabled=not open or (pick and pick[0]==skill[0])
+	heading("Your companions")
+	for name in Pets.KINDS:
+		var row=line()
+		var mine: bool=Pets.has(c,name)
+		var face=picture(row,art.frame(Pets.KINDS[name].art),70)
+		if mine:
+			button(row,"%s   •   %s   •   Bond %d"%[name,Pets.STAGES[Pets.stage(c,name)],Pets.bond(c,name)],func():
+				companion=name
+				show_page("Dante"),RED if name==companion else DARK)
+			if name!="Dante":
+				var walks: bool=c.world.get("friend","")==name
+				button(row,"Walks with you" if walks else "Walk with me",func():
+					c.world["friend"]="" if walks else name
+					refresh(),TEAL)
+		else:
+			face.modulate=Color(0.1,0.05,0.1,0.45)
+			label(row,"Not met yet   •   "+Pets.KINDS[name].home,23,INK,false,true)
+
+## ---- talking
+
+func talk_screen(redraw:bool):
+	var person: Dictionary=c.town.people[index]
+	if not redraw or said=="":
+		chat+=1
+		said=Talk.greeting(person,c,chat)
+	talk_ui(person,Talk.hub(person,c),true)
+
+func talk_ui(person:Dictionary, options:Array, top:bool):
+	if is_instance_valid(ui):
+		for child in ui.get_children():
+			child.hide()
+			child.queue_free()
+	menu_buttons.clear()
+	var card:=Panel.new()
+	card.add_theme_stylebox_override("panel",leather(DARK,GOLD,22))
+	ui.add_child(card)
+	fixed(card,22,14,410,96)
+	fixed(picture(ui,art.frame(35 if person.age>65 else art.JOBS.get(person.job,10)),0),28,16,90,90)
+	var title=fixed(label(ui,person.name+"   •   "+person.job,24,PAPER,true),122,20,300,36)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	meters.clear()
+	meter("Trust",122,64,294,28,Color("ff8fa6"))
+	meters.Trust[0].size.x=meters.Trust[1]*person.trust/100.0
+	meters.Trust[2].text="Trust  %d   •   %s"%[person.trust,person.trait]
+	bubble=PanelContainer.new()
+	var paper_: StyleBoxFlat=leather(PAPER,INK,24,4)
+	paper_.content_margin_top=12
+	paper_.content_margin_bottom=14
+	paper_.content_margin_left=22
+	paper_.content_margin_right=22
+	bubble.add_theme_stylebox_override("panel",paper_)
+	bubble.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	spoken=label(bubble,said,27,INK,false,true)
+	spoken.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	spoken.custom_minimum_size=Vector2(clampf(art.TEXT.get_string_size(said,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x+8,150,520),0)
+	spoken.visible_ratio=0
+	ui.add_child(bubble)
+	tail=Polygon2D.new()
+	tail.polygon=PackedVector2Array([Vector2(-17,-7),Vector2(17,-7),Vector2(-4,25)])
+	tail.color=PAPER
+	var rim:=Line2D.new()
+	rim.points=PackedVector2Array([Vector2(-17,-4),Vector2(-4,25),Vector2(17,-4)])
+	rim.width=4
+	rim.default_color=INK
+	rim.antialiased=true
+	tail.add_child(rim)
+	ui.add_child(tail)
+	spoken_time=-0.28 if top and options.size()>3 else 0.0
+	var all:=options.duplicate()
+	if top:
+		all.append(["Here, this is for you. (10 gold)","gift",""])
+		all.append(["Tell me about yourself.","record",""])
+		all.append(["Goodbye.","bye",""])
+	else:
+		all.append(["Let's talk about something else.","hub",""])
+	var wide:=404.0 if all.size()>4 else 612.0
+	var per:=3 if all.size()>4 else 2
+	var high:=62.0 if all.size()>4 else 72.0
+	var rows_:=ceili(all.size()/float(per))
+	for i in all.size():
+		var option: Array=all[i]
+		var tone: String=option[2]
+		var b:=button(ui,option[0],answer.bind(option),{"kind":TEAL,"joke":Color("8a5a16"),"firm":Color("5b3a78")}.get(tone,DARK),{"kind":12,"joke":14,"firm":6}.get(tone,-1),wide,high)
+		b.add_theme_font_size_override("font_size",20 if per==3 else 22)
+		b.clip_text=false
+		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		var y:=708.0-(rows_-i/per)*(high+8)
+		fixed(b,14+(i%per)*(wide+14),y,wide,high)
+		b.modulate.a=0
+		var tween:=ui.create_tween()
+		tween.tween_interval(0.10+i*0.035)
+		tween.tween_property(b,"modulate:a",1.0,0.14)
+		b.position.y=y+26
+		tween.parallel().tween_property(b,"position:y",y,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func place_bubble(dt:float):
+	if index>=game.stage.town.folk.size():
+		return
+	spoken_time+=dt
+	var k:=clampf(spoken_time/0.26,0,1)
+	k=1+2.4*pow(k-1,3)+1.4*pow(k-1,2)
+	var stage=game.stage
+	var head: Vector2=stage.to_screen(stage.town.folk[index].at-Vector2(0,102))+stage.position
+	head=transform.affine_inverse()*head
+	var size_:=bubble.get_combined_minimum_size()
+	bubble.size=size_
+	head.x=clampf(head.x,size_.x/2+16,1264-size_.x/2)
+	head.y=clampf(head.y,size_.y+130,470)
+	bubble.pivot_offset=Vector2(size_.x/2,size_.y+20)
+	bubble.position=head-Vector2(size_.x/2,size_.y+22)
+	bubble.scale=Vector2.ONE*maxf(0.01,k)
+	tail.position=head-Vector2(0,22)*k
+	tail.scale=Vector2.ONE*maxf(0.01,k)
+	spoken.visible_characters=int(maxf(0,spoken_time-0.1)*52)
+
+func answer(option:Array):
+	var person: Dictionary=c.town.people[index]
+	var id: String=option[1]
+	match id:
+		"bye":
+			said=""
+			show_page("")
+			return
+		"record":
+			show_page("Record")
+			return
+		"hub":
+			said=["Go on, then.","I'm listening.","What else is on your mind?"][chat%3]
+			talk_ui(person,Talk.hub(person,c),true)
+			return
+	chat+=1
+	game.stage.voice(option[0])
+	if id=="gift":
+		var before: int=person.trust
+		if c.town.gift(index):
+			said="For me? I'll keep it somewhere clever."
+			game.sound.cue("coin")
+			feel(person,person.trust-before)
+		else:
+			said="Your purse is emptier than mine! Keep it, truly."
+		talk_ui(person,Talk.hub(person,c),true)
+		return
+	var result:=Talk.effect(id,person,c)
+	if result[1]=="broke":
+		id="favor:broke"
+	var n:=Talk.node(id,person,c,chat)
+	said=n.say
+	feel(person,result[0])
+	talk_ui(person,n.options if n.options else Talk.hub(person,c),n.options.is_empty())
+	print("TK_TALK ",id," trust=",person.trust)
+
+## Show on the person what your words did.
+func feel(_person:Dictionary, change:int):
+	if change==0:
+		return
+	var stage=game.stage
+	var at: Vector2=stage.town.folk[index].at
+	stage.rise("Trust %+d"%change,at+Vector2(-46,-20),Color("ff9fb4") if change>0 else Color("b9c4e8"),28)
+	for i in mini(9,absi(change)+2):
+		stage.bit(at+Vector2(randf_range(-26,26),-70),Vector2(randf_range(-50,50),randf_range(-110,-50)),randf_range(0.9,1.5),"heart" if change>0 else "smoke",randf_range(13,20))
+	game.sound.cue("achievement" if change>5 else ("tap" if change>0 else "error"))
+
+## ---- one hero against one monster
+
+func duel_screen():
+	var b=c.combat
+	var h: Dictionary=c.heroes.roster[b.hero_index]
+	if game.stage.duel.is_empty():
+		game.stage.start_duel(h,b.enemy)
+	var options:=["Attack","Guard"]
+	for skill in h.skills:
+		if skill not in options:
+			options.append(skill)
+	options.append("Retreat")
+	var w:=minf(230,1236.0/options.size()-10)
+	for i in options.size():
+		var skill: String=options[i]
+		bar(skill,duel_act.bind(skill),640-(w+10)*options.size()/2+i*(w+10),619,w,78,{"Attack":6,"Guard":4,"Retreat":9}.get(skill,13),RED if skill=="Retreat" else DARK)
+	var l=fixed(label(ui,b.log_line,25,PAPER,true),240,552,800,46)
+	typography(l,25,true,PAPER,6)
+
+func duel_act(skill:String):
+	var b=c.combat
+	var stage=game.stage
+	if stage.duel_busy() or not b.active:
+		return
+	var h: Dictionary=c.heroes.roster[b.hero_index]
+	var foe: int=b.hp
+	var me: int=h.hp
+	b.turn(skill,c.heroes,c.town)
+	stage.duel_turn(skill,foe,b.hp,me,h.hp)
+	if skill not in ["Attack","Guard","Retreat"]:
+		game.sound.cue("spell")
+	for btn in menu_buttons.values():
+		btn.disabled=true
+	await get_tree().create_timer(0.3 if skill=="Retreat" else 1.8).timeout
+	if page!="Hunt" or game.c!=c:
+		return
+	if not b.active:
+		game.sound.cue("victory" if b.hp<=0 else "defeat")
+		stage.duel={}
+	show_page("Hunt",true)
+	if not b.active:
+		toast(b.log_line)
 
 func army():
 	prose("%d / %d serving    •    Rank %d    •    Morale %d    •    %d food"%[c.realms.army,c.town.army_limit(),c.world.rank,c.world.morale,c.town.food])
@@ -914,14 +1229,20 @@ func journey(i):
 	if i!=c.world.place and not c.travel(i):
 		toast("Need food and a neighboring land.")
 		return
-	game.destination=c.player.pos
-	game.pending=""
-	show_page("" if c.battle.active else "Explore")
+	game.stage.inside=false
+	game.go(c.player.pos,"")
+	game.stage.home_view()
+	show_page("")
+	if not c.battle.active:
+		game.stage.shout(c.world.regions[i].title)
+		toast(c.world.regions[i].biome+"   •   "+c.world.regions[i].site)
 
 func fight(mission):
 	if c.combat.active:
 		toast("Finish your hero duel first.")
 		return
+	if mission in ["Explore","Boss"] and game.stage.ROOMS.has(c.world.regions[c.world.place].site):
+		game.stage.inside=true
 	c.battle.begin(c,mission)
 	show_page("")
 
@@ -963,7 +1284,7 @@ func government():
 			for ancestor in s.line:
 				prose("%s + %s    •    Reign ended day %d"%[ancestor.name,ancestor.spouse,ancestor.day+1])
 			var r=line()
-			picture(r,art.frame(s.portrait),116)
+			picture(r,art.ruler(c),116)
 			label(r,"Generation %d   •   %s, age %d\nConsort   •   %s"%[s.generation,s.name,s.age,s.spouse if s.spouse else "Unmarried"],28,INK,true,true)
 			var kids=line()
 			for child in s.heirs:

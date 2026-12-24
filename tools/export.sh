@@ -20,7 +20,7 @@ grep "targetSdkVersion:'35'" ../quality-diagnostics/godot-manifest.txt
 grep "sdkVersion:'24'" ../quality-diagnostics/godot-manifest.txt
 if grep -E 'uses-permission:.*android.permission.' ../quality-diagnostics/godot-permissions.txt; then exit 1; fi
 unzip -Z1 "$apk" > ../quality-diagnostics/game-files.txt
-for file in assets/project.binary lib/arm64-v8a/libgodot_android.so lib/x86_64/libgodot_android.so; do
+for file in assets/project.binary assets/map.json lib/arm64-v8a/libgodot_android.so lib/x86_64/libgodot_android.so; do
     grep -Fx "$file" ../quality-diagnostics/game-files.txt
 done
 stat -c '%s bytes' "$apk"

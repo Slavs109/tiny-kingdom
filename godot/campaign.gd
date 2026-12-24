@@ -11,7 +11,12 @@ const UNITS = {
 	"Battle mages":[42,15,35,17,255,72,14],"Royal guard":[55,20,96,20,75,85,43],
 	"Gryphons":[85,30,125,32,120,120,47]}
 const SKILLS = {"Steel":["Riposte","Royal charge"],"Arcana":["Starfall","Wildfire"],"Stewardship":["Forager","Prosperity"]}
-const GEAR = {"Oak blade":[0,0],"Iron blade":[6,0],"Sunbreaker":[19,0],"Wool cloak":[0,0],"Mail":[0,4],"Dragon coat":[0,9]}
+## attack, guard, how it is come by: "" given, "forge" 25 gold and 3 iron, "smith" needs a Forge building, "legend" from a boss, "rank" earned
+const GEAR = {"Walking stick":[-2,0,""],"Oak blade":[0,0,"carve"],"Iron blade":[6,0,"forge"],"Sunbreaker":[19,0,"legend"],
+	"Patched shirt":[0,0,""],"Wool cloak":[0,1,"weave"],"Mail":[0,4,"forge"],"Plate":[0,7,"smith"],"Dragon coat":[0,9,"legend"],"Founder's mantle":[0,2,"rank"],"Royal robes":[0,3,"rank"]}
+const ARMOR = ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"]
+const PRICES = {"carve":[0,6,0,0],"weave":[8,0,0,0],"forge":[25,0,3,0],"smith":[60,0,4,3]}
+const Pets = preload("res://pets.gd")
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var realms = preload("res://realms.gd").new()
@@ -60,6 +65,18 @@ func start(number: int, mode: String, title: String, face: int, rich: bool=false
 		player.items.append("Iron blade")
 		player.gear[0]="Iron blade"
 		player.points=2
+	# Everybody begins in a patched shirt, whatever the crown on the box says.
+	for i in 2:
+		var plain: String=["Walking stick","Patched shirt"][i]
+		if player.gear[i] in ["Oak blade","Wool cloak"]:
+			player.gear[i]=plain
+		player.items.erase(["Oak blade","Wool cloak"][i])
+		if not plain in player.items:
+			player.items.push_front(plain)
+	world["overhead"]=true
+	player.pos=Vector2(1235,1010)
+	player.dog=Vector2(1150,1030)
+	Pets.book(self)
 	refill()
 	if empty:
 		town.clear_land()
@@ -95,17 +112,54 @@ func learn(skill: String) -> bool:
 			return true
 	return false
 
+func cost(item:String) -> Array:
+	return PRICES.get(GEAR[item][2],[])
+
 func equip(item: String) -> bool:
 	if not GEAR.has(item):
 		return false
 	if not item in player.items:
-		if item in ["Sunbreaker","Dragon coat"] or town.gold<25 or town.stock.iron<3:
+		var price:=cost(item)
+		if price.is_empty() or town.gold<price[0] or town.wood<price[1] or town.stock.iron<price[2] or town.stock.metal<price[3]:
 			return false
-		town.gold-=25
-		town.stock.iron-=3
+		if GEAR[item][2]=="smith" and town.level("Forge")==0:
+			return false
+		town.gold-=price[0]
+		town.wood-=price[1]
+		town.stock.iron-=price[2]
+		town.stock.metal-=price[3]
 		player.items.append(item)
-	player.gear[int(item in ["Wool cloak","Mail","Dragon coat"])]=item
+	player.gear[int(item in ARMOR)]=item
 	return true
+
+## 0 peasant, 1 settler, 2 founder, 3 reeve, 4 baron, 5 king
+func standing() -> int:
+	if town.bare:
+		return 1 if town.level("House") else 0
+	if town.level("Castle"):
+		return 5 if town.people.size()>=12 or town.level("Castle")>=2 else 4
+	return 3 if town.level("Town hall") else 2
+
+func title() -> String:
+	return [["Peasant","Settler","Founder","Reeve","Baron","King"],["Peasant","Settler","Founder","Reeve","Baroness","Queen"]][court.state.portrait][standing()]
+
+## A step up comes with something to wear.
+func rise():
+	var n:=standing()
+	if n<=int(world.get("standing",0)):
+		return
+	world["standing"]=n
+	if n>0:
+		town.record("%s is now called %s."%[court.state.name,title().to_lower()])
+		world["risen"]=title()
+	for step in [[2,"Founder's mantle"],[5,"Royal robes"]]:
+		if n>=step[0] and not step[1] in player.items:
+			player.items.append(step[1])
+			if GEAR[player.gear[1]][1]<=2:
+				player.gear[1]=step[1]
+
+func pet_stage(name:String) -> int:
+	return Pets.stage(self,name)
 
 func tend(play: bool) -> bool:
 	var hour: int=town.day*24+town.hour
@@ -126,6 +180,8 @@ func gather(resource: String) -> int:
 	if not resource in ["wood","stone","food"]:
 		return 0
 	var count:=6+(4 if "Forager" in player.skills else 0)
+	count+=2 if (resource=="wood" and Pets.has(self,"Bramble")) or (resource=="stone" and Pets.has(self,"Sky")) else 0
+	count+=1 if resource=="food" and Pets.has(self,"Marmalade") else 0
 	town.set(resource,town.get(resource)+count)
 	player.gathered+=1
 	if player.bond>=50 and player.gathered%4==0:
@@ -186,8 +242,8 @@ func travel(i: int) -> bool:
 		town.food-=price
 	world.place=i
 	var place: Dictionary=world.regions[i]
-	player.pos=Vector2(480,532)
-	player.dog=Vector2(404,548)
+	player.pos=Vector2(330,540) if i else Vector2(300,935)
+	player.dog=Vector2(260,556) if i else Vector2(240,950)
 	if not place.seen:
 		place.seen=true
 		gain(15)
@@ -228,10 +284,12 @@ func settle_in():
 		town.gold+=40
 		gain(20)
 		town.record("Clover Hollow has a name on the map. The first taxes came to 40 gold.")
+		Pets.meet(self,"Marmalade")
 
 func advance():
 	town.advance()
 	settle_in()
+	rise()
 	if town.hour==0:
 		world.year=1+town.day/12
 		world.merchant=town.day%4==1

@@ -22,6 +22,13 @@ const PARTS={"logo":[3,3,845,456],"panel":[1162,3,288,288],"ribbon":[3,1881,484,
 	"autumn":[944,576,355,337],"moon":[587,923,265,267],"crane":[574,3,221,446],"fence":[163,1949,305,87],
 	"fly":[541,2041,89,70],"wing":[634,2041,89,70],"boom":[1125,923,261,258],"puff":[1043,1949,94,81],
 	"flowers":[3,1949,156,88],"bush":[591,1949,148,85],"snow":[895,1949,144,83]}
+const WEAR=preload("res://art/wear.webp")
+const HAND=preload("res://art/hand.webp")
+const FURNITURE=preload("res://art/dungeon.webp")
+const GLOW=preload("res://art/glow.png")
+const TOOLS=["stick","oak","iron","sun","axe","pick","hammer","hoe","basket","ball","bone","staff","wheat","sack","rod","egg","crop0","crop1","crop2","star","broom","net"]
+const PIECES=["pillar","broken","torch","brazier","bones","skull","web","crystal","ember","shroom","barrel","crate","coffin","statue","altar","gold","bars","chain","banner","door","urn","spikes","lily","throne","moss","rock","stal","campfire"]
+const BLADES={"Walking stick":"stick","Oak blade":"oak","Iron blade":"iron","Sunbreaker":"sun"}
 var cache:={}
 
 func cut(key:String, texture:Texture2D, rect:Rect2):
@@ -75,3 +82,24 @@ func dog(pose:String, elapsed:float):
 		"Eating": id=11
 		_: id=14 if fmod(elapsed,8.0)<0.6 else 9
 	return cut("dog%d"%id,preload("res://art/dante.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
+
+func tool(key:String):
+	var id:=TOOLS.find(key)
+	return cut("t"+key,HAND,Rect2(id%5*204,id/5*204,200,200))
+
+func piece(key:String):
+	var id:=PIECES.find(key)
+	return cut("p"+key,FURNITURE,Rect2(id%8*256+1,id/8*256+1,254,254))
+
+## The ruler as dressed right now.
+func ruler(c):
+	return outfit(c.court.state.portrait,c.player.gear[1])
+
+func outfit(portrait:int, armor:String):
+	var id: int=["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"].find(armor)+portrait*8
+	return cut("w%d"%id,WEAR,Rect2(id%4*256+1,id/4*256+1,254,254))
+
+func room(kind:String):
+	if not cache.has("room"+kind):
+		cache["room"+kind]=load("res://art/room_%s.webp"%kind)
+	return cache["room"+kind]

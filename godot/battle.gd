@@ -16,15 +16,24 @@ var marks: Array = []
 var morale := 80
 var terrain := ""
 var serial := 0
+const Pets=preload("res://pets.gd")
+## The ground a fight may use. Nobody stands in the scenery.
+const TOP:=452.0
+const LOW:=584.0
+const SWING:=0.5
+## Only for the picture on screen. Never saved.
+var events: Array=[]
+var pet_wait:={}
+var ward:=0.0
 
 func spawn(side:int, title:String, art:int, hp:int, hit:int, reach:int, speed:int, role:String, index:int=-1):
 	var n:=0
 	for f in fighters:
 		if f.side==side:
 			n+=1
-	var at:=Vector2((245-n/4*43) if side==0 else (953+n/4*46),354+(n%4)*72)
+	var at:=Vector2((245-n/4*43) if side==0 else (953+n/4*46),TOP+12+(n%4)*38)
 	if role=="ruler":
-		at=Vector2(330,508)
+		at=Vector2(345,528)
 	serial+=1
 	fighters.append({"side":side,"name":title,"art":art,"hp":hp,"max":hp,"hit":hit,"reach":reach,
 		"speed":speed,"role":role,"index":index,"id":serial,"at":at,"delay":(n%3)*0.18,"hurt":0.0,
@@ -44,13 +53,22 @@ func begin(c, mission:String, rival:int=-1):
 	fighters.clear()
 	missiles.clear()
 	marks.clear()
+	events.clear()
+	pet_wait.clear()
+	ward=0
+	target=Vector2(585,528)
 	morale=c.world.morale
 	var region: Dictionary=c.world.regions[c.world.place]
 	terrain=region.biome
 	var blade: int=c.GEAR[c.player.gear[0]][0]
-	spawn(0,c.court.state.name,c.court.state.portrait,c.player.hp,13+blade+c.player.level*2,78,150,"ruler")
+	spawn(0,c.court.state.name,c.court.state.portrait,c.player.hp,13+blade+c.player.level*2+(2 if Pets.has(c,"Ash") else 0),78,150,"ruler")
 	if c.player.loyalty>=30:
-		spawn(0,"Dante",2,55,4+c.player.bond/10,54,160,"dog")
+		var stats:=Pets.fighter(c,"Dante")
+		spawn(0,"Dante",2,stats[0],stats[1],54,160,"dog")
+	for name in Pets.party(c):
+		if name!="Dante":
+			var stats:=Pets.fighter(c,name)
+			spawn(0,name,Pets.KINDS[name].art,stats[0],stats[1],64,140,"pet")
 	for i in c.heroes.roster.size():
 		var h: Dictionary=c.heroes.roster[i]
 		if not h.party or h.fate!="Active" or h.hp<=0:
@@ -79,7 +97,7 @@ func begin(c, mission:String, rival:int=-1):
 			fighter.at.x=310-absf(lane-1.5)*68-ranks/4*54
 		elif c.world.formation=="Shield":
 			fighter.at.x=288-ranks/4*49 if fighter.reach<100 else 96
-		fighter.at.y=340+lane*80
+		fighter.at.y=TOP+10+lane*38
 		ranks+=1
 	if c.town.level("Watchtower") and c.world.place==0:
 		spawn(0,"Watch",13,70,12,435,0,"tower")
@@ -112,9 +130,9 @@ func command(c, action:String) -> bool:
 		"Retreat":
 			finish(c,false)
 		"Starfall":
-			if cooldown>0 or c.town.stock.mana<10:
+			if cooldown>0 or c.town.stock.mana<star_cost(c):
 				return false
-			c.town.stock.mana-=10
+			c.town.stock.mana-=star_cost(c)
 			cooldown=4
 			for f in fighters:
 				if f.side==1 and f.hp>0:
@@ -122,22 +140,91 @@ func command(c, action:String) -> bool:
 					if "Wildfire" in c.player.skills:
 						f.burn=4
 			sound="spell"
+			events.append(["cast",fighters[0].at])
 		"Dodge":
 			if roll>0:
 				return false
 			roll=1.5
-			fighters[0].at.x=maxf(80,fighters[0].at.x-105)
+			events.append(["dust",fighters[0].at])
+			fighters[0]["dash"]=0.24
+		"Pet Dante","Pet friend":
+			return pet_move(c,Pets.party(c)[0 if action=="Pet Dante" else -1])
 		"Advance","Hold","Charge","Rally":
 			if action=="Rally":
 				if c.town.food<5:
 					return false
 				c.town.food-=5
 				morale=mini(100,morale+20)
+				events.append(["cheer",fighters[0].at])
 				order="Advance"
 			else:
 				order=action
 		_:
 			return false
+	return true
+
+func star_cost(c) -> int:
+	return 6 if Pets.has(c,"Cinder") else 10
+
+func pet_ready(c, name:String) -> bool:
+	if pet_wait.get(name,0.0)>0 or Pets.ability(c,name).is_empty():
+		return false
+	for f in fighters:
+		if f.name==name and f.hp>0:
+			return true
+	return false
+
+## The move you picked for a pet. Stronger as it grows.
+func pet_move(c, name:String) -> bool:
+	if not pet_ready(c,name):
+		return false
+	var skill:=Pets.ability(c,name)
+	var me: Dictionary
+	for f in fighters:
+		if f.name==name and f.hp>0:
+			me=f
+	var power: float=skill[3]*(1.0+0.3*Pets.stage(c,name))
+	pet_wait[name]=9.0
+	me["swing"]=SWING
+	events.append(["shout",me.at,skill[0]])
+	var foes:=fighters.filter(func(f):return f.side==1 and f.hp>0)
+	foes.sort_custom(func(a,b):return me.at.distance_squared_to(a.at)<me.at.distance_squared_to(b.at))
+	match skill[2]:
+		"stun":
+			for f in foes:
+				f.delay=maxf(f.delay,0)+skill[3]
+				f.erase("blow")
+				events.append(["stun",f.at])
+		"guard":
+			ward=power
+			events.append(["ward",fighters[0].at])
+		"heal":
+			fighters[0].hp=mini(fighters[0].max,fighters[0].hp+roundi(power))
+			morale=mini(100,morale+10)
+			events.append(["heal",fighters[0].at])
+		"morale":
+			morale=mini(100,morale+roundi(power))
+			events.append(["cheer",me.at])
+		"strike":
+			if foes:
+				events.append(["leap",me.at,foes[0].at,me.id])
+				wound(foes[0],roundi(power))
+		"burn":
+			if foes:
+				foes[0].burn=5
+				events.append(["fire",foes[0].at])
+				wound(foes[0],roundi(power))
+		"push":
+			for f in foes:
+				if f.role!="keep":
+					f.at.x=minf(1210,f.at.x+110)
+				events.append(["dust",f.at])
+				wound(f,roundi(power))
+		"wave":
+			for f in foes:
+				events.append(["fire" if name=="Cinder" else "burst",f.at])
+				wound(f,roundi(power))
+	sound="bark" if name=="Dante" else "crash"
 	return true
 
 func wound(f:Dictionary, amount:int):
@@ -146,8 +233,10 @@ func wound(f:Dictionary, amount:int):
 	f.hp=maxi(0,f.hp-amount)
 	f.hurt=0.19
 	marks.append({"at":f.at,"amount":amount,"life":0.6})
+	events.append(["hit",f.at,amount,f.side])
 	if f.hp==0:
-		f.fall=0.5
+		f.fall=0.9
+		events.append(["fall",f.at])
 		if f.side==0:
 			morale=maxi(0,morale-12)
 	sound="sword"+str(1+int(time*10)%3)
@@ -156,6 +245,11 @@ func step(c, dt:float):
 	if not active:
 		return
 	time+=dt
+	if time<0.8:          # both sides walk on before anybody swings
+		return
+	ward=maxf(0,ward-dt)
+	for name in pet_wait:
+		pet_wait[name]=maxf(0,pet_wait[name]-dt)
 	roll=maxf(0,roll-dt)
 	cooldown=maxf(0,cooldown-dt)
 	for i in range(marks.size()-1,-1,-1):
@@ -171,6 +265,10 @@ func step(c, dt:float):
 		f.moving=false
 		if f.hp<=0:
 			continue
+		f.at.y=clampf(f.at.y,TOP,LOW)
+		if f.get("dash",0.0)>0:
+			f["dash"]=maxf(0,f.dash-dt)
+			f.at.x=maxf(80,f.at.x-105*dt/0.24)
 		alive[f.side]+=1
 		f.delay-=dt
 		var near={}
@@ -184,7 +282,26 @@ func step(c, dt:float):
 				near=e
 		if near.is_empty():
 			continue
+		if absf(near.at.x-f.at.x)>6:
+			f["face"]=signf(near.at.x-f.at.x)
+		# Nobody stands inside anybody else.
+		for other in fighters:
+			if other.id!=f.id and other.hp>0 and f.speed>0:
+				var gap: Vector2=f.at-other.at
+				var room:=118.0 if other.role in ["boss","keep"] else (86.0 if other.side==f.side else 56.0)
+				if absf(gap.x)<room and absf(gap.y)<27:
+					var push:=signf(gap.x) if absf(gap.x)>1 else (1.0 if f.id>other.id else -1.0)
+					f.at.x=clampf(f.at.x+push*dt*52,60,1215)
+					f.at.y=clampf(f.at.y+(signf(gap.y) if absf(gap.y)>1 else (1.0 if f.id>other.id else -1.0))*dt*34,TOP,LOW)
+		if f.has("blow"):
+			if f.swing<=SWING*0.5:
+				land(c,f)
+			continue
+		if f.swing>0:
+			continue
 		if f.role=="ruler" and order=="Move" and f.at.distance_to(target)>6:
+			if absf(target.x-f.at.x)>6:
+				f["face"]=signf(target.x-f.at.x)
 			f.at=f.at.move_toward(target,dt*230)
 			f.moving=true
 			continue
@@ -197,9 +314,9 @@ func step(c, dt:float):
 					speed=62.0
 				var step_to: Vector2=f.at.move_toward(near.at,speed*dt)
 				for friend in fighters:
-					if friend.id!=f.id and friend.side==f.side and friend.hp>0 and step_to.distance_squared_to(friend.at)<2200:
+					if friend.id!=f.id and friend.side==f.side and friend.hp>0 and step_to.distance_squared_to(friend.at)<4200:
 						step_to+=(step_to-friend.at).normalized()*dt*46
-				f.at=step_to.clamp(Vector2(55,310),Vector2(1220,583))
+				f.at=step_to.clamp(Vector2(55,TOP),Vector2(1220,LOW))
 				f.moving=true
 			continue
 		if f.delay>0:
@@ -210,7 +327,7 @@ func step(c, dt:float):
 			if f.hp==0:
 				continue
 		f.delay=1.35 if f.reach>100 else 0.94
-		f.swing=0.32
+		f.swing=SWING
 		var power: int=f.hit
 		if f.side==0:
 			if morale<30:
@@ -271,11 +388,9 @@ func step(c, dt:float):
 					wound(f,5)
 		if terrain=="Forest" and f.type=="Pierce":
 			power/=2
-		if f.reach>100:
-			sound="spell" if f.type=="Magic" else "arrow"
-			missiles.append({"from":f.at-Vector2(0,42),"to":near.id,"damage":maxi(1,power),"magic":f.type=="Magic"})
-		else:
-			wound(near,maxi(1,power))
+		if f.side==1 and near.role=="ruler" and ward>0:
+			power/=3
+		f["blow"]=[near.id,maxi(1,power)]
 	for code in summons:
 		spawn(0,"Familiar",code,35,8,64,128,"summon")
 	for i in range(missiles.size()-1,-1,-1):
@@ -292,6 +407,19 @@ func step(c, dt:float):
 		finish(c,false)
 	elif alive[1]==0:
 		finish(c,true)
+
+## The wind-up is over. The arrow leaves, or the blade arrives.
+func land(c, f:Dictionary):
+	var blow: Array=f.blow
+	f.erase("blow")
+	for foe in fighters:
+		if foe.id!=blow[0] or foe.hp<=0:
+			continue
+		if f.reach>100:
+			sound="spell" if f.type=="Magic" else "arrow"
+			missiles.append({"from":f.at-Vector2(0,42),"to":foe.id,"damage":blow[1],"magic":f.type=="Magic"})
+		else:
+			wound(foe,blow[1])
 
 func finish(c, won:bool):
 	active=false
@@ -348,6 +476,14 @@ func finish(c, won:bool):
 		if c.world.army_xp%3==0:
 			c.world.rank=mini(10,c.world.rank+1)
 		c.gain(45)
+		for name in Pets.party(c):
+			if Pets.train(c,name,24+6*c.world.regions[c.world.place].depth):
+				c.world["grew"]=name
+			if name!="Dante" or c.player.loyalty>=30:
+				Pets.befriend(c,name,2)
+		var here: String=c.world.regions[c.world.place].biome
+		if c.world.place!=0 and kind in ["Explore","Boss"] and Pets.FOUND.has(here) and Pets.meet(c,Pets.FOUND[here]):
+			c.world["found"]=Pets.FOUND[here]
 		c.town.gold+=35
 		c.town.stock.leather+=2
 		if kind in ["Explore","Boss"]:

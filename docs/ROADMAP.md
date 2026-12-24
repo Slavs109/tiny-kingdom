@@ -4,21 +4,21 @@ Measured against the expansion brief. **Tested** means automated tests cover it.
 
 | # | Brief | State | What is missing |
 | --- | --- | --- | --- |
-| 3 | Art direction | Partly | Figures are single drawings that rock, lean and squash. No separate faces, hair or clothing parts |
-| 4 | Walkable town | Partly | Walking, gathering, talking and wild regions work. No building interiors, no obstacles to walk around |
+| 3 | Art direction | Partly | Figures bend, step, wind up and strike from single paintings. Separate faces and expressions are still missing |
+| 4 | Walkable town | Tested, partly | Town seen from above with roads, drag, pinch and a whole-valley view. Dungeons have interiors; houses do not |
 | 5 | Citizens with their own lives | Tested, partly | Work, marriage, children, aging, death, moving away. They do not yet buy property or found their own businesses |
 | 6 | Relationships | Tested, partly | Friendship, feuds, marriage, memories. Rumors do not spread or change yet |
-| 7 | Dialogue | Tested | About 150 lines chosen by job, nature, mood, season, war, taxes, family and gifts |
-| 8 | Animals and pets | Partly | Dante bonds, fetches, joins fights. No breeds, breeding or wildlife simulation |
+| 7 | Dialogue | Tested | Branching talks: six topics, three tones, answers by nature, trust, mood and real events, with lasting effects. Neighbors also chat with each other in bubbles |
+| 8 | Animals and pets | Tested, partly | Six companions grow from baby to legend by fighting, with bonds and three abilities each. Farm animals and wildlife keep to their own places. No breeding |
 | 9 | Building | Tested | 24 buildings with materials, crews, time and upkeep. No free placement or decoration |
 | 10 | Economy | Tested, partly | Production chains, three firms, wages, food prices. No inflation or rent |
 | 11 | Law and morality | Partly | Taxes, law, crime, four factions. One legitimacy score, not a many-sided reputation |
 | 12 | Court | Partly | Factions, claims, mutiny, spies. No appointed ministers |
 | 13 | Dynasty | Tested | Marriage, heirs, succession, regents, rival claims |
 | 14, 15 | World and lore | Tested, partly | 20 seeded regions, three realms that trade and fight. Lore is thin |
-| 16, 17 | Heroes and classes | Tested, partly | 13 classes, 26 specializations, upkeep of weapons. No visual skill tree |
+| 16, 17 | Heroes and classes | Tested, partly | 13 classes, 26 specializations. The ruler starts as a peasant; rank and armor change how they look. Heroes do not change clothes yet. No visual skill tree |
 | 18, 19 | Magic, alchemy, items | Partly | Mana, spells, enchantments. No potions or crafting table |
-| 20 | Combat | Tested | Real-time field battles with nine unit types, formations and orders, plus turn-based duels |
+| 20 | Combat | Tested | Real-time field battles on the ground of the place, with wind-up, impact and pet abilities, plus animated turn-based duels |
 | 21 | Monster contracts | Planned | |
 | 22 | Quests | Partly | Petitions and a royal trail. No many-step quests |
 | 24 | Storytellers | Tested | All six, 20 events, two answers each |

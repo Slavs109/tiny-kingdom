@@ -26,6 +26,37 @@ func tap(x:float, y:float):
 		await process_frame
 	await create_timer(0.22).timeout
 
+## A place on the map, wherever the view happens to be.
+func touch_map(at:Vector2):
+	w.stage.follow=true
+	for i in 200:
+		var on: Vector2=w.stage.to_screen(at)
+		if Rect2(60,170,1160,420).has_point(on): break
+		w.stage.follow=false
+		w.stage.camera=w.stage.clamp_view(w.stage.camera.move_toward(at,30))
+		await process_frame
+	var pt: Vector2=w.stage.to_screen(at)+w.stage.position
+	await tap(pt.x/12.8,pt.y/7.2)
+
+func drag(a:Vector2, b:Vector2):
+	var input:=InputEventMouseButton.new()
+	input.button_index=MOUSE_BUTTON_LEFT
+	input.position=a
+	input.pressed=true
+	root.push_input(input,true)
+	for i in 10:
+		var move:=InputEventMouseMotion.new()
+		move.position=a.lerp(b,(i+1)/10.0)
+		move.relative=(b-a)/10
+		move.button_mask=MOUSE_BUTTON_MASK_LEFT
+		root.push_input(move,true)
+		await process_frame
+	var up:=InputEventMouseButton.new()
+	up.button_index=MOUSE_BUTTON_LEFT
+	up.position=b
+	root.push_input(up,true)
+	await process_frame
+
 func press(title:String):
 	if not w.book.menu_buttons.has(title):
 		expect(false,"Missing button "+title)
@@ -62,14 +93,14 @@ func start():
 	expect(c.town.projects.is_empty(),"Not without wood")
 	await press("Back")
 	await press("Back")
-	for spot in [[8,45],[8,45],[8,45],[75,55],[89,55],[89,55],[89,55]]:
+	for what in ["wood","wood","wood","stone","food","food","food"]:
 		var had: int=c.player.gathered
-		await tap(spot[0],spot[1])
-		for i in 90:
+		await touch_map(w.stage.town.GATHER[what]-Vector2(0,56))
+		for i in 110:
 			if c.player.gathered>had:
 				break
 			await create_timer(0.1).timeout
-		expect(c.player.gathered==had+1,"Gathered at %d"%spot[0])
+		expect(c.player.gathered==had+1,"Gathered "+what)
 	await tap(8,92)
 	await press("Build  •  14w 6s")
 	await press("Begin construction")
@@ -89,17 +120,42 @@ func start():
 	c.town.stone=60
 	c.town.food=100
 	c.player.gathered=0
-	w.destination=c.player.pos
-	await tap(67,78)
-	await create_timer(1.3).timeout
-	expect(c.player.pos.x>800,"Ruler moved")
+	var from: Vector2=c.player.pos
+	await touch_map(Vector2(1285,1010))
+	await create_timer(1.6).timeout
+	expect(c.player.pos.distance_to(from)>60,"Ruler moved")
+	var view: Vector2=w.stage.camera
+	await drag(Vector2(700,300),Vector2(480,300))
+	expect(w.stage.camera.distance_to(view)>60 and not w.stage.follow,"Dragging looks around")
+	await press("Map")
+	await create_timer(1.2).timeout
+	expect(w.stage.magnify<0.8,"Whole valley")
+	await press("Map")
+	await create_timer(1.2).timeout
 	await tap(85,7)
-	await tap(34,50)
-	expect(c.player.bond==30,"Played with Dante")
-	await tap(83,14)
-	await tap(8,45)
-	await create_timer(4.5).timeout
-	expect(c.player.gathered==1,"Gather wood")
+	expect(w.book.page=="Dante","Companions")
+	await press("Play fetch")
+	expect(c.player.bond==30 and w.book.page=="" and not w.stage.fetch.is_empty(),"Fetch is played out in the world")
+	await create_timer(6).timeout
+	expect(w.stage.fetch.is_empty(),"Dante brought it back")
+	w.meet(0)
+	await create_timer(1.5).timeout
+	expect(w.book.page=="Audience","Talking")
+	var trust: int=c.town.people[0].trust
+	await press("How are you, really?")
+	await create_timer(0.4).timeout
+	expect(w.book.menu_buttons.size()==4,"Three answers and a way out")
+	for title in w.book.menu_buttons.keys():
+		if title!="Let's talk about something else.":
+			await press(title)
+			break
+	expect(c.town.people[0].trust!=trust and "mood" in c.town.people[0].talked,"Words had an effect")
+	await press("Goodbye.")
+	expect(w.book.page=="","Conversation over")
+	var had_: int=c.player.gathered
+	await touch_map(w.stage.town.GATHER.wood-Vector2(0,56))
+	await create_timer(7).timeout
+	expect(c.player.gathered==had_+1,"Gather wood")
 	await tap(8,92)
 	await tap(74,36)
 	expect(w.book.page=="Site" and w.book.kind=="Farm","Upgrade card")
@@ -134,7 +190,7 @@ func start():
 	await press("Fight a patrol")
 	expect(c.battle.active,"Entered battle")
 	await press("Starfall")
-	await create_timer(10).timeout
+	await create_timer(16).timeout
 	expect(not c.battle.active and c.world.won==1,"Won battle")
 	await press("Journal")
 	await press("Quests")

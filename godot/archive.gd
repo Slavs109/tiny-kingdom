@@ -103,6 +103,8 @@ func valid(d) -> bool:
 			return false
 		if choice.type=="prophecy" and not choice.get("witness") is String:
 			return false
+	if d.world.has("pets") and not Campaign.Pets.valid(d.world.pets):
+		return false
 	for child in d.court.state.heirs+d.court.state.claims:
 		if not child is Dictionary or not structure(child,{"name":"","age":0}):
 			return false
@@ -208,6 +210,7 @@ func restore(slot:int, catch_up:=true):
 				else:
 					c.get(group).set(key,d[group][key])
 		c.town.bare=d.world.get("bare",false)==true
+		upgrade(c)
 		c.town.rng.state=d.random[0]
 		c.director.rng.state=d.random[1]
 		c.slot=slot
@@ -217,6 +220,18 @@ func restore(slot:int, catch_up:=true):
 		return c
 	message="Cannot read this save. Original files are untouched."
 	return null
+
+## Saves from before the town was seen from above.
+func upgrade(c):
+	c.Pets.book(c)
+	if c.world.get("overhead",false):
+		return
+	c.world["overhead"]=true
+	if c.world.place==0:
+		c.player.pos=Vector2(1235,1010)
+		c.player.dog=Vector2(1150,1030)
+	c.rise()
+	c.world.erase("risen")
 
 func legacy_android() -> String:
 	return ProjectSettings.globalize_path("user://").simplify_path().get_base_dir().path_join("shared_prefs/kingdom.xml")
@@ -256,6 +271,7 @@ func migrate_xml(file: String):
 	c.quests.quests.clear()
 	c.quests.last_day=-1
 	c.quests.advance(c.town,c.court)
+	upgrade(c)
 	return c
 
 func migrate_v1():
@@ -320,6 +336,7 @@ func migrate_v1():
 				c.get(group).set(key,d[group][key])
 	c.town.rng.state=d.random[0]
 	c.director.rng.state=d.random[1]
+	upgrade(c)
 	return c
 
 func retire(slot:int) -> bool:

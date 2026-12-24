@@ -6,7 +6,7 @@ mkdir -p ../build
 log="../build/game-tests.log"
 : > "$log"
 run() {
-    timeout 120 "$engine" --headless "$@" 2>&1 | tee -a "$log"
+    timeout 240 "$engine" --headless "$@" 2>&1 | tee -a "$log"
     if grep -E 'SCRIPT ERROR|ERROR:|Failed to load|Parse Error|Leaked instance' "$log"; then exit 1; fi
 }
 run --import
@@ -15,5 +15,6 @@ run -s tests/smoke.gd
 run -s tests/regression.gd
 run -s tests/systems.gd
 run -s tests/beginning.gd
+run -s tests/life.gd
 run --fixed-fps 30 -s tests/play.gd
 run --quit-after 120

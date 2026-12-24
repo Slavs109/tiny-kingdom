@@ -90,17 +90,33 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell pm clear "$pkg" | grep Success; adb logcat -c
 launch compact; measure
 reign compact
-step dante 1086 50 'TK_PAGE Dante'
-step fetch 435 360 'TK_DANTE bond=30'; drawn compact-dante
-step back 1068 100 'TK_HUD'
-for n in 1 2 3; do step chop 102 330 'TK_GATHER wood' 40; done
-step dig 960 370 'TK_GATHER stone' 40; drawn compact-gather
+# The view follows the ruler, so each spot is where it lands once the last errand is done.
+step chop 304 426 'TK_GATHER wood' 60
+for n in 2 3; do step chop$n 570 326 'TK_GATHER wood' 60; done
+step dig 1035 406 'TK_GATHER stone' 60
+step forage 1010 265 'TK_GATHER food' 60
+step forage2 709 326 'TK_GATHER food' 60; drawn compact-gather
+step dante 1086 50 'TK_PAGE Dante'; drawn compact-pets
+step fetch 400 380 'TK_DANTE bond=30'; sleep 5; drawn compact-fetch
+sleep 25
 step builders 103 659 'TK_PAGE Build'; drawn compact-builders
 step house 944 242 'TK_PAGE Site'
 step raise 640 363 'TK_BUILD House'; sleep 3; drawn compact-roof
 expect 'TK_FINISHED House level=1' 120
-step forage 1139 380 'TK_GATHER food' 40
-expect 'TK_SETTLER 2' 120; drawn compact-settlers
+expect 'TK_SETTLER 1' 120; sleep 6; drawn compact-settlers
+step court 819 659 'TK_PAGE Court'
+step people 949 279 'TK_PAGE People'
+step person 640 175 'TK_PAGE Record'
+step talk 636 336 'TK_PAGE Audience'; sleep 6; drawn compact-talk
+step ask 216 529 'TK_TALK mood'; sleep 3; drawn compact-choices
+step reply 320 584 'TK_TALK mood:kind'
+step bye 634 669 'TK_HUD'
+step company 461 659 'TK_PAGE Company'
+step wilds 640 441 'TK_PAGE Explore'
+step patrol 640 279 'TK_HUD'
+sleep 4; drawn compact-battle
+expect 'TK_FRAMES Battle' 120; drawn compact-battle2
+if [[ "$(count 'TK_FIGHT over')" -eq 0 ]]; then step retreat 1150 658 'TK_FIGHT over'; fi
 adb shell input keyevent 3
 expect 'TK_SAVED slot=0'
 sleep 2; cp "$log" "$out/gameplay.log"

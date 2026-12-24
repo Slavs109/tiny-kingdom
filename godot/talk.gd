@@ -1,0 +1,195 @@
+extends RefCounted
+## Conversations. A node is {say, face, options}; an option is [words, next node, tone].
+## What a person answers depends on who they are, how much they trust you and what has really happened to them.
+const Voices=preload("res://voices.gd")
+const TOPICS:=["mood","work","gossip","dream","favor","pet"]
+
+## How each nature takes each tone: trust won or lost, and what they say.
+const TAKES={
+	"Ambitious":{"kind":[3,"Kind words. I'll put them on the shelf, next to the plan."],"joke":[0,"Funny. I shall laugh when I'm somebody."],"firm":[5,"Straight to it. Good. That's how things get built."]},
+	"Sarcastic":{"kind":[1,"Careful. Keep that up and I'll start to believe you."],"joke":[7,"Ha! At last, somebody in charge with a sense of humor."],"firm":[-3,"Yes. Marvelous. I'll alert the turnips."]},
+	"Generous":{"kind":[6,"Oh, you dear thing. Here, have half my lunch."],"joke":[3,"You are silly. I needed that."],"firm":[-1,"No need to be sharp. Everyone's doing their best."]},
+	"Paranoid":{"kind":[1,"That's what they said last time. Who sent you?"],"joke":[-4,"Was that about me? It sounded like it was about me."],"firm":[4,"Plain talk. No smiling. I can work with that."]},
+	"Greedy":{"kind":[1,"Lovely. Does it come in silver?"],"joke":[3,"Ha! That one's free. The next joke, we split."],"firm":[2,"Fair. Terms are terms."]},
+	"Curious":{"kind":[4,"Nobody asks me that. Why did you ask me that? I love that you asked."],"joke":[4,"Wait, how does the joke work? No, don't tell me."],"firm":[1,"Noted. Literally. I've written it down."]}}
+const CHILD_TAKES={"kind":[5,"You're nice. You can be in my gang. It's me and a snail."],"joke":[7,"AGAIN! Do it again!"],"firm":[-3,"You sound like my mum."]}
+
+const MOOD={
+	"hungry":["My stomach's talking louder than I am. There's not much on the table.",["We'll share what there is. Nobody eats last.","kind"],["Have you tried chewing slower?","joke"],["The field needs hands. Then we eat.","firm"]],
+	"sick":["Truth is, I'm not well. The floor keeps leaning.",["Sit down. The work will wait for you.","kind"],["Blame the floor. I always do.","joke"],["Bed. Now. That isn't a suggestion.","firm"]],
+	"sad":["I've had better weeks. I've had better years, if I'm honest.",["You don't have to carry it alone.","kind"],["Come and watch me try to milk a sheep.","joke"],["Keep going. It turns. It always turns.","firm"]],
+	"happy":["Me? I'm wonderful! I sang at a goose. It sang back.",["It does me good to hear that.","kind"],["Was the goose any good?","joke"],["Then bottle it. Winter's coming.","firm"]],
+	"tax":["I'd be better with my money still in my pocket, since you ask.",["You're right. I'll look at the taxes.","kind"],["It's not gone. It's just visiting me.","joke"],["Walls cost money. So does bread.","firm"]],
+	"war":["I don't sleep much. Every cart sounds like soldiers.",["I'll stand at the gate myself if it comes to it.","kind"],["If they come, we'll release your cooking.","joke"],["Bar the door, keep a bucket full, and hold.","firm"]],
+	"feud":["I'd be fine if %s moved to the moon.",["Would it help if I sat you both down?","kind"],["The moon has standards.","joke"],["End it. The valley's too small for this.","firm"]],
+	"married":["%s and I are happy. Loud, but happy.",["Look after each other.","kind"],["Which of you is the loud one?","joke"],["Good. A home holds a town together.","firm"]],
+	"plain":["Oh, you know. Up with the hens, down with the sun, complaining in between.",["I'm glad you're here.","kind"],["The hens speak highly of you.","joke"],["Steady is good. Steady builds towns.","firm"]]}
+const WORK={
+	"Baker":["The oven has moods. I've named her Agnes. Agnes hates Tuesdays.","If I had a mill closer by, I'd have flour before I have opinions."],
+	"Innkeeper":["I pour, they talk, I forget. That's what they pay for.","The trick is to water the plants, not the ale. I mix them up."],
+	"Smith":["Listen to the ring of it. A good blade sings. A bad one sulks.","Bring me iron and coal and I'll make you something to be afraid of."],
+	"Healer":["Most of my trade is telling people to drink water and be nicer.","I walk the meadow at dawn. The herbs are easier to find before they wake up."],
+	"Merchant":["I buy a thing for one and sell it for two. I live on that one per cent.","Roads, that's what I need. Roads and people who can't count."],
+	"Scholar":["I'm writing the history of this place. So far it's mostly you, and mud.","There's writing on the old stones north of here. It says 'mind the step'."],
+	"Farmer":["You plant, you wait, you worry. Then you eat, and forget you worried.","The soil's good here. It ate my boot."],
+	"Lumberjack":["I thank each tree. It seems polite, considering.","Leave the old oaks. They remember things. And they're really hard."],
+	"Miner":["The hill gives, if you ask it with a pickaxe.","There's a seam down there that glows. I've decided not to know why."],
+	"Builder":["Foundations first. Everyone wants to talk about towers.","Every house I've built is still standing. The first one is standing in a pond."],
+	"Knight":["Mostly I stand. But I stand very well.","I train at dawn, when nobody can see me fall over."],
+	"Wizard":["Ninety parts reading, nine parts standing back, one part eyebrows.","The tower hums at night. I hum back. We're getting somewhere."],
+	"Settler":["I'll do whatever needs doing. I just need somebody to point.","I've dug, hauled and stacked. I'm hoping to be promoted to leaning."],
+	"Child":["I'm in charge of puddles.","I'm looking after a beetle. He's in charge of me."]}
+const AMBITION={
+	"Master a trade":"I want to be the best there ever was at what I do. Just once, I want somebody to say 'who made this?' and mean it.",
+	"Join the guard":"I want to stand on that gate in a proper helmet. I've been practising with a broom.",
+	"Build a family":"A table with too many chairs, and all of them full. That's all. That's everything."}
+const REPLIES=["Ha! True enough.","Keep your voice down.","You're not wrong.","I told you that. Tuesday.","Mm. And the goat?","Say that again, slower.","Not in front of the hens.","I'd pay to see it.","Don't let the baker hear you.","That explains the smell.","You always say that.","And did it? Did it float?"]
+const FAVORS=[["food",5,"My cupboard's down to a spoon. Could you spare five food?"],["wood",6,"The roof's letting the stars in. Six wood would see to it."],["stone",4,"My step's gone. Four stones and I'd stop falling out of my house."],["gold",8,"I owe eight gold to a man with a very patient face."]]
+
+static func tidy(line:String, c) -> String:
+	## Nobody calls a barefoot stranger "sire".
+	if c.standing()>=4:
+		return line
+	for pair in [["Your Majesty","friend"],[", sire",", friend"],["sire","friend"],["Are you a real king? Do a king.","Are you the one who built the house? Do a house."],["Long live the king.","Long live whoever you are."],["A royal visit.","A visit from the new neighbor."],["your reign","your plan"]]:
+		line=line.replace(pair[0],pair[1])
+	return line
+
+static func child(p:Dictionary) -> bool:
+	return p.age<16
+
+static func takes(p:Dictionary, tone:String) -> Array:
+	return CHILD_TAKES[tone] if child(p) else TAKES.get(p.trait,TAKES.Generous)[tone]
+
+static func today(p:Dictionary, c) -> Array:
+	var list=p.get("talked",[])
+	if not list is Array or list.is_empty() or not list[0] is int or list[0]!=c.town.day:
+		p["talked"]=[c.town.day]
+	return p.talked
+
+static func fresh(p:Dictionary, c, topic:String) -> bool:
+	return not topic in today(p,c)
+
+static func mood_key(p:Dictionary, c) -> String:
+	for m in Voices.moods(p,c):
+		if MOOD.has(m):
+			return m
+	return "plain"
+
+static func favor(p:Dictionary, c) -> Array:
+	return FAVORS[(absi(hash(p.name))+c.town.day)%FAVORS.size()]
+
+static func greeting(p:Dictionary, c, turn:int) -> String:
+	if p.trust<20:
+		return "Oh. It's you. Say what you came to say."
+	if today(p,c).size()>1:
+		return ["Back again?","Forgot something?","Still here! So am I."][absi(hash(p.name)+turn)%3]
+	return tidy(Voices.say(p,c,turn),c)
+
+static func hub(p:Dictionary, c) -> Array:
+	var out: Array=[]
+	out.append(["How are you, really?","mood",""])
+	out.append(["What are you working on?" if not child(p) else "What are you up to?","work",""])
+	if c.town.people.size()>1:
+		out.append(["What are people saying?","gossip",""])
+	if p.trust>=55 and not child(p):
+		out.append(["What do you dream about?","dream",""])
+	if not child(p):
+		out.append(["Do you need anything?","favor",""])
+	out.append(["Want to meet the dog?","pet",""])
+	return out
+
+## id is a topic, or "topic:tone" for an answer to it.
+static func node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
+	var parts:=id.split(":")
+	var topic:=parts[0]
+	if parts.size()==1:
+		match topic:
+			"mood":
+				if child(p):
+					return {"say":"I fell in the pond, then I did it again on purpose.","options":[["Are you warm enough?","mood:kind","kind"],["Did the pond say sorry?","mood:joke","joke"],["Stay out of the pond.","mood:firm","firm"]]}
+				var key:=mood_key(p,c)
+				var m: Array=MOOD[key]
+				var line: String=m[0]
+				if "%s" in line:
+					line=line%(p.get("partner","") if key=="married" else c.town.people[p.friend].name)
+				return {"say":line,"options":[[m[1][0],"mood:kind","kind"],[m[2][0],"mood:joke","joke"],[m[3][0],"mood:firm","firm"]]}
+			"work":
+				var lines: Array=WORK.get("Child" if child(p) else p.job,WORK.Settler)
+				return {"say":lines[(c.town.day+turn)%lines.size()],"options":[["That's fine work. Thank you.","work:kind","kind"],["And they let you do that indoors?","work:joke","joke"],["We need more of it, and sooner.","work:firm","firm"]]}
+			"gossip":
+				return {"say":rumor(p,c,turn),"options":[["Let's be gentle about it.","gossip:kind","kind"],["Tell it again, with voices.","gossip:joke","joke"],["Keep that to yourself.","gossip:firm","firm"]]}
+			"dream":
+				return {"say":AMBITION.get(p.ambition,AMBITION["Master a trade"]),"options":[["I'll help you get there.","dream:kind","kind"],["Will there be hats?","dream:joke","joke"],["Then earn it. I'll be watching.","dream:firm","firm"]]}
+			"favor":
+				var f:=favor(p,c)
+				if not fresh(p,c,"favor"):
+					return {"say":"You've done enough for one day. Go on, sit down somewhere.","options":[]}
+				return {"say":f[2],"options":[["Take it. (%d %s)"%[f[1],f[0]],"favor:give","kind"],["What would you do for it?","favor:trade","joke"],["Not today. I can't.","favor:no","firm"]]}
+			"pet":
+				var small: bool=c.pet_stage("Dante")<2
+				return {"say":"Oh! Oh, look at his little legs. May I?" if small else "He's grown! He looked right through me and saw a sausage.","options":[["Scratch behind the ears.","pet:kind","kind"],["Careful. He's a tax inspector.","pet:joke","joke"],["Dante. Sit. ...Dante.","pet:firm","firm"]]}
+	if topic=="favor":
+		match parts[1]:
+			"give": return {"say":"You mean it? You do. I won't forget this.","options":[]}
+			"broke": return {"say":"You haven't got it either, have you? Well. We're poor together, then.","options":[]}
+			"trade": return {"say":"I'd work the woodpile till dark. Or tell you who's been at the apples. Your pick.","options":[["Work the woodpile, then.","favor:give","kind"],["Just tell me about the apples.","gossip","joke"],["Neither. Go home and rest.","favor:no","firm"]]}
+			_: return {"say":"No, I understand. It was only a question.","options":[]}
+	return {"say":tidy(takes(p,parts[1])[1],c),"options":[]}
+
+static func rumor(p:Dictionary, c, turn:int) -> String:
+	var t=c.town
+	var out: Array=[]
+	var i: int=absi(hash(p.name)+t.day+turn*3)%t.people.size()
+	if t.people[i].name==p.name:
+		i=(i+1)%t.people.size()
+	var q: Dictionary=t.people[i]
+	if q.has("partner"): out.append("%s and %s were seen sharing one umbrella. It wasn't even raining."%[q.name,q.partner])
+	if q.get("feud",false): out.append("%s painted a rude picture on a fence. A very good likeness."%q.name)
+	if q.wealth>60: out.append("%s has a tin under the floor. Everyone knows. Nobody's said which board."%q.name)
+	if q.wealth<8 and q.age>=16: out.append("%s has been putting water in the soup. And then water in the water."%q.name)
+	if q.happiness<40: out.append("%s hasn't laughed since the thing with the ladder."%q.name)
+	if q.loyalty<30: out.append("Between us, %s has been asking how far it is to the next valley."%q.name)
+	if c.court.state.crimes>0: out.append("Somebody's been in the stores at night. I found a trail of crumbs and a very guilty hen.")
+	if c.world.won>0: out.append("They say you fought off something with teeth. In the version I heard, you had a bigger hat.")
+	if p.memories.size()>0 and not c.town.bare: out.append("You want my news? %s %s"%[p.name,p.memories.back()])
+	out.append("%s talks to the %s. I don't mind that. I mind that it answers."%[q.name,q.pet.to_lower()])
+	return out[(t.day+turn)%out.size()]
+
+## Applies what the words did. Returns [trust change, short note].
+static func effect(id:String, p:Dictionary, c) -> Array:
+	var parts:=id.split(":")
+	if parts.size()<2:
+		return [0,""]
+	var topic:=parts[0]
+	var before: int=p.trust
+	if topic=="favor":
+		if parts[1]!="give":
+			today(p,c).append("favor")
+			return [0,""]
+		var f:=favor(p,c)
+		if not fresh(p,c,"favor") or c.town.get(f[0])<f[1]:
+			return [0,"broke"]
+		today(p,c).append("favor")
+		c.town.set(f[0],c.town.get(f[0])-f[1])
+		p.trust=mini(100,p.trust+12)
+		p.happiness=mini(100,p.happiness+8)
+		p.loyalty=mini(100,p.loyalty+6)
+		c.town.remember(p,"was helped when it mattered.")
+		return [p.trust-before,"Trust +%d"%(p.trust-before)]
+	if not fresh(p,c,topic):
+		return [0,""]
+	today(p,c).append(topic)
+	var gain: int=takes(p,parts[1])[0]+(2 if topic=="dream" and gain_ok(parts[1]) else 0)
+	p.trust=clampi(p.trust+gain,0,100)
+	if topic=="mood" and gain>0:
+		p.happiness=mini(100,p.happiness+4)
+	if topic=="dream" and parts[1]=="kind":
+		c.town.remember(p,"told you a dream, and you promised to help.")
+	if topic=="pet":
+		c.player.bond=mini(100,c.player.bond+1)
+	if topic=="gossip" and parts[1]=="firm":
+		c.court.state.legitimacy=mini(100,c.court.state.legitimacy+1)
+	return [p.trust-before,("Trust %+d"%(p.trust-before)) if p.trust!=before else ""]
+
+static func gain_ok(tone:String) -> bool:
+	return tone!="joke"
