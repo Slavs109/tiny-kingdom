@@ -39,6 +39,13 @@ func spawn(side:int, title:String, art:int, hp:int, hit:int, reach:int, speed:in
 		"speed":speed,"role":role,"index":index,"id":serial,"at":at,"delay":(n%3)*0.18,"hurt":0.0,
 		"swing":0.0,"moving":false,"fall":0.0,"burn":0,"type":"Magic" if art in [14,44,19,22] else ("Pierce" if reach>100 else "Blade")})
 
+## Where the creatures of a chamber stand while they wait for you.
+static func post(i:int) -> Vector2:
+	return Vector2(845+i%3*58+i/3*178,472+i%3*52)
+
+static func waiting(c) -> int:
+	return 1+mini(5,c.world.place/4+c.world.regions[c.world.place].depth)
+
 func begin(c, mission:String, rival:int=-1):
 	if active:
 		return

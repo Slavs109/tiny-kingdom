@@ -6,16 +6,16 @@ const ROWS:=6
 # stride, step rate, lean, squash, nod, reach, sway, sway rate, tilt, hop
 const POSES={
 	"Idle":[0.0,0.0,0.0,1.0,0.0,0.0,0.018,2.2,0.0,0.0],
-	"Walking":[1.0,9.5,0.05,1.0,0.02,0.02,0.02,4.0,0.0,0.018],
-	"Running":[1.55,14.0,0.15,0.98,0.03,0.05,0.02,5.0,0.0,0.05],
-	"Riding":[0.0,0.0,0.07,0.97,0.03,0.05,0.03,9.0,0.0,0.03],
+	"Walking":[1.0,9.5,0.0,1.0,0.0,0.0,0.0,4.0,0.0,0.018],
+	"Running":[1.45,13.0,0.0,1.0,0.0,0.0,0.0,5.0,0.0,0.035],
+	"Riding":[0.0,0.0,0.0,0.98,0.0,0.0,0.0,9.0,0.0,0.03],
 	"Working":[0.0,0.0,0.08,0.98,0.05,0.06,0.10,5.2,0.0,0.0],
 	"Eating":[0.0,0.0,0.03,0.97,0.10,0.05,0.045,6.5,0.0,0.0],
 	"Talking":[0.0,0.0,0.03,1.0,0.03,0.05,0.05,5.0,0.0,0.0],
 	"Listening":[0.0,0.0,0.05,1.0,0.05,0.0,0.02,3.0,0.03,0.0],
 	"Reading":[0.0,0.0,0.02,0.98,0.09,0.02,0.02,1.7,0.0,0.0],
 	"Celebrating":[0.3,8.0,0.0,1.03,-0.06,0.09,0.06,9.0,0.0,0.17],
-	"Playing":[1.3,12.0,0.08,1.0,0.0,0.05,0.05,8.0,0.0,0.11],
+	"Playing":[1.3,12.0,0.0,1.0,0.0,0.0,0.0,8.0,0.0,0.11],
 	"Sad":[0.0,0.0,0.09,0.93,0.15,0.0,0.015,1.6,0.0,0.0],
 	"Sleeping":[0.0,0.0,0.0,0.80,0.12,0.0,0.03,1.5,0.0,0.0],
 	"Blocking":[0.0,0.0,-0.07,0.90,0.06,-0.04,0.015,3.0,0.0,0.0],
@@ -48,6 +48,12 @@ func tick(dt:float, time:float):
 
 func forget():
 	state.clear()
+
+## A new fight brings new soldiers. The ruler and the pets keep the pose they walked in with.
+func forget_soldiers():
+	for key in state.keys():
+		if str(key).begins_with("war"):
+			state.erase(key)
 
 func recall(key, face:float, pose:String) -> Dictionary:
 	if not state.has(key):

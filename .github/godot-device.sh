@@ -95,7 +95,9 @@ step chop 304 426 'TK_GATHER wood' 60
 for n in 2 3; do step chop$n 570 326 'TK_GATHER wood' 60; done
 step dig 1035 406 'TK_GATHER stone' 60
 step forage 1010 265 'TK_GATHER food' 60
-step forage2 709 326 'TK_GATHER food' 60; drawn compact-gather
+step forage2 709 326 'TK_GATHER food' 60
+sleep 3; drawn compact-gather
+step action 1166 512 'TK_GATHER food' 60
 step dante 1086 50 'TK_PAGE Dante'; drawn compact-pets
 step fetch 400 380 'TK_DANTE bond=30'; sleep 5; drawn compact-fetch
 sleep 25
@@ -113,9 +115,10 @@ step reply 320 584 'TK_TALK mood:kind'
 step bye 1052 669 'TK_HUD'
 step company 461 659 'TK_PAGE Company'
 step wilds 640 441 'TK_PAGE Explore'
-step patrol 640 279 'TK_HUD'
-sleep 4; drawn compact-battle
-expect 'TK_FIGHT over' 200; sleep 3; drawn compact-after-battle
+step patrol 640 279 'TK_FIGHT begin' 60
+expect 'TK_FIGHT over' 200; sleep 16; drawn compact-after-battle
+# The action button: whatever is in reach, or a friendly word that nothing is.
+adb shell input tap 1166 512; sleep 4; drawn compact-action
 adb shell input keyevent 3
 expect 'TK_SAVED slot=0'
 sleep 2; cp "$log" "$out/gameplay.log"

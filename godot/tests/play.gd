@@ -38,6 +38,110 @@ func touch_map(at:Vector2):
 	var pt: Vector2=w.stage.to_screen(at)+w.stage.position
 	await tap(pt.x/12.8,pt.y/7.2)
 
+func finger(id:int, at:Vector2, down:bool):
+	var e:=InputEventScreenTouch.new()
+	e.index=id
+	e.position=at
+	e.pressed=down
+	root.push_input(e,true)
+	await process_frame
+
+## Thumbs: walk with the joystick, work with the action button, both at once, then in and out of a dungeon.
+func thumbs(c):
+	w.joystick=true
+	w.book.show_page("")
+	c.player.pos=Vector2(1235,1010)
+	w.destination=c.player.pos
+	await create_timer(0.4).timeout
+	var pad: Transform2D=w.book.transform
+	var from: Vector2=c.player.pos
+	await finger(0,pad*w.STICK,true)
+	var move:=InputEventScreenDrag.new()
+	move.index=0
+	move.position=pad*(w.STICK+Vector2(-60,14))
+	root.push_input(move,true)
+	await create_timer(0.8).timeout
+	expect(c.player.pos.x<from.x-90,"Joystick walks")
+	c.player.pos=w.stage.town.GATHER.wood+Vector2(80,14)
+	await create_timer(0.1).timeout
+	var had: int=c.player.gathered
+	await finger(1,pad*w.ACT,true)
+	expect(w.doing=="wood","Second thumb works while the first holds the stick")
+	await finger(1,pad*w.ACT,false)
+	await finger(0,pad*w.STICK,false)
+	await create_timer(2.6).timeout
+	expect(c.player.gathered==had+1 and w.stick==Vector2.ZERO and not w.active_stick,"Chopped, and both thumbs let go")
+	var wild: Array=[]
+	for t in w.stage.town.trees:
+		if t[1]=="pine" and w.stage.grows(t) and t[0].x>200 and t[0].x<2000: wild=t
+	c.player.pos=wild[0]+Vector2(50,10)
+	w.destination=c.player.pos
+	await create_timer(0.3).timeout
+	expect(w.near.get("kind","")=="gather" and w.near.say=="Chop","Any tree can be chopped: "+str(w.near))
+	c.player.pos=Vector2(w.stage.town.river_x(700)-150,700)
+	w.destination=c.player.pos
+	await create_timer(0.3).timeout
+	expect(w.near.get("say","")=="Fish","The river can be fished: "+str(w.near))
+	had=c.player.gathered
+	w.act()
+	await create_timer(2.6).timeout
+	expect(c.player.gathered==had+1,"Caught something")
+	var home: int=c.world.place
+	for i in range(1,20):
+		if c.world.regions[i].site=="Dungeon": c.world.place=i
+	var r: Dictionary=c.world.regions[c.world.place]
+	r.depth=0
+	r.cleared=false
+	w.stage.home_view()
+	c.player.pos=Vector2(820,500)
+	w.destination=c.player.pos
+	w.book.show_page("")
+	await create_timer(0.3).timeout
+	expect(w.near.get("say","")=="Enter","At the gate: "+str(w.near))
+	w.act()
+	var dark:=0.0
+	var last:=0.0
+	var jump:=0.0
+	for i in 240:
+		await process_frame
+		var k: float=w.stage.cover()
+		dark=maxf(dark,k)
+		jump=maxf(jump,absf(k-last))
+		last=k
+		if w.stage.inside and w.stage.passing.is_empty(): break
+	expect(w.stage.inside and dark==1.0 and jump<0.35,"The light closes and opens smoothly (%.2f)"%jump)
+	await create_timer(1.5).timeout
+	expect(c.player.pos.x>200,"Walked in by himself")
+	c.player.pos=Vector2(720,540)
+	w.destination=c.player.pos
+	await create_timer(0.3).timeout
+	expect(w.near.get("say","")=="Fight","Face to face: "+str(w.near))
+	var stood: Vector2=c.player.pos
+	w.act()
+	await process_frame
+	expect(c.battle.active and c.battle.fighters[0].at.distance_to(stood)<2,"The fight starts where he stands")
+	for f in c.battle.fighters:
+		if f.side==1: f.hp=1
+	for i in 900:
+		await process_frame
+		if not c.battle.active: break
+	expect(not c.battle.active and r.depth==1 and w.stage.deeper() and not w.stage.guarded(),"Won: the way on is open")
+	await create_timer(2.4).timeout
+	c.player.pos=Vector2(1090,500)
+	w.destination=c.player.pos
+	w.act()
+	await create_timer(5).timeout
+	expect(w.stage.chamber==1 and w.stage.guarded(),"The next chamber")
+	c.player.pos=Vector2(120,510)
+	w.destination=c.player.pos
+	await create_timer(0.2).timeout
+	w.act()
+	await create_timer(4).timeout
+	expect(not w.stage.inside and c.player.pos.x>600,"Back in daylight")
+	c.world.place=home
+	w.stage.home_view()
+	w.joystick=false
+
 func drag(a:Vector2, b:Vector2):
 	var input:=InputEventMouseButton.new()
 	input.button_index=MOUSE_BUTTON_LEFT
@@ -188,6 +292,7 @@ func start():
 	await press("Back")
 	await press("Explore the wilds")
 	await press("Fight a patrol")
+	await create_timer(3.0).timeout
 	expect(c.battle.active,"Entered battle")
 	await press("Starfall")
 	await create_timer(16).timeout
@@ -196,6 +301,7 @@ func start():
 	await press("Quests")
 	await press("Deliver 10 stone   •   Earn 15 gold")
 	expect(c.quests.quests[0].status=="Completed","Petition")
+	await thumbs(c)
 	w.sound.shutdown()
 	for file in DirAccess.get_files_at(root_path):
 		DirAccess.remove_absolute(root_path.path_join(file))

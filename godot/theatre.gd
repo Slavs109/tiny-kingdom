@@ -40,9 +40,11 @@ var hold:=0.0
 var fetch:={}
 var inside:=false
 var chest:=0.0
-var fade:=0.0
-var fading:=0
-var fade_call:Callable
+var passing:={}             # a walk through a door: see passage()
+var base:=Vector2.ZERO
+var chamber:=0
+var flow:=false             # the fight began where everybody already stood
+var linger:=false           # the fight is over, but its last picture stays until the light closes
 var banner:=""
 var banner_time:=0.0
 var glory:=0.0
@@ -55,6 +57,7 @@ var smashed:={}
 const ROOMS={"Cave":"cavern","Dragon lair":"cavern","Dungeon":"crypt","Old keep":"crypt","Buried vault":"crypt","Ruins":"crypt","Lost temple":"temple","Sunken city":"temple","Fey court":"temple"}
 const LIGHT={"Volcano":Color(1.0,0.80,0.74),"Blight":Color(0.93,0.79,0.96),"Magic woods":Color(0.96,0.87,1.0),"Swamp":Color(0.84,0.94,0.90),"Desert":Color(1.0,0.96,0.86),"Snowlands":Color(0.90,0.96,1.0),"Mountains":Color(0.90,0.96,1.0)}
 const FLOOR=430.0
+const YIELD={"oak":"wood","pine":"wood","rocks":"stone","apple":"food","bush":"food"}
 
 func _ready():
 	glow=Node2D.new()
@@ -66,7 +69,7 @@ func _ready():
 	glow.draw.connect(draw_lamps)
 
 func over() -> bool:
-	return c!=null and not c.battle.active and c.world.place==0 and duel.is_empty()
+	return c!=null and not c.battle.active and not linger and c.world.place==0 and duel.is_empty()
 
 func ground(at:Vector2) -> Vector2:
 	return (at-center)/magnify+camera
@@ -86,6 +89,14 @@ func reset(world):
 	fetch={}
 	duel={}
 	inside=false
+	flow=false
+	linger=false
+	passing={}
+	scale=Vector2.ONE
+	position=base
+	if c:
+		chamber=clampi(c.world.regions[c.world.place].depth,0,2)
+		inside=c.battle.active and indoors()
 	smashed.clear()
 	hits.clear()
 	action_time=0
@@ -132,9 +143,78 @@ func perform(pose:String, with:String, seconds:float, at:Vector2):
 	target=at
 	struck=false
 
-func veil(then:Callable):
-	fade_call=then
-	fading=1
+## The light closes around somebody, the scene changes in the dark, and it opens again around them.
+const CLOSE:=0.62
+const OPEN:=0.80
+func passage(then:Callable, title:="", way:=""):
+	if not passing.is_empty():
+		return
+	passing={"t":0.0,"then":then,"title":title,"way":way,"hold":0.85 if title!="" else 0.18,"done":false,"at":middle()}
+
+## Where to look: the ruler's chest, on screen.
+func middle() -> Vector2:
+	if c==null:
+		return center
+	if c.battle.active or linger:
+		return (c.battle.fighters[0].at if c.battle.fighters else center)-Vector2(0,56)
+	return to_screen(c.player.pos-Vector2(0,56)) if over() else c.player.pos-Vector2(0,62)
+
+func ease_in(k:float) -> float:
+	return k*k*(3-2*k)
+
+## 0 open, 1 closed.
+func cover() -> float:
+	if passing.is_empty():
+		return 0.0
+	if passing.t<CLOSE:
+		return ease_in(passing.t/CLOSE)
+	if passing.t<CLOSE+passing.hold:
+		return 1.0
+	return 1.0-ease_in(clampf((passing.t-CLOSE-passing.hold)/OPEN,0,1))
+
+func pass_on(dt:float):
+	if passing.is_empty():
+		scale=Vector2.ONE
+		position=base
+		return
+	passing.t+=dt
+	if passing.t>=CLOSE and not passing.done:
+		passing.done=true
+		passing.way=""
+		if passing.then.is_valid():
+			passing.then.call()
+	if passing.t<CLOSE or passing.done:
+		var to:=middle()
+		passing.at=to if passing.t>=CLOSE else passing.at.lerp(to,1-exp(-8*dt))
+	if passing.t>=CLOSE+passing.hold+OPEN:
+		passing={}
+		scale=Vector2.ONE
+		position=base
+		return
+	# Lean in while it closes, settle back while it opens.
+	var z:=1.0+0.34*cover() if passing.t<CLOSE else (1.0 if passing.t<CLOSE+passing.hold else 1.0+0.22*cover())
+	scale=Vector2.ONE*z
+	position=base+passing.at*(1-z)
+
+func draw_passage():
+	var k:=cover()
+	var at: Vector2=passing.at
+	var far:=center.length()+margin.length()+240
+	var hole:=far*pow(1.0-k,1.7)
+	var dark:=Color(0.09,0.045,0.10)
+	if hole<4:
+		draw_rect(Rect2(-margin-Vector2(60,60),Vector2(1280,720)+margin*2+Vector2(120,120)),dark)
+	else:
+		var wide:=far*2.4
+		draw_arc(at,hole+wide/2,0,TAU,72,dark,wide)
+		for i in 7:                      # a soft edge, warm on the inside
+			draw_arc(at,hole-5-i*9,0,TAU,72,Color(dark.lerp(Color(0.55,0.24,0.10),i/9.0),0.62-i*0.085),10.5)
+	if passing.title!="" and passing.t>CLOSE:
+		var t: float=passing.t-CLOSE
+		var a:=clampf(t/0.3,0,1)*clampf((passing.hold+0.25-t)/0.3,0,1)
+		var w: float=art.TITLE.get_string_size(passing.title,HORIZONTAL_ALIGNMENT_LEFT,-1,54).x
+		word(passing.title,Vector2(640-w/2,372-10*(1-a)),54,Color("ffe6a0"),a)
+		draw_line(Vector2(640-w*0.5*a,396),Vector2(640+w*0.5*a,396),Color(0.88,0.62,0.26,a),4,true)
 
 func shout(text:String):
 	banner=text
@@ -162,16 +242,7 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	banner_time=maxf(0,banner_time-dt)
 	glory=maxf(0,glory-dt)
 	shake=move_toward(shake,0,dt*26)
-	if fading==1:
-		fade=minf(1,fade+dt*4.5)
-		if fade>=1:
-			fading=-1
-			if fade_call.is_valid():
-				fade_call.call()
-	elif fading==-1:
-		fade=maxf(0,fade-dt*3.2)
-		if fade<=0:
-			fading=0
+	pass_on(dt)
 	frame_time+=dt
 	if frozen and frame_time<0.066:
 		return
@@ -181,13 +252,10 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if c==null:
 		queue_redraw()
 		return
-	var fight: bool=c.battle.active
+	var fight: bool=c.battle.active or linger
 	if fight and not was_fight:
-		puppet.forget()
-		facing.clear()
+		puppet.forget_soldiers()
 		shout({"Boss":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
-	if was_fight and not fight:
-		puppet.forget()
 	was_fight=fight
 	if fight:
 		read_battle()
@@ -223,7 +291,7 @@ func walk(dt:float, destination:Vector2):
 	if action_time>0:
 		var beat:=fmod(action_time,0.62)
 		action_time=maxf(0,action_time-dt)
-		if tool in ["axe","pick","hammer","basket"]:
+		if tool in ["axe","pick","hammer","basket","rod"]:
 			look("ruler",target.x-p.pos.x)
 			if beat>0.26 and beat-dt<=0.26:
 				blow()
@@ -234,6 +302,9 @@ func blow():
 	if not game:
 		return
 	var kind: String={"axe":"wood","pick":"stone","basket":"leaf","hammer":"dust"}.get(tool,"dust")
+	if tool=="rod":
+		bits.append([target,Vector2.ZERO,0.5,0.5,"ring",54.0,0.0])
+		return
 	shakes[target]=elapsed
 	var at:=target+Vector2(0,-34)
 	for i in 7:
@@ -405,14 +476,27 @@ func lamp(at:Vector2, size:float, color:Color):
 	lamps.append([at,size,color])
 
 func draw_lamps():
+	# Lamps are added on top of everything, so the closing dark has to put them out itself.
+	var hole:=INF
+	if not passing.is_empty():
+		hole=(center.length()+margin.length()+240)*pow(1.0-cover(),1.7)
 	for l in lamps:
+		if hole<INF:
+			var lit:=clampf((hole-l[0].distance_to(passing.at))/70.0,0,1)
+			if lit<=0: continue
+			l[2].a*=lit
+			l[1]=minf(l[1],maxf(8,hole-l[0].distance_to(passing.at)))
 		glow.draw_texture_rect(art.GLOW,Rect2(l[0]-Vector2.ONE*l[1],Vector2.ONE*l[1]*2),false,l[2])
 
 func held(key:String, size:float, turn:float):
 	## Something in the working hand, swinging with the arm.
 	var tex=art.tool(key)
 	var angle: float=puppet.arm*signf(turn)+0.36      # the flip below mirrors the turn as well
-	draw_set_transform(puppet.hand,angle,Vector2(signf(turn),1))
+	var grip: Vector2=puppet.hand
+	if key=="stick" and absf(puppet.arm)<0.3:   # stood upright beside him, clear of his face
+		angle=0.10
+		grip.x+=size*0.07*signf(turn)
+	draw_set_transform(grip,angle,Vector2(signf(turn),1))
 	var k:=size*(0.62 if key in ["ball","bone","basket","sack"] else 0.74)
 	if key in ["ball","bone"]: k=size*0.27
 	if key in ["basket","sack"]: k=size*0.46
@@ -446,17 +530,19 @@ func _draw():
 		draw_title()
 	elif not duel.is_empty():
 		draw_duel(jolt)
-	elif c.battle.active:
+	elif c.battle.active or linger:
 		draw_fight(jolt)
 	elif c.world.place==0:
 		draw_town()
 	else:
 		draw_wild()
 	draw_marks()
+	if c and game and game.near and game.near.kind!="dog" and game.book.page=="" and passing.is_empty() and action_time<=0 and not c.battle.active and not linger:
+		pointer(game.near)
 	if banner_time>0 and selected<0:
 		draw_banner()
-	if fade>0:
-		draw_rect(Rect2(-margin-Vector2(20,20),Vector2(1280,720)+margin*2+Vector2(40,40)),Color(0.12,0.06,0.13,smoothstep(0,1,fade)))
+	if not passing.is_empty():
+		draw_passage()
 
 func draw_title():
 	backdrop("Grasslands",sin(elapsed*0.14)*6,Vector2.ZERO)
@@ -469,6 +555,16 @@ func draw_title():
 	puppet.draw(self,art.dog("Playing",elapsed),Vector2(395,600),96,"pup","Idle",1.0,Color.WHITE,0,0,1.0)
 	actor(art.outfit(1,"Patched shirt"),Vector2(1010,590),228,"her","Idle")
 	sprite(art.part("logo"),Vector2(645,316+sin(elapsed*1.7)*6),Vector2(495,267),sin(elapsed)*0.02)
+
+func pointer(n:Dictionary):
+	var at: Vector2=to_screen(n.at) if over() else n.at
+	var k:=magnify if over() else 1.0
+	draw_set_transform(at,0,Vector2(1,0.42))
+	draw_arc(Vector2.ZERO,(44+4*sin(elapsed*5))*k,0,TAU,40,Color(1,0.95,0.7,0.85),5,true)
+	draw_set_transform(at-Vector2(0,(n.tall+9*absf(sin(elapsed*4)))*k),0,Vector2.ONE)
+	draw_colored_polygon(PackedVector2Array([Vector2(-19,-20),Vector2(19,-20),Vector2(0,8)]),INK)
+	draw_colored_polygon(PackedVector2Array([Vector2(-12,-16),Vector2(12,-16),Vector2(0,2)]),Color("ffd15c"))
+	draw_set_transform(Vector2.ZERO)
 
 func draw_banner():
 	var t:=2.4-banner_time
@@ -541,7 +637,7 @@ func draw_town():
 	var line: Array=[]
 	for i in town.trees.size():
 		var t: Array=town.trees[i]
-		if near.has_point(t[0]) and (t[3]=="" or (not c.town.buildings.has(t[3]) and not c.town.projects.any(func(q):return q.kind==t[3]))):
+		if near.has_point(t[0]) and grows(t):
 			line.append([t[0].y,i,"tree"])
 	var n:=1000
 	for kind in town.plots:
@@ -666,8 +762,14 @@ func tree(m:Transform2D, i:int, season:String):
 	shade(at,size*0.36,0.34)
 	var bend: float=(sin(elapsed*1.15+t[0].x*0.011+t[0].y*0.006)*0.026+shiver(t[0]))*size
 	puppet.sway(self,art.part(kind),at+Vector2(0,size*0.07),Vector2(size,size),bend,ambient,1.0 if i%2 else -1.0)
+	if YIELD.has(t[1]):
+		hits.append([Rect2(at-Vector2(size*0.30,size*0.86),Vector2(size*0.60,size*0.90)),"wild",i])
 	if season=="Autumn" and not low and i%9==0 and randf()<0.012:
 		bits.append([t[0]+Vector2(randf_range(-50,50),-110),Vector2(randf_range(-30,10),20),1.8,1.8,"leaf",9.0,randf()*6])
+
+## Wild growth stands until its plot is built on.
+func grows(t:Array) -> bool:
+	return t[3]=="" or (not c.town.buildings.has(t[3]) and not c.town.projects.any(func(q):return q.kind==t[3]))
 
 func shiver(at:Vector2) -> float:
 	var t: float=elapsed-shakes.get(at,-9.0)
@@ -827,8 +929,9 @@ func ruler(pt:Vector2, size:float):
 	var plain: bool=p.gear[1] in ["Patched shirt","Founder's mantle"]
 	var with:=tool if busy and tool!="" else (blade if plain or blade=="sun" else "")
 	if with=="ball" and not fetch.is_empty() and fetch.stage!="throw": with=""
+	if going and not busy: with=""          # hands free while walking
 	actor(art.ruler(c),pt,size,"ruler",pose,art.COLORS[p.color],swing,0,0,with)
-	if blade=="sun":
+	if with=="sun":
 		lamp(puppet.hand-Vector2(0,size*0.24),size*0.6,Color(1,0.7,0.25,0.5))
 
 func pup(pt:Vector2, size:float):
@@ -920,7 +1023,7 @@ func bubble_box() -> StyleBoxFlat:
 func indoors() -> bool:
 	if c.world.place==0:
 		return false
-	if c.battle.active:
+	if c.battle.active or linger:
 		return c.battle.kind in ["Explore","Boss"] and ROOMS.has(c.world.regions[c.world.place].site)
 	return inside
 
@@ -960,7 +1063,7 @@ func scenery(biome:String) -> Array:
 
 func furniture(kind:String, boss:bool) -> Array:
 	var rng:=RandomNumberGenerator.new()
-	rng.seed=c.world.seed+c.world.place*31+c.world.regions[c.world.place].depth
+	rng.seed=c.world.seed+c.world.place*31+chamber
 	var out: Array=[]
 	var sets: Dictionary={"crypt":[["coffin","barrel","crate","statue","broken","urn"],["bones","skull","crate","broken"]],"cavern":[["crystal","rock","shroom","bones","barrel","crystal"],["rock","crystal","skull","shroom"]],"temple":[["statue","pillar","altar","broken","urn","crystal"],["lily","broken","pillar","urn"]]}
 	for i in 8:
@@ -1009,9 +1112,13 @@ func set_scene(jolt:Vector2) -> Array:
 			sprite(art.piece("torch"),Vector2(x,300)+jolt,Vector2(92,92),0,tint)
 			flame(Vector2(x,243)+jolt,24)
 			lamp(Vector2(x,FLOOR+40),230,Color(1,0.5,0.2,0.16))
-		if not c.battle.active:
+		if deeper():
+			# The way on, open and lit.
+			sprite(art.piece("door"),Vector2(1150,FLOOR+8)+jolt,Vector2(176,200),0,tint)
+			lamp(Vector2(1150,FLOOR-70),120+10*sin(elapsed*3),Color(1,0.66,0.28,0.5))
+		if true:
 			sprite(art.piece("door"),Vector2(66-margin.x*0.6,FLOOR+6)+jolt,Vector2(176,196),0,tint)
-		for item in furniture(kind,r.depth==2):
+		for item in furniture(kind,chamber==2):
 			if item[2]<700: put(item,jolt,tint)
 			else: front.append(item)
 	else:
@@ -1086,11 +1193,10 @@ func draw_wild():
 	var line: Array=[]
 	var p: Dictionary=c.player
 	if inside:
-		if not r.cleared:
-			var foes:=1+mini(3,r.depth)
-			for i in foes:
-				line.append([500.0+i%2*52,i,"foe",i])
-		else:
+		if guarded():
+			for i in c.battle.waiting(c):
+				line.append([c.battle.post(i).y,i,"foe",i])
+		elif r.cleared:
 			line.append([508.0,40,"chest"])
 		for i in 4:
 			line.append([470.0+i%2*84,50+i,"urn",i])
@@ -1104,15 +1210,15 @@ func draw_wild():
 	line.sort()
 	for item in line:
 		match item[2]:
-			"ruler": ruler(p.pos,136*depth(p.pos.y))
-			"dog": pup(p.dog,dog_size()*1.16*depth(p.dog.y))
-			"friend": buddy(second,1.16*depth(second.y))
+			"ruler": through_door(p)
+			"dog": pup(p.dog,dog_size()*1.2*depth(p.dog.y)*(1.0-0.45*going_in()))
+			"friend": buddy(second,1.0*depth(second.y))
 			"mouth": landmark(r)
 			"foe":
 				var code: int=19 if r.depth==2 and item[3]==0 else [16,17,18,20,21,22,23,46][(r.enemy+item[3])%8]
-				var at:=Vector2(905+item[3]*92+18*sin(elapsed*0.6+item[3]*2),item[0])
+				var at: Vector2=c.battle.post(item[3])
 				facing["foe%d"%item[3]]=-1.0
-				var size:=(210.0 if code==19 else 122.0)*depth(at.y)
+				var size:=(236.0 if code==19 else 104.0)*depth(at.y)
 				actor(art.frame(code),at,size,"foe%d"%item[3],"Idle" if fmod(elapsed+item[3]*1.7,5.0)<3.9 else "Working")
 				hits.append([Rect2(at-Vector2(size*0.5,size),Vector2(size,size*1.05)),"foe",0])
 			"chest":
@@ -1130,10 +1236,33 @@ func draw_wild():
 			"wild": passer(r,item[3],item[0])
 	if inside:
 		hits.append([Rect2(-margin.x,FLOOR-200,170+margin.x*0.4,210),"leave",0])
+		if deeper():
+			hits.append([Rect2(1062,FLOOR-196,176,210),"deeper",0])
 		motes(26,Color(1,0.86,0.6,0.5),-6,2.6,true)
 	if not fetch.is_empty() and fetch.stage!="throw":
 		sprite(art.tool("ball"),fetch.ball+Vector2(0,13),Vector2.ONE*29,fetch.t*9)
 	in_front(front,Vector2.ZERO)
+
+## Creatures still hold this chamber.
+func guarded() -> bool:
+	var r: Dictionary=c.world.regions[c.world.place]
+	return not r.cleared and chamber==r.depth
+
+## This chamber is won and there is another behind it.
+func deeper() -> bool:
+	var r: Dictionary=c.world.regions[c.world.place]
+	return inside and not c.battle.active and not r.cleared and chamber<r.depth
+
+func going_in() -> float:
+	return cover() if not passing.is_empty() and passing.way!="" else 0.0
+
+## Stepping into a doorway: a little further off, a little darker, then gone.
+func through_door(p:Dictionary):
+	var k:=going_in()
+	var was:=ambient
+	ambient=ambient.lerp(Color(0.10,0.05,0.10),k)
+	ruler(p.pos-Vector2(0,20*k),126*depth(p.pos.y)*(1.0-0.36*k))
+	ambient=was
 
 func landmark(r:Dictionary):
 	var house_kind: String={"Village":"House","Cave":"Mine","Ruins":"Gate","Dungeon":"Gate","Lost temple":"Church","Old keep":"Castle","Dragon lair":"Mine","Buried vault":"Quarry","Fey court":"Mage tower","Sunken city":"Port"}[r.site]
@@ -1160,7 +1289,7 @@ func passer(r:Dictionary, i:int, y:float):
 func draw_fight(jolt:Vector2):
 	var b=c.battle
 	var front:=set_scene(jolt)
-	var enter:=pow(1.0-clampf(b.time/0.8,0,1),2)*430.0
+	var rush:=pow(1.0-clampf(b.time/0.8,0,1),2)*430.0
 	var line: Array=[]
 	for i in b.fighters.size():
 		line.append([b.fighters[i].at.y,i])
@@ -1169,7 +1298,9 @@ func draw_fight(jolt:Vector2):
 		var f: Dictionary=b.fighters[item[1]]
 		if f.hp<=0 and f.fall<=0:
 			continue
-		var key:="war%d"%f.id
+		# Whoever was already standing here does not walk on again.
+		var enter:=0.0 if flow and f.role in ["ruler","dog","pet","foe","boss"] else rush
+		var key: String={"ruler":"ruler","dog":"dog","pet":"friend"}.get(f.role,"war%d"%f.id)
 		facing[key]=f.get("face",1.0 if f.side==0 else -1.0)
 		var at: Vector2=f.at+jolt+Vector2(enter*(-1 if f.side==0 else 1),0)
 		var k:=depth(f.at.y)
@@ -1179,7 +1310,7 @@ func draw_fight(jolt:Vector2):
 		var with:=""
 		var young:=0.0
 		if f.role=="ruler":
-			size=120*k
+			size=126*k
 			tex=art.ruler(c)
 			var blade: String=art.BLADES[c.player.gear[0]]
 			if c.player.gear[1] in ["Patched shirt","Founder's mantle"] or blade=="sun": with=blade
@@ -1188,7 +1319,7 @@ func draw_fight(jolt:Vector2):
 			elif b.order=="Hold": pose="Blocking"
 		if f.role=="pet":
 			var s:=Pets.stage(c,f.name)
-			size=112*Pets.SCALE[s]*k
+			size={"Sky":112.0,"Cinder":118.0,"Bramble":104.0}.get(f.name,84.0)*Pets.SCALE[s]*k
 			young=[1.0,0.45,0.0,0.0][s]
 		if f.type=="Magic" and f.swing>0.2: pose="Casting"
 		var tint:=Color.WHITE
@@ -1207,7 +1338,7 @@ func draw_fight(jolt:Vector2):
 			shade(at,90)
 			sprite(art.house("Castle"),at+Vector2(0,8),Vector2.ONE*226*k,0,(Color(1.6,1.3,1.2) if f.hurt>0 else ambient)*tint)
 		elif f.role=="dog":
-			dante(at,dog_size()*1.25*k,"Running" if f.moving or enter>4 else ("Playing" if f.swing>0 else "Idle"),key,swing,f.hurt)
+			dante(at,dog_size()*1.2*k,"Running" if f.moving or enter>4 else ("Playing" if f.swing>0 else "Idle"),key,swing,f.hurt)
 		else:
 			actor(tex,at,size,key,pose,tint,swing,f.hurt,young,with)
 		if f.swing>0 and f.reach<=100 and swing>0.36 and swing<0.66 and f.hp>0:

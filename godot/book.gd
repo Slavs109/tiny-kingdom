@@ -26,7 +26,11 @@ var slot:=0
 var stats:=[]
 var clock:Control
 var badge:Label
-var joystick:Label
+var joystick:Panel
+var knob:Panel
+var act_ring:Panel
+var act_icon:TextureRect
+var act_word:Label
 var previous:=""
 var menu_buttons:={}
 var chat:=0
@@ -75,6 +79,10 @@ func _process(dt):
 		badge.visible=note_time<=0
 	if page=="Audience" and is_instance_valid(bubble):
 		place_bubble(dt)
+	if is_instance_valid(ui):      # menus step aside while a door is being walked through
+		var shown: float=1.0-clampf(game.stage.cover()*2.2,0,1) if page=="" else 1.0
+		ui.modulate.a=shown
+		ui.visible=shown>0.02
 
 func toast(text:String):
 	note.text=text
@@ -436,17 +444,40 @@ func hud():
 		bar("Map",zoom,1140,100,116,60)
 	elif game.stage.inside:
 		bar("Way out",func():game.go(Vector2(110,520),"leave"),1060,100,196,60)
+	joystick=null
+	act_ring=null
 	if joystick_enabled():
-		joystick=fixed(label(ui,"+",70,PAPER,true),53,424,146,146)
-		joystick.add_theme_stylebox_override("normal",leather(Color("32274392"),PAPER,73))
+		joystick=round_(game.STICK,78,Color(0.20,0.13,0.24,0.50),PAPER,4)
+		knob=round_(game.STICK,38,Color("f6d58c"),INK,4)
+	if c.world.mode!="Observer":
+		act_ring=round_(game.ACT,66,RED,GOLD,5)
+		act_icon=picture(ui,art.icon(6),0)
+		fixed(act_icon,game.ACT.x-31,game.ACT.y-50,62,62)
+		act_word=fixed(label(ui,"Action",25,PAPER,true),game.ACT.x-66,game.ACT.y+8,132,38)
+		typography(act_word,25,true,PAPER,6)
 	badge=label(ui,"",22,PAPER,true)
 	typography(badge,22,true,PAPER,5)
 	badge.add_theme_stylebox_override("normal",leather(Color(0.22,0.14,0.24,0.78),Color(0,0,0,0),21,0))
 	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	badge.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	if c.world.place!=0:
-		bar("Explore",show_page.bind("Explore"),993,517,237,77,7,TEAL)
+		bar("Explore",show_page.bind("Explore"),1060,168 if game.stage.inside else 100,196,60,7,TEAL)
 	hud_update()
+
+func round_(at:Vector2, r:float, color:Color, edge:Color, width:int) -> Panel:
+	var p:=Panel.new()
+	p.add_theme_stylebox_override("panel",leather(color,edge,int(r),width))
+	p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(p)
+	fixed(p,at.x-r,at.y-r,r*2,r*2)
+	p.pivot_offset=Vector2(r,r)
+	return p
+
+## A press you can feel.
+func press_action():
+	if is_instance_valid(act_ring):
+		act_ring.scale=Vector2.ONE*0.86
+		act_ring.create_tween().tween_property(act_ring,"scale",Vector2.ONE,0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func meter(title:String,x:float,y:float,w:float,h:float,color:Color):
 	var back:=ColorRect.new()
@@ -488,9 +519,7 @@ func order(command:String):
 	if not c.battle.command(c,command):
 		toast("Check mana, supplies and cooldown.")
 	if not c.battle.active:
-		show_page("")
-		toast(c.battle.result)
-		game.store_game()
+		game.after_battle()
 
 func hud_update():
 	if page!="" or not c:
@@ -507,6 +536,14 @@ func hud_update():
 			if skill and menu_buttons.has(skill[0]):
 				menu_buttons[skill[0]].disabled=not c.battle.pet_ready(c,name)
 		return
+	if is_instance_valid(joystick) and is_instance_valid(knob):
+		knob.position=game.STICK-knob.size/2+game.stick*44
+	if is_instance_valid(act_ring):
+		var n: Dictionary=game.near
+		act_word.text=n.get("say","Action")
+		act_icon.texture=art.icon(n.icon) if n and n.icon!=10 else art.frame(10) if n else art.icon(6)
+		for part in [act_ring,act_icon,act_word]:
+			part.modulate.a=1.0 if n else 0.5
 	for i in stats.size():
 		stats[i].text=compact(c.town.get(["gold","food","wood","stone"][i]))
 	clock.text="%s   %d   •   %02d:00    %dx"%[c.town.season,c.town.day+1,c.town.hour,game.speed]
@@ -575,7 +612,7 @@ func populate():
 			prose(Engine.get_license_text())
 		"Guide":
 			heading("Your first morning")
-			prose("Tap to walk. Drag to look around, pinch to zoom, and tap Map to see the whole valley. Tap the tree, rocks or apples to gather. Tap a neighbor to talk; what you say, and how, changes what they think of you.")
+			prose("Tap to walk. Drag to look around, pinch to zoom, and tap Map to see the whole valley. Tap the tree, rocks or apples to gather. Or walk up to anything and press the round action button; hold it to keep working. What you say, and how, changes what they think of you.")
 			prose("Tap your pets to play or feed them. They start as babies and grow by fighting beside you. A stronger bond opens new abilities.")
 			prose("Build a sawmill and quarry for steady supplies. A mill feeds the bakery. Forge metal from the quarry or mine. Build homes for new families and troops.")
 			prose("Tap the clock for speed. Each day lasts two minutes at normal speed. Open a book to pause. One year takes twelve days.")
@@ -1230,22 +1267,58 @@ func journey(i):
 	if i!=c.world.place and not c.travel(i):
 		toast("Need food and a neighboring land.")
 		return
+	# c.travel has already moved us; the old view is hidden before anything is drawn again.
 	game.stage.inside=false
+	game.stage.chamber=clampi(c.world.regions[i].depth,0,2)
 	game.go(c.player.pos,"")
 	game.stage.home_view()
 	show_page("")
+	# The atlas was covering everything, so begin in the dark and open on the new land.
+	game.stage.passage(Callable(),"" if c.battle.active else c.world.regions[i].title)
+	game.stage.passing.t=game.stage.CLOSE*0.8
 	if not c.battle.active:
-		game.stage.shout(c.world.regions[i].title)
 		toast(c.world.regions[i].biome+"   •   "+c.world.regions[i].site)
 
 func fight(mission):
 	if c.combat.active:
 		toast("Finish your hero duel first.")
 		return
-	if mission in ["Explore","Boss"] and game.stage.ROOMS.has(c.world.regions[c.world.place].site):
-		game.stage.inside=true
-	c.battle.begin(c,mission)
+	var stage=game.stage
+	var region: Dictionary=c.world.regions[c.world.place]
 	show_page("")
+	if mission in ["Explore","Boss"] and stage.ROOMS.has(region.site):
+		if stage.inside and stage.guarded():
+			start_fight(mission,true)
+		else:
+			stage.passage(func():
+				game.step_in(clampi(region.depth,0,2))
+				game.place(Vector2(330,540),Vector2(330,540))
+				start_fight(mission,true),"Chamber %d"%(region.depth+1))
+	else:
+		stage.passage(start_fight.bind(mission,false))
+
+## here: begin exactly where everybody is standing.
+func start_fight(mission:String, here:bool):
+	if c.battle.active:
+		return
+	var stage=game.stage
+	c.battle.begin(c,mission)
+	stage.flow=here
+	stage.selected=-1
+	if here:
+		var i:=0
+		for f in c.battle.fighters:
+			match f.role:
+				"ruler": f.at=c.player.pos
+				"dog": f.at=c.player.dog
+				"pet": f.at=stage.second
+				"foe","boss":
+					f.at=c.battle.post(i)
+					i+=1
+			f.at.y=clampf(f.at.y,c.battle.TOP,c.battle.LOW)
+	show_page("")
+	game.update_audio()
+	print("TK_FIGHT begin ",mission)
 
 func p_():
 	return c.player

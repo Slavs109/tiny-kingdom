@@ -32,3 +32,5 @@ Measured against the expansion brief. **Tested** means automated tests cover it.
 | 33, 35 | Saves, tests, Android | See PROJECT_STATE.md | |
 
 New kingdoms start with nothing: no goods, buildings or people. Settlers arrive by themselves once there is a roof and food.
+
+Controls: tap or joystick to walk, and one round action button that uses whatever is nearest (trees, rocks, bushes, river, people, animals, fires, doors, monsters). Doors, fights and journeys share one transition, `passage()` in `theatre.gd`; dungeon fights begin and end where everybody stands.

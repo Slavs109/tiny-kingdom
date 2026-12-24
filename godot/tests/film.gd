@@ -14,6 +14,17 @@ func strip(title:String, around:Callable, frames:int, every:int, box:=Vector2(23
 		sheet.blit_rect(img,Rect2i(Vector2i(at.clamp(Vector2.ZERO,Vector2(img.get_size())-box)),Vector2i(box)),Vector2i(i%8*int(box.x),i/8*int(box.y)))
 	sheet.save_jpg(out.path_join(title+".jpg"),0.9)
 	print("FILM ",title)
+func whole(title:String, frames:int, every:int):
+	var sheet:=Image.create(480*4,216*ceili(frames/4.0),false,Image.FORMAT_RGB8)
+	for i in frames:
+		for k in every: await process_frame
+		await RenderingServer.frame_post_draw
+		var img:=root.get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(480,216,Image.INTERPOLATE_BILINEAR)
+		sheet.blit_rect(img,Rect2i(0,0,480,216),Vector2i(i%4*480,i/4*216))
+	sheet.save_jpg(out.path_join(title+".jpg"),0.9)
+	print("FILM ",title)
 func run():
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size=Vector2i(1600,720)
@@ -39,11 +50,19 @@ func run():
 	w.book.pet(true)
 	await strip("fetch",func(): return w.stage.to_screen(c.player.pos+Vector2(-100,0)),32,5,Vector2(420,220))
 	for i in range(1,20):
-		if c.world.regions[i].biome=="Volcano": c.world.place=i
-	c.battle.begin(c,"Patrol")
+		if c.world.regions[i].site=="Dungeon": c.world.place=i
+	w.stage.home_view()
+	c.player.pos=Vector2(700,540)
+	c.player.dog=Vector2(630,550)
 	w.book.show_page("")
-	for i in 54: await process_frame
-	await strip("fight",func(): return c.battle.fighters[0].at+Vector2(50,0),32,2,Vector2(300,220))
+	w.go(Vector2(900,456),"enter")
+	await whole("doorway",24,5)
+	for i in 30: await process_frame
+	c.player.pos=Vector2(700,540)
+	w.destination=c.player.pos
+	for i in 10: await process_frame
+	w.act()
+	await whole("into-battle",12,4)
 	w.set_process(false)
 	w.sound.shutdown()
 	await create_timer(0.3).timeout

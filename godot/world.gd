@@ -32,6 +32,14 @@ var press:=Vector2.INF
 var dragged:=false
 var fingers:={}
 var spread:=0.0
+var near:={}                # what the action button would use right now
+var look_wait:=0.0
+var spot:=Vector2.ZERO
+var stick_finger:=-1
+var act_finger:=-1
+var fake_held:=false
+const STICK:=Vector2(126,497)
+const ACT:=Vector2(1166,512)
 
 func _ready():
 	add_child(stage)
@@ -51,6 +59,7 @@ func _ready():
 func arrange():
 	var view:=get_viewport().get_visible_rect().size
 	stage.margin=Vector2(maxf(0,view.x-1280),maxf(0,view.y-720))*0.5
+	stage.base=stage.margin
 	stage.position=stage.margin
 
 func settings(write:bool):
@@ -206,6 +215,12 @@ func _process(delta):
 				finish_work()
 			elif pending!="" and c.player.pos.distance_to(destination)<4:
 				arrive()
+			elif act_finger>=0 and doing=="" and near.get("kind","")=="gather" and stage.action_time<=0 and not active_stick:
+				act()                     # keep holding to keep working
+			look_wait-=delta
+			if look_wait<=0:
+				look_wait=0.12
+				near=nearby()
 			if stage.going:
 				foot-=delta
 				if foot<=0:
@@ -221,26 +236,22 @@ func _process(delta):
 func arrive():
 	var what:=pending
 	pending=""
-	if what in ["wood","stone","food"]:
-		doing=what
-		stage.perform("Working",{"wood":"axe","stone":"pick","food":"basket"}[what],1.86,stage.town.GATHER[what])
+	if what in ["wood","stone","food","fish"]:
+		labor(what,spot)
 	elif what=="enter":
-		stage.veil(func():
-			stage.inside=true
-			stage.smashed.clear()
-			c.player.pos=Vector2(210,540)
-			c.player.dog=Vector2(140,556)
-			destination=c.player.pos
-			book.show_page(""))
+		var r: Dictionary=c.world.regions[c.world.place]
 		sound.cue("open")
+		stage.passage(step_in.bind(clampi(r.depth,0,2)),r.site,"in")
+	elif what=="deeper":
+		sound.cue("open")
+		var r: Dictionary=c.world.regions[c.world.place]
+		stage.passage(step_in.bind(clampi(r.depth,0,2)),"Chamber %d"%(r.depth+1),"in")
 	elif what=="leave":
-		stage.veil(func():
-			stage.inside=false
-			c.player.pos=Vector2(760,512)
-			c.player.dog=Vector2(690,526)
-			destination=c.player.pos
-			book.show_page(""))
 		sound.cue("close")
+		stage.passage(func():
+			stage.inside=false
+			place(Vector2(900,464),Vector2(760,522))
+			book.show_page(""),"","out")
 	elif what=="foe":
 		var r: Dictionary=c.world.regions[c.world.place]
 		book.fight("Boss" if r.depth==2 else "Explore")
@@ -248,9 +259,152 @@ func arrive():
 		doing=what
 		stage.perform("Working","",0.5,destination)
 
+## Put the ruler and the pets at one spot, already walking to the next.
+func place(at:Vector2, to:Vector2):
+	c.player.pos=at
+	c.player.dog=at+Vector2(-20,8)
+	stage.second=at+Vector2(-34,-6)
+	destination=to
+	pending=""
+	stage.look("ruler",to.x-at.x)
+
+func step_in(room:int):
+	stage.inside=true
+	stage.chamber=room
+	stage.smashed.clear()
+	place(Vector2(72,512),Vector2(290,540))
+	book.show_page("")
+	update_audio()
+
+func labor(what:String, at:Vector2):
+	doing=what
+	spot=at
+	destination=c.player.pos
+	pending=""
+	stage.follow=true
+	stage.perform("Working",{"wood":"axe","stone":"pick","food":"basket","fish":"rod"}[what],1.86,at)
+
+## The nearest thing worth a press: {kind, id, at, tall, say, icon}.
+func nearby() -> Dictionary:
+	if c.battle.active or stage.linger or c.world.mode=="Observer" or not stage.passing.is_empty() or not stage.duel.is_empty():
+		return {}
+	var me: Vector2=c.player.pos
+	var best:={}
+	var least:=1.0
+	var all: Array=[]                # [kind, id, where, reach, how tall, word, icon, handicap]
+	if stage.over():
+		var t=stage.town
+		for key in t.GATHER:
+			all.append(["gather",key,t.GATHER[key],125,150,{"wood":"Chop","stone":"Mine","food":"Pick"}[key],{"wood":2,"stone":3,"food":1}[key],0.0])
+		for i in t.trees.size():
+			var tree: Array=t.trees[i]
+			if absf(tree[0].x-me.x)<130 and absf(tree[0].y-me.y)<130 and stage.YIELD.has(tree[1]) and stage.grows(tree):
+				var gives: String=stage.YIELD[tree[1]]
+				all.append(["gather",gives,tree[0],108,(150 if tree[1] in ["oak","pine","apple"] else 92)*tree[2],{"wood":"Chop","stone":"Mine","food":"Pick"}[gives],{"wood":2,"stone":3,"food":1}[gives],0.05])
+		for i in t.folk.size():
+			if not t.folk[i].inside:
+				all.append(["person",i,t.folk[i].at,118,112,"Talk",10,-0.25])
+		for i in t.beasts.size():
+			all.append(["beast",i,t.beasts[i].at,84,t.beasts[i].size+14,"Pet",12,0.1])
+		for kind in t.plots:
+			if c.town.level(kind)>0:
+				all.append(["build",kind,t.plots[kind][0],150,40,"Look",5,0.3])
+		all.append(["rest",0,t.FIRE,105,78,"Rest",14,0.1])
+		var bank:=Vector2(t.river_x(me.y),me.y)
+		if absf(bank.x-me.x)<200:
+			all.append(["gather","fish",Vector2(bank.x-signf(bank.x-me.x)*70,me.y),205,40,"Fish",1,0.35])
+	elif stage.inside:
+		if stage.guarded():
+			for i in c.battle.waiting(c):
+				all.append(["foe",i,c.battle.post(i),270,118,"Fight",6,-0.2])
+		elif c.world.regions[c.world.place].cleared:
+			all.append(["chest",0,Vector2(905,508),150,132,"Open",0,0.0])
+		for i in 4:
+			if not stage.smashed.has(i):
+				all.append(["urn",i,Vector2(470+i*106,470+i%2*84),105,92,"Smash",6,0.0])
+		all.append(["leave",0,Vector2(70,460),165,150,"Leave",9,0.1])
+		if stage.deeper():
+			all.append(["deeper",0,Vector2(1150,462),190,170,"Go on",7,-0.1])
+	else:
+		var here: Dictionary=c.world.regions[c.world.place]
+		all.append(["site",0,Vector2(900,476),215,30,"Enter" if stage.ROOMS.has(here.site) else "Explore",7,-0.1])
+	if not stage.going:
+		all.append(["dog",0,c.player.dog,125,78,"Pet",12,0.75])
+	for a in all:
+		var gap: Vector2=a[2]-me
+		gap.y*=1.25
+		var d: float=gap.length()/a[3]
+		if d<1.0 and d+a[7]<least+0.76:
+			var score: float=d+a[7]
+			if best.is_empty() or score<best.score:
+				best={"kind":a[0],"id":a[1],"at":a[2],"tall":a[4],"say":a[5],"icon":a[6],"score":score}
+	return best
+
+## The action button.
+func act():
+	if not c or book.page!="" or c.battle.active or not stage.passing.is_empty() or doing!="" or stage.action_time>0:
+		return
+	near=nearby()
+	if near.is_empty():
+		book.toast("Nothing in reach. Walk up to something.")
+		stage.perform("Celebrating","",0.3,c.player.pos)
+		return
+	print("TK_ACT ",near.kind," ",near.say)
+	active_stick=false
+	stick=Vector2.ZERO
+	stage.follow=true
+	stage.look("ruler",near.at.x-c.player.pos.x)
+	match near.kind:
+		"gather": labor(near.id,near.at)
+		"person": meet(near.id)
+		"beast":
+			hearts(near.at)
+			sound.cue("tap")
+		"dog":
+			book.companion="Dante"
+			book.show_page("Dante")
+		"rest":
+			doing="rest"
+			destination=c.player.pos
+			stage.perform("Eating","",1.8,near.at)
+		"build":
+			book.kind=near.id
+			book.show_page("Site")
+		"urn":
+			doing="urn%d"%near.id
+			destination=c.player.pos
+			stage.perform("Working","",0.5,near.at)
+		"chest": open_chest()
+		"foe":
+			var r: Dictionary=c.world.regions[c.world.place]
+			book.fight("Boss" if r.depth==2 else "Explore")
+		"site": to_site()
+		"leave": go(Vector2(74,500),"leave")
+		"deeper": go(Vector2(1150,466),"deeper")
+
+func hearts(at:Vector2):
+	for i in 6:
+		stage.bit(at+Vector2(randf_range(-22,22),-44),Vector2(randf_range(-40,40),randf_range(-120,-60)),randf_range(0.8,1.4),"heart",randf_range(12,19))
+
+func open_chest():
+	stage.cheer(Vector2(905,500),20)
+	sound.cue("coin")
+	book.toast("This chest is already yours.")
+
+func to_site():
+	if stage.ROOMS.has(c.world.regions[c.world.place].site):
+		go(Vector2(900,456),"enter")
+	else:
+		book.show_page("Explore")
+
 func finish_work():
 	var what:=doing
 	doing=""
+	if what=="rest":
+		c.player.hp=mini(120,c.player.hp+10)
+		stage.rise("+10 health",c.player.pos-Vector2(60,120),Color("9ff0b8"),30)
+		sound.cue("food")
+		return
 	if what.begins_with("urn"):
 		var n:=what.trim_prefix("urn").to_int()
 		stage.smashed[n]=true
@@ -258,7 +412,7 @@ func finish_work():
 		for i in 12:
 			stage.bit(at-Vector2(0,30),Vector2(randf_range(-190,190),randf_range(-260,-60)),0.6,"wood",9)
 		sound.cue("crash")
-		var key:="%d.%d.%d"%[c.world.place,c.world.regions[c.world.place].depth,n]
+		var key:="%d.%d.%d"%[c.world.place,stage.chamber,n]
 		var seen: Array=c.world.get("urns",[])
 		if not key in seen:
 			seen.append(key)
@@ -267,8 +421,10 @@ func finish_work():
 			stage.rise("+3 gold",at-Vector2(30,60),Color("ffe27a"),30)
 			sound.cue("coin")
 		return
+	if what=="fish":
+		what="food"
 	var amount: int=c.gather(what)
-	stage.rise("+%d %s"%[amount,what],stage.town.GATHER[what]-Vector2(40,120),Color("fff0b0"),32)
+	stage.rise("+%d %s"%[amount,what],spot-Vector2(40,120),Color("fff0b0"),32)
 	book.toast("+%d %s   •   +4 XP"%[amount,what])
 	sound.cue({"wood":"wood","stone":"stone","food":"food"}[what])
 	print("TK_GATHER ",what)
@@ -276,18 +432,36 @@ func finish_work():
 func after_battle():
 	var won: bool=c.battle.result.begins_with("Victory")
 	print("TK_FIGHT over won=",won)
+	# Nobody jumps: the ruler goes on from the spot where the last blow fell.
+	pending=""
+	doing=""
+	stage.flow=false
+	if c.world.place:
+		var box: Rect2=stage.bounds()
+		for f in c.battle.fighters:
+			if f.role=="ruler":
+				c.player.pos=f.at.clamp(box.position,box.end)
+			elif f.role=="dog":
+				c.player.dog=f.at.clamp(box.position,box.end)
+			elif f.role=="pet":
+				stage.second=f.at.clamp(box.position,box.end)
+		destination=c.player.pos
+	else:
+		stage.linger=true
+		destination=c.player.pos
 	book.show_page("")
 	book.toast(c.battle.result)
-	c.player.pos=Vector2(430,540) if c.world.place else c.player.pos
-	c.player.dog=c.player.pos+Vector2(-80,14)
-	destination=c.player.pos
-	pending=""
 	if won:
-		stage.perform("Celebrating","",2.2,c.player.pos)
-		stage.cheer(c.player.pos,34)
 		stage.shout("Victory!")
+		stage.cheer(stage.middle(),34)
+	if stage.linger:
+		stage.passage(func():
+			stage.linger=false
+			stage.home_view()
+			destination=c.player.pos
+			stage.perform("Celebrating" if won else "Sad","",1.8,c.player.pos))
 	else:
-		stage.perform("Sad","",2.2,c.player.pos)
+		stage.perform("Celebrating" if won else "Sad","",2.0,c.player.pos)
 	notice()
 	store_game()
 
@@ -319,6 +493,9 @@ func _input(event):
 		Engine.max_fps=30 if stage.low else 60
 	if event.is_action_pressed("ui_cancel"):
 		book.back()
+	if pads(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			fingers[event.index]=event.position
@@ -334,16 +511,80 @@ func _input(event):
 				stage.desired=clampf(stage.desired*wide/spread,stage.fit(),1.7)
 			spread=wide
 			dragged=true
-	if event is InputEventMouseButton and not event.pressed:
-		if active_stick:
-			active_stick=false
+
+## The joystick and the action button. Each belongs to one finger, so both thumbs work at once.
+func pads(event) -> bool:
+	# Godot also reports the first finger as a mouse. The real touch is on its way, so drop the copy.
+	if event is InputEventMouse and event.device==InputEvent.DEVICE_ID_EMULATION:
+		if event is InputEventMouseButton:
+			if event.pressed:
+				fake_held=on_pad(event.position)!=""
+				return fake_held
+			var was:=fake_held
+			fake_held=false
+			return was
+		return fake_held
+	var id:=-1
+	var down:=false
+	var up:=false
+	if event is InputEventScreenTouch:
+		id=event.index
+		down=event.pressed
+		up=not event.pressed
+	elif event is InputEventScreenDrag:
+		id=event.index
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		id=99
+		down=event.pressed
+		up=not event.pressed
+	elif event is InputEventMouseMotion:
+		id=99
+	else:
+		return false
+	if down:
+		match on_pad(event.position):
+			"stick":
+				stick_finger=id
+				active_stick=true
+				pending=""
+				stage.follow=true
+				push_stick(event.position)
+				return true
+			"act":
+				act_finger=id
+				book.press_action()
+				act()
+				return true
+		return false
+	if id==stick_finger:
+		if up:
+			stick_finger=-1
+			if active_stick:
+				active_stick=false
+				destination=c.player.pos if c else destination
 			stick=Vector2.ZERO
-			destination=c.player.pos
-	elif active_stick and event is InputEventMouseMotion:
-		stick=((event.position-stage.position-Vector2(126,497))/58).limit_length()
+		else:
+			active_stick=true
+			push_stick(event.position)
+		return true
+	if id==act_finger:
+		if up: act_finger=-1
+		return true
+	return false
+
+func push_stick(at:Vector2):
+	stick=((book.transform.affine_inverse()*at-STICK)/58).limit_length()
+
+func on_pad(at:Vector2) -> String:
+	if not c or book.page!="" or c.battle.active or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
+		return ""
+	var p: Vector2=book.transform.affine_inverse()*at
+	if joystick and p.distance_to(STICK)<92:
+		return "stick"
+	return "act" if p.distance_to(ACT)<78 else ""
 
 func _unhandled_input(event):
-	if not c or book.page!="" or stage.fading!=0:
+	if not c or book.page!="" or not stage.passing.is_empty() or stage.linger:
 		return
 	if event is InputEventMagnifyGesture:
 		stage.desired=clampf(stage.desired*event.factor,stage.fit(),1.7)
@@ -359,7 +600,7 @@ func _unhandled_input(event):
 			if event.pressed:
 				press=event.position
 				dragged=false
-				if c.battle.active or (joystick and (event.position-stage.position).distance_to(Vector2(126,497))<78):
+				if c.battle.active:
 					choose(event.position-stage.position)
 					press=Vector2.INF
 			elif press!=Vector2.INF:
@@ -383,15 +624,10 @@ func choose(point:Vector2):
 		c.battle.order="Move"
 		stage.bits.append([c.battle.target,Vector2.ZERO,0.35,0.35,"ring",70.0,0.0])
 		return
-	if joystick and point.distance_to(Vector2(126,497))<78 and c.world.mode!="Observer":
-		active_stick=true
-		stick=((point-Vector2(126,497))/58).limit_length()
-		stage.follow=true
-		return
 	for i in range(stage.hits.size()-1,-1,-1):
 		var hit: Array=stage.hits[i]
 		if hit[0].has_point(point):
-			if c.world.mode=="Observer" and hit[1] in ["gather","foe","urn","site","leave","chest"]:
+			if c.world.mode=="Observer" and hit[1] in ["gather","wild","foe","urn","site","leave","deeper","chest"]:
 				return
 			match hit[1]:
 				"person": meet(hit[2])
@@ -401,24 +637,23 @@ func choose(point:Vector2):
 				"friend":
 					book.companion=stage.friend()
 					book.show_page("Dante")
-				"site":
-					if stage.ROOMS.has(c.world.regions[c.world.place].site):
-						go(Vector2(900,456),"enter")
-					else:
-						book.show_page("Explore")
-				"leave": go(Vector2(110,520),"leave")
+				"site": to_site()
+				"leave": go(Vector2(74,500),"leave")
+				"deeper": go(Vector2(1150,466),"deeper")
 				"foe": go(Vector2(740,540),"foe")
 				"urn": go(Vector2(470+hit[2]*106-46,476+hit[2]%2*84),"urn%d"%hit[2])
-				"chest":
-					stage.cheer(Vector2(905,500),20)
-					sound.cue("coin")
-					book.toast("This chest is already yours.")
+				"chest": open_chest()
 				"build":
 					book.kind=hit[2]
 					book.show_page("Site")
 				"gather":
 					var at: Vector2=stage.town.GATHER[hit[2]]
+					spot=at
 					go(at+Vector2(-62 if c.player.pos.x<at.x else 62,14),hit[2])
+				"wild":
+					var t: Array=stage.town.trees[hit[2]]
+					spot=t[0]
+					go(t[0]+Vector2(-54 if c.player.pos.x<t[0].x else 54,12),stage.YIELD[t[1]])
 			return
 	if c.world.mode!="Observer":
 		go(stage.ground(point),"")
