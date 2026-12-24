@@ -224,6 +224,9 @@ func restore(slot:int, catch_up:=true):
 ## Saves from before the town was seen from above.
 func upgrade(c):
 	c.Pets.book(c)
+	c.Estate.mend(c)
+	for kind in c.Estate.st(c).wear:
+		if c.Estate.wear(c,kind)>=97: c.town.shut[kind]=true
 	if c.world.get("overhead",false):
 		return
 	c.world["overhead"]=true

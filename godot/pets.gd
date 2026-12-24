@@ -102,7 +102,7 @@ static func train(c, name:String, xp:int) -> bool:
 static func fighter(c, name:String) -> Array:
 	var n:=level(c,name)
 	var s: float=SCALE[stage(c,name)]
-	return [roundi(34+n*9+bond(c,name)*0.2),roundi((3+n*1.6+bond(c,name)*0.06)*(0.7+0.3*s))]
+	return [roundi(34+n*9+bond(c,name)*0.2+c.Estate.pet_stat(c,name,"guard")*7),roundi((3+n*1.6+bond(c,name)*0.06)*(0.7+0.3*s)+c.Estate.pet_stat(c,name,"might")*1.5)]
 
 static func play(c, name:String) -> bool:
 	if name=="Dante":

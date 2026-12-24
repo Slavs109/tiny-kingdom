@@ -1,7 +1,7 @@
 extends RefCounted
 ## What each building really does at a level, in words, taken from the same numbers the town runs on.
 const HANDS={"Farm":["Farmer"],"Sawmill":["Lumberjack","Builder"],"Quarry":["Miner","Builder"],"Mine":["Miner"],"Bakery":["Baker"],"Mill":["Baker","Farmer"],"Forge":["Smith"],"Tavern":["Innkeeper"],
-	"Market":["Merchant"],"Hospital":["Healer"],"Library":["Scholar"],"School":["Scholar","Child"],"Barracks":["Knight"],"Mage tower":["Wizard"],"Warehouse":["Merchant","Miner"],"Church":["Healer"],"Town hall":["Merchant","Scholar"]}
+	"Market":["Merchant"],"Hospital":["Healer"],"Library":["Scholar"],"School":["Scholar","Child"],"Barracks":["Knight"],"Mage tower":["Wizard"],"Warehouse":["Merchant","Miner"],"Church":["Healer"],"Town hall":["Merchant","Scholar"],"Castle":["Knight"],"Stables":["Farmer"],"Port":["Merchant"],"Watchtower":["Knight"]}
 const TALE={"Farm":"Turnips, mostly. Nobody admits to planting the turnips.","Sawmill":"The saw sings one note. Everyone here hums it without noticing.","Quarry":"Every stone in town started here, complaining.","Market":"If it isn't here, it isn't worth having. That's their motto. They wrote it.",
 	"Mill":"The sails creak on windy nights. Children call it the big owl.","Bakery":"The smell reaches the gate by six and the whole town by seven.","Forge":"The fire hasn't gone out since it was lit. The smith checks.","House":"Four walls, warm hearth, one argument about the good chair.",
 	"Castle":"Somewhere to be a ruler in. The draughts are historical.","Town hall":"Where questions go to become paperwork.","Barracks":"Boots in rows, swords in rows, soldiers in roughly rows.","Tavern":"Nobody remembers who painted the sign. Everybody claims it.",
@@ -47,7 +47,7 @@ static func staff(kind:String, t) -> Array:
 	var out:=[]
 	for i in t.people.size():
 		var p: Dictionary=t.people[i]
-		if kind=="House" or (p.job if p.age>=16 else "Child") in HANDS.get(kind,[]): out.append(i)
+		if kind=="House" or (p.job if p.age>=16 else (p.get("trade","Child") if p.age>=12 else "Child")) in HANDS.get(kind,[]): out.append(i)
 	return out
 
 static func news(kind:String, t) -> String:

@@ -38,6 +38,8 @@ var chronicle: Array[String] = []
 var rng := RandomNumberGenerator.new()
 ## A kingdom founded on empty land, until its first village stands. Saved with the world.
 var bare := false
+## Buildings too worn to be used. Worked out from their wear, not saved.
+var shut := {}
 const FIRST = ["House","Farm","Sawmill","Quarry","Market"]
 func _init():
 	rng.seed = 421
@@ -143,27 +145,20 @@ func advance():
 			food -= 1
 			p.hunger = maxi(0,p.hunger-40)
 			p.activity = "Eating"
-		elif hour < 6 or hour >= 21 or p.energy < 20:
-			p.energy = mini(100,p.energy+20)
-			p.activity = "Sleeping"
-		elif hour < 17:
-			p.energy = maxi(0,p.energy-6)
-			if p.age>=16:
-				p.activity="Working"
-				p.wealth += 2
-				if p.job=="Farmer":
-					food+=1
-				if p.job=="Lumberjack":
-					wood+=1
-				if p.job=="Miner":
-					stone+=1
-			else:
-				p.activity="Studying" if level("School") else "Playing"
-			if p.age>=16 and p.job == "Baker":
-				food += 2
 		else:
-			p.activity = "Socializing"
-			p.energy = maxi(0,p.energy-2)
+			p.activity=doing(p)
+			match p.activity:
+				"Sleeping": p.energy=mini(100,p.energy+16)
+				"Working":
+					p.energy=maxi(0,p.energy-6)
+					p.wealth+=2
+					match p.job:
+						"Farmer": food+=1
+						"Lumberjack": wood+=1
+						"Miner": stone+=1
+						"Baker": food+=2
+				"Learning","Studying": p.energy=maxi(0,p.energy-4)
+				_: p.energy=maxi(0,p.energy-2)
 	for p in people:
 		p["health"] = clampi(int(p.get("health",100)) + (-2 if p.hunger>=80 else 1+level("Hospital")),0,100)
 		p["happiness"] = clampi(int(p.get("happiness",60)) + (-2 if p.hunger>=65 else (1 if p.activity=="Socializing" else 0)),0,100)
@@ -176,6 +171,33 @@ func advance():
 		var p := people[i]
 		var friend := people[int(p.friend)]
 		record(str(p.name)+" shared gossip with "+str(friend.name)+".")
+## When each trade gets up and goes home: [start, end]. Ends past midnight carry over.
+const SHIFTS={"Baker":[4,13],"Innkeeper":[13,23],"Farmer":[5,15],"Merchant":[8,18],"Healer":[8,18],"Scholar":[9,17],"Smith":[7,16],"Miner":[7,16],"Lumberjack":[7,16],"Builder":[7,16],"Wizard":[11,21],"Knight":[6,18],"Settler":[7,16]}
+func shift(p:Dictionary) -> Array:
+	if p.job=="Knight" and absi(hash(p.name))%2: return [18,30]      # the night watch
+	return SHIFTS.get(p.job,[7,16])
+
+## What somebody is up to at this hour. Everybody keeps their own.
+func doing(p:Dictionary) -> String:
+	if p.age<3: return "Sleeping" if hour<7 or hour>=18 or hour in [12,13] else "Playing"
+	if p.age<12:
+		if hour<7 or hour>=20: return "Sleeping"
+		return "Studying" if hour>=8 and hour<13 and level("School")>0 else "Playing"
+	if p.age<16:
+		if hour<6 or hour>=21: return "Sleeping"
+		return "Learning" if hour>=8 and hour<15 else ("Playing" if hour<18 else "Socializing")
+	var s:=shift(p)
+	var at:=hour+24 if s[1]>24 and hour<s[1]-24 else hour
+	var up: int=(s[0]-1+24)%24          # out of bed an hour before
+	var slept:=(hour-(up-8)+24)%24
+	if slept<8 and not (at>=s[0] and at<s[1]): return "Sleeping"
+	if p.energy<14: return "Sleeping"
+	if p.age>=64: return "Working" if at>=s[0]+2 and at<s[0]+5 else "Socializing"
+	return "Working" if at>=s[0] and at<s[1] else "Socializing"
+
+func run(kind:String) -> int:
+	return 0 if shut.has(kind) else level(kind)
+
 func record(line: String):
 	chronicle.append("Day %d: %s" % [day+1,line])
 	if chronicle.size()>100:
@@ -226,23 +248,23 @@ func advance_economy():
 			print("TK_FINISHED ",kind," level=",buildings[kind])
 			record(kind+" construction completed.")
 			projects.remove_at(i)
-	var harvest := level("Farm")*(1 if season=="Winter" or weather=="Thunder" else 2)
+	var harvest := run("Farm")*(1 if season=="Winter" or weather=="Thunder" else 2)
 	if hour%6==0:
-		stock.water=maxi(0,stock.water-level("Farm"))
+		stock.water=maxi(0,stock.water-run("Farm"))
 	food+=harvest if stock.water>0 else harvest/2
 	if hour%4==0:
-		stock.iron+=level("Mine")
-		stock.coal+=level("Mine")
+		stock.iron+=run("Mine")
+		stock.coal+=run("Mine")
 		if level("Forge") and stock.iron>=2 and stock.coal>=1:
 			stock.iron-=2
 			stock.coal-=1
 			stock.metal+=1
-	stock.grain += int(buildings.get("Farm",0))*2
-	stock.ore += int(buildings.get("Quarry",0))
-	wood += int(buildings.get("Sawmill",0))*2
-	stone += int(buildings.get("Quarry",0))*2
+	stock.grain += run("Farm")*2
+	stock.ore += run("Quarry")
+	wood += run("Sawmill")*2
+	stone += run("Quarry")*2
 	if hour>=8 and hour<18:
-		gold += int(buildings.get("Market",0))*2
+		gold += run("Market")*2
 func food_price() -> int:
 	return clampi(6-food/25,2,6)
 func buy_food() -> bool:
@@ -304,9 +326,9 @@ func dawn():
 	stock.stardust+=level("Library")
 	stock.gems+=level("Mine")
 	stock.tools+=level("Warehouse")
-	if day%12==0:
-		for p in people:
-			p.age+=1
+	for p in people:             # children shoot up, grown people take their time
+		if p.age<16 or day%4==0: p.age+=1
+		if p.age==12 and not p.has("trade"): apprentice(p)
 	for i in range(people.size()-1,-1,-1):
 		var p := people[i]
 		if (p.health<=0 or p.age>=82 or p.loyalty<=0) and people.size()>1:
@@ -324,6 +346,10 @@ func dawn():
 				elif q.friend>i:
 					q.friend-=1
 			continue
+		if p.age>=16 and p.job=="Child" and p.get("trade","") in SHIFTS:
+			p.job=p.trade
+			p.skill=mini(60,p.skill+12)
+			remember(p,"finished learning, and is a %s now."%p.job.to_lower())
 		if p.age>=16 and (p.job in ["Settler","Child"] or p.happiness<30 or (food<15 and p.job!="Baker")):
 			p.job="Farmer" if food<15 else ["Farmer","Miner","Lumberjack","Builder"][rng.randi_range(0,3)]
 			remember(p,"took work as a "+p.job+".")
@@ -335,12 +361,23 @@ func dawn():
 			p.wealth-=6
 			gold+=2
 			p.happiness=mini(100,p.happiness+2)
-		if p.has("partner") and day%12==0 and p.age<55 and not p.has("child") and people.size()<beds():
-			arrive([p.name,p.partner])
+		if p.has("partner") and p.age>=18 and p.age<48 and people.size()<beds() and rng.randf()<0.10:
+			var born:=people.filter(func(q):return p.name in q.parents).size()
+			if born<3 and people.any(func(q):return q.name==p.partner and q.age<48): arrive([p.name,p.partner])
 		if day%16==0 and people.size()>1:
 			p.friend=(p.friend+1)%people.size()
 	if not bare and food>25 and people.size()<beds() and (people.size()<6 or day%3==0):
 		arrive()
+
+## At twelve everybody picks somebody to learn from: often a parent, sometimes not.
+func apprentice(p:Dictionary):
+	var masters:=people.filter(func(q):return q.age>=16 and q.job in SHIFTS and q.job!="Settler")
+	if masters.is_empty(): return
+	var own:=masters.filter(func(q):return q.name in p.parents)
+	var one: Dictionary=(own if own and rng.randf()<0.6 else masters)[0 if own else rng.randi_range(0,masters.size()-1)]
+	p["trade"]=one.job
+	p["master"]=one.name
+	remember(p,"started learning from %s, the %s."%[one.name,one.job.to_lower()])
 
 func advance_businesses():
 	var recipes: Dictionary = {"Mill":["grain","flour",4,3],"Bakery":["flour","food",3,6],"Forge":["ore","metal",4,2]}

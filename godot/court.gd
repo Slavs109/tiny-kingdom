@@ -21,10 +21,10 @@ func advance(town):
 	factions.Merchants=clampi(factions.Merchants+1-state.tax,0,100)
 	if town.food<10 or factions.Workers<25:
 		state.crimes+=1
-	if town.day>0 and town.day%12==0:
+	for heir in state.heirs:
+		if town.day>0 and (heir.age<16 or town.day%4==0): heir.age+=1
+	if town.day>0 and town.day%4==0:
 		state.age+=1
-		for heir in state.heirs:
-			heir.age+=1
 		if state.age>=70:
 			succeed(town)
 func succeed(town):

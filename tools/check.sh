@@ -16,6 +16,7 @@ run -s tests/regression.gd
 run -s tests/systems.gd
 run -s tests/beginning.gd
 run -s tests/life.gd
+run -s tests/estate.gd
 run -s tests/solid.gd
 run --fixed-fps 30 -s tests/play.gd
 run --quit-after 120

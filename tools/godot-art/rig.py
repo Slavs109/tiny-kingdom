@@ -5,6 +5,7 @@ import cv2, numpy as np, os, sys
 from PIL import Image
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../godot/'); A=R+'art/'
 S={k:np.asarray(Image.open(A+n+'.webp').convert('RGBA')) for k,n in enumerate(['cast','wild','folk','wear','dante'])}
+S[5]=np.asarray(Image.open(A+'goat.webp').convert('RGBA'))     # 80: the goat, a deer with another head (estate.py)
 def cell(c): s=S[c//16]; k=c%16; return s[k//4*256:k//4*256+256,k%4*256:k%4*256+256].copy()
 def B(x0,y0,x1,y1): return [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]
 W=48  # wear.webp follows the three sheets
@@ -61,6 +62,7 @@ P[W]=moved(P[34],-1)
 for k,o in {1:23,2:40,3:12,4:43,5:32,6:0,10:40,11:12,12:43,13:32}.items(): P[W+k]=P[o]
 DOG=64      # dante.webp: 5 stands, 9 sits
 L[DOG+5]=[B(48,186,71,212),B(163,184,192,216),B(70,184,121,221),B(127,184,163,221)]
+L[80]=L[28]
 # heads: chin height, then what beside the head to leave alone: (x0,y0) low on the left, x1 on the right
 HEAD={0:(117,0,0,256),1:(113,0,0,256),4:(99,0,0,256),5:(103,0,0,172),6:(97,0,0,256),7:(94,0,0,184),8:(99,0,0,180),9:(110,0,0,256),
 11:(97,74,74,256),12:(108,0,0,256),13:(103,74,66,256),14:(98,0,0,256),15:(109,0,0,256),17:(127,0,0,178),23:(125,0,0,256),32:(119,0,0,256),33:(113,0,0,256),
@@ -86,6 +88,7 @@ for T in (HEAD,NEAR):
     if 34 in T: T[W]=T[34]
     for k,o in {1:23,2:40,3:12,4:43,5:32,6:0,8:4,9:7,10:40,11:12,12:43,13:32,14:1}.items():
         if o in T: T[W+k]=T[o]
+HP[80]=HP[28]
 def mask(poly):
     m=np.zeros((256,256),np.uint8); cv2.fillPoly(m,[np.array(poly,np.int32)],255); return m>0
 def lift(im,m,root=0):

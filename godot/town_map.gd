@@ -7,8 +7,12 @@ const WORKPLACE={"Baker":"Bakery","Innkeeper":"Tavern","Smith":"Forge","Healer":
 const TOOL={"Baker":"sack","Innkeeper":"broom","Smith":"hammer","Healer":"basket","Merchant":"sack","Scholar":"","Farmer":"hoe","Lumberjack":"axe","Miner":"pick","Builder":"hammer","Settler":"axe","Wizard":"staff","Knight":""}
 const GATHER={"wood":Vector2(935,1085),"stone":Vector2(1350,1140),"food":Vector2(1618,1085)}
 const FIRE:=Vector2(1175,1125)
-const FIELD:=Rect2(170,1120,190,190)
+const FIELD:=Rect2(48,1046,294,252)
 const PASTURE:=Rect2(130,1375,200,140)
+const MEADOW:=Rect2(74,1604,300,92)      # the second paddock, from farm level 2
+const PEN2:=Rect2(48,1562,352,152)
+const BOARD:=Vector2(1108,1018)          # the notice board, by the square
+const CART:=Vector2(1440,1016)           # where caravans pull up
 ## Everything is measured against a grown villager: 64 on the map, about 1.7 metres.
 const ADULT:=64.0
 const HOUSE:={"Castle":390.0,"Bridge":310.0,"Port":270.0,"Gate":270.0,"Town hall":285.0,"Church":280.0,"Wall":200.0,"Watchtower":230.0,"Mill":262.0}
@@ -21,6 +25,7 @@ var lanes:={}
 var buckets:={}
 var signature:=""
 var bridge:=false
+var wide:=false             # the second paddock is fenced
 var plots:={}
 var homes: Array=[]
 var nodes:={}
@@ -29,8 +34,12 @@ var ids:={}
 var trees: Array=[]
 var folk: Array=[]
 var beasts: Array=[]
+var pack:=""
 var talks: Array=[]
+var lately: Array=[]
 var talk_wait:=2.0
+var held:=-1                # somebody is in the hand from above
+var pairs: Array=[]         # who just talked, and how it went: read by the stage
 var rng:=RandomNumberGenerator.new()
 var time:=0.0
 
@@ -74,6 +83,7 @@ func settle(c):
 		return
 	signature=now
 	bridge=c.town.level("Bridge")>0
+	wide=c.town.level("Farm")>1
 	buckets.clear()
 	var solid: Array=[]                      # [centre, half size, round?]
 	var up: Array=c.town.projects.map(func(q):return q.kind)
@@ -104,6 +114,7 @@ func settle(c):
 	solid.append([FIRE,Vector2(27,11),true])
 	if c.town.buildings.size()+c.town.projects.size()>=3:
 		solid.append([Vector2(1280,944),Vector2(66,31),true])
+	if c.town.buildings.size()>0: solid.append([BOARD+Vector2(0,-6),Vector2(46,12),false])
 	if c.town.level("Farm")>0:
 		for bar_ in fence():
 			solid.append([(bar_[0]+bar_[1])*0.5,((bar_[1]-bar_[0])*0.5).abs()+Vector2(4,5),false])
@@ -125,7 +136,12 @@ func settle(c):
 func fence() -> Array:
 	var a:=PEN.position
 	var b:=PEN.end
-	return [[a,Vector2(b.x,a.y)],[Vector2(a.x,b.y),b],[a,Vector2(a.x,b.y)],[Vector2(b.x,a.y),Vector2(b.x,GATE_Y.x)],[Vector2(b.x,GATE_Y.y),b]]
+	var out:=[[a,Vector2(b.x,a.y)],[Vector2(a.x,b.y),b],[a,Vector2(a.x,b.y)],[Vector2(b.x,a.y),Vector2(b.x,GATE_Y.x)],[Vector2(b.x,GATE_Y.y),b]]
+	if wide:
+		a=PEN2.position
+		b=PEN2.end
+		out.append_array([[a,Vector2(290,a.y)],[Vector2(360,a.y),Vector2(b.x,a.y)],[Vector2(a.x,b.y),b],[a,Vector2(a.x,b.y)],[Vector2(b.x,a.y),b]])
+	return out
 
 func wet(p:Vector2) -> bool:
 	if absf(p.x-river_x(p.y))>108:
@@ -279,7 +295,7 @@ func near_plot(p:Vector2, gap:float) -> bool:
 	for g in GATHER.values():
 		if g.distance_to(p)<115:
 			return true
-	return FIRE.distance_to(p)<90 or FIELD.grow(40).has_point(p) or PASTURE.grow(40).has_point(p)
+	return FIRE.distance_to(p)<90 or FIELD.grow(40).has_point(p) or PASTURE.grow(40).has_point(p) or PEN2.grow(24).has_point(p) or BOARD.distance_to(p)<90
 
 func crowded(p:Vector2, gap:float) -> bool:
 	for t in trees:
@@ -307,7 +323,7 @@ func home(i:int, c) -> Array:
 
 func newcomer(i:int, c, walking:bool) -> Dictionary:
 	var h:=home(i,c)
-	return {"at":opening(Vector2(1280,1735)+Vector2(i%3*24-24,0) if walking else h[0]+Vector2(rng.randf_range(-70,70),30)),"path":PackedVector2Array(),"pose":"Idle","wait":0.0 if walking else rng.randf()*3,"face":1.0,"inside":false,"tool":"","carry":"","mood":"","key":"","name":c.town.people[i].name,"goal":"","hold":"","bag":"","gest":"","gest_t":0.0,"speed":0.0,"met":0.0,"heart":0.0}
+	return {"at":opening(Vector2(1280,1735)+Vector2(i%3*24-24,0) if walking else h[0]+Vector2(rng.randf_range(-70,70),30)),"path":PackedVector2Array(),"pose":"Idle","wait":0.0 if walking else rng.randf()*3,"face":1.0,"inside":false,"place":"","tool":"","carry":"","mood":"","key":"","name":c.town.people[i].name,"goal":"","hold":"","bag":"","gest":"","gest_t":0.0,"speed":0.0,"met":0.0,"heart":0.0}
 
 func route(from:Vector2, to:Vector2) -> PackedVector2Array:
 	return path(from,to+Vector2(rng.randf_range(-6,6),rng.randf_range(-4,4)))
@@ -361,7 +377,22 @@ func errand(i:int, p:Dictionary, c) -> Dictionary:
 			elif with>=0 and fun<0.62: out.pose="Embrace"
 			out.time=rng.randf_range(7,13)
 			out.tool="" if out.pose in ["Dancing","Embrace"] else (["ball","flowers","stick",""][rng.randi_range(0,3)] if kid else ["mug","","","mug" if built("Tavern",c) else "","apples","flowers"][rng.randi_range(0,5)])
+		"Learning":
+			var with: Dictionary={}
+			for q in folk:
+				if q.name==p.get("master",""): with=q
+			var place: String=WORKPLACE.get(p.get("trade",""),"")
+			if with and not with.inside: out.to=with.at+Vector2(-34 if i%2 else 34,10)
+			elif place!="" and built(place,c): out.to=door(place)+Vector2(rng.randf_range(-50,50),18)
+			else: out.to=GATHER.wood+Vector2(70,20)
+			out.pose="Working"
+			out.tool=TOOL.get(p.get("trade",""),"")
+			out.time=rng.randf_range(4,8)
+			out.inside=place!="" and built(place,c) and rng.randf()<0.4
+			out["place"]=place
 		"Studying":
+			out["place"]="School"
+			out.inside=built("School",c) and rng.randf()<0.75
 			out.to=door("School")+Vector2(rng.randf_range(-70,70),rng.randf_range(4,34))
 			out.pose="Reading"
 			out.tool="book"
@@ -374,6 +405,9 @@ func errand(i:int, p:Dictionary, c) -> Dictionary:
 			out.tool=out.way
 			if rng.randf()<0.25: out.pose="Dancing"; out.time=2.6
 		_:
+			if p.job=="Knight" or p.get("watch",false):
+				patrol(i,c,out)
+				return out
 			work(i,p,c,out)
 			if out.tool!="" and out.carry=="" and out.way=="": out.way=out.tool       # tools go along to work
 	if p.age>=66 and out.way=="" and out.carry=="": out.way="stick"
@@ -385,6 +419,13 @@ func beloved(p:Dictionary, c) -> int:
 	for j in c.town.people.size():
 		if c.town.people[j].name==p.partner: return j
 	return -1
+
+## The guard goes from post to post, by day and by night, and looks around at each.
+func patrol(i:int, _c, out:Dictionary):
+	var posts:=["plaza","gate","w3","e2","n1","mid","l1","l4","u3","u5","keep","w1"]
+	out.to=nodes[posts[(i*5+int(time/18))%posts.size()]]+Vector2(rng.randf_range(-16,16),10)
+	out.pose="Idle"
+	out.time=rng.randf_range(2,4)
 
 func work(i:int, p:Dictionary, c, out:Dictionary):
 	var job: String=p.job
@@ -432,16 +473,20 @@ func work(i:int, p:Dictionary, c, out:Dictionary):
 			out.tool="basket"
 		return
 	out.to=door(place)+Vector2(rng.randf_range(-78,78),rng.randf_range(0,24))
+	out["place"]=place
+	if rng.randf()<0.5: out.inside=true
 	var walk_on:=rng.randf()
 	match job:
 		"Baker":
 			if walk_on<0.3 and built("Mill",c):
 				out.to=door("Mill")
 				out.carry="sack"
+				out.inside=false
 				out.pose="Idle"
 			elif walk_on<0.55 and built("Market",c):
 				out.to=door("Market")
 				out.carry="bread"
+				out.inside=false
 				out.pose="Waving"
 			else:
 				out.inside=true
@@ -452,24 +497,24 @@ func work(i:int, p:Dictionary, c, out:Dictionary):
 			if walk_on<0.25:
 				out.to=nodes.gate
 				out.carry="sack"
+				out.inside=false
 		"Scholar":
 			out.pose="Reading"
 			out.tool="book"
 			out.inside=walk_on<0.4
 		"Wizard":
 			out.pose="Casting"
-		"Knight":
-			out.to=[nodes.plaza,nodes.gate,nodes.keep,nodes.w3,nodes.e2][rng.randi_range(0,4)]
-			out.pose="Idle"
 		"Healer":
 			if walk_on<0.5:
 				out.to=Vector2(rng.randf_range(1420,1800),rng.randf_range(1090,1170))
+				out.inside=false
 				out.tool="flowers"
 				out.way="basket"
 		"Miner":
 			out.inside=walk_on<0.35
 			if walk_on>0.75:
 				out.carry="stone"
+				out.inside=false
 				out.to=door("Warehouse" if built("Warehouse",c) else place)
 
 func grove(i:int) -> Vector2:
@@ -503,7 +548,7 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 		if i==talking:
 			f.pose="Talking" if fmod(time,3.0)<1.6 else "Listening"
 			f.inside=false
-			f.face=signf(ruler.x-f.at.x)
+			if ruler.x>-9000: f.face=signf(ruler.x-f.at.x)
 			f.path=PackedVector2Array()
 			f.wait=1.5
 			f.speed=0.0
@@ -539,6 +584,7 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 					f.wait=e.time/clampf(speed,1.0,2.5)
 					f.tool=e.tool
 					f.inside=e.inside
+					f.place=e.get("place","") if e.inside else ""
 					if e.carry in ["logs","wheat","sack","stone"]:
 						f.carry=""
 					if e.look!=Vector2.ZERO and absf(e.look.x-f.at.x)>4:
@@ -560,6 +606,11 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 				f.path=route(f.at,e.to.clamp(Vector2(40,120),SIZE-Vector2(40,20)))
 				f.carry=e.carry
 				f.tool=""
+	if held>=0 and held<folk.size():
+		folk[held].path=PackedVector2Array()
+		folk[held].wait=1.2
+		folk[held].pose="Celebrating"
+		folk[held].inside=false
 	greetings(c,talking,ruler)
 	elbow_room(dt,talking,ruler)
 	animals(dt,c,ruler)
@@ -618,26 +669,39 @@ func away(gap:Vector2, room:float, tie:int) -> Vector2:
 ## Animals live where they belong: cattle inside the fence, hens by the barn, rabbits and deer at the wood's edge.
 func animals(dt:float, c, ruler:Vector2):
 	var want: Array=[]
-	if built("Farm",c):
-		want.append_array([["cow",PASTURE,25,92],["cow2",PASTURE,25,88],["sheep",PASTURE,26,55],["sheep2",PASTURE,26,53],["lamb",PASTURE,26,34]])
-		for i in 4: want.append(["hen%d"%i,Rect2(470,1272,150,34),27,24])
+	for a in c.Estate.st(c).herd:
+		var k: Array=c.Estate.KINDS[a.kind]
+		var pen: Rect2=Rect2(400,1284,290,40) if a.kind=="hen" else (MEADOW if a.pen==1 and wide else PASTURE)
+		want.append(["a%d"%a.id,pen,k[5],k[6]*c.Estate.size(a)])
 	if built("Stables",c): want.append(["horse",Rect2(720,1276,140,26),24,108])
 	if built("House",c): want.append(["cat",Rect2(980,1256,150,30),3,26])
-	want.append_array([["rabbit0",Rect2(130,1590,240,90),30,21],["rabbit1",Rect2(1580,1120,250,60),30,20],["rabbit2",Rect2(700,250,320,130),30,21],["deer",Rect2(160,220,300,170),28,98],["doe",Rect2(1650,180,330,150),28,82]])
-	if beasts.size()!=want.size():
+	want.append_array([["rabbit0",Rect2(420,1600,240,90),30,21],["rabbit1",Rect2(1580,1120,250,60),30,20],["rabbit2",Rect2(700,250,320,130),30,21],["deer",Rect2(160,220,300,170),28,98],["doe",Rect2(1650,180,330,150),28,82]])
+	var key:=""
+	for w in want: key+=w[0]+"|"+str(w[1].position.y)+";"
+	if key!=pack:
+		pack=key
 		var old:={}
 		for b in beasts: old[b.id]=b
 		beasts.clear()
 		for w in want:
-			beasts.append(old.get(w[0],{"id":w[0],"pen":w[1],"art":w[2],"size":w[3],"at":w[1].position+Vector2(rng.randf()*w[1].size.x,rng.randf()*w[1].size.y),"to":w[1].get_center(),"wait":rng.randf()*5,"face":1.0,"pose":"Idle"}))
+			var b: Dictionary=old.get(w[0],{"id":w[0],"art":w[2],"at":w[1].position+Vector2(rng.randf()*w[1].size.x,rng.randf()*w[1].size.y),"to":w[1].get_center(),"wait":rng.randf()*5,"face":1.0,"pose":"Idle"})
+			if b.get("pen",w[1])!=w[1]: b.wait=0.1
+			b["pen"]=w[1]
+			beasts.append(b)
+	for n in want.size(): beasts[n]["size"]=want[n][3]
+	var night: bool=c.town.hour>=21 or c.town.hour<5
 	for b in beasts:
 		var shy: bool=b.art in [28,30]
 		if shy and b.at.distance_to(ruler)<150 and b.pose!="Running":
 			b.to=(b.at+(b.at-ruler).normalized()*300).clamp(b.pen.position-Vector2(40,40),b.pen.end+Vector2(40,40))
 			b.pose="Running"
 			b.wait=0
+		if night and not shy and b.id.begins_with("a") and b.wait<=0 and b.at.distance_to(b.to)<3: b.wait=6
 		if b.wait>0:
 			b.wait-=dt
+			if night and b.id.begins_with("a"):
+				b.pose="Sleeping"
+				continue
 			b.pose="Eating" if b.art!=3 and fmod(b.wait,4.0)<2.4 else "Idle"
 			if b.wait<=0:
 				b.to=b.pen.position+Vector2(rng.randf()*b.pen.size.x,rng.randf()*b.pen.size.y)
@@ -663,7 +727,7 @@ func chatter(dt:float, c, talking:int, speed:float):
 	talk_wait-=dt
 	if talk_wait>0 or folk.is_empty() or talking>=0 or speed>4:
 		return
-	talk_wait=rng.randf_range(2.6,5.0)
+	talk_wait=rng.randf_range(5.0,9.0)
 	var i:=rng.randi_range(0,folk.size()-1)
 	var f: Dictionary=folk[i]
 	if f.inside or talks.any(func(t):return t.who==i):
@@ -672,10 +736,25 @@ func chatter(dt:float, c, talking:int, speed:float):
 	for n in 6:
 		var all:=Voices.lines(c.town.people[i],c)
 		var pick: String=all[rng.randi_range(0,all.size()-1)]
-		if pick.length()<58:
+		if pick.length()<58 and not pick in lately:
 			line=Talk.tidy(pick,c)
 			break
 	if line=="":
+		return
+	lately.append(line)
+	if lately.size()>60: lately.pop_front()
+	var near:=-1
+	for j in folk.size():
+		if j!=i and not folk[j].inside and folk[j].at.distance_to(f.at)<110: near=j
+	if near<0 or rng.randf()<0.6:            # mostly pictures: what is on their mind
+		var signs: Array=c.Estate.thoughts(c,i)
+		if near>=0:
+			var went: int=c.Estate.mingle(c,i,near)
+			pairs.append([i,near,went])
+			f.face=signf(folk[near].at.x-f.at.x)
+			if folk[near].path.is_empty(): folk[near].face=-f.face
+			talks.append({"who":near,"text":"","signs":["happy" if went>2 else ("fine" if went>=0 else "angry")],"age":-1.7,"life":2.2})
+		talks.append({"who":i,"text":"","signs":signs,"age":0.0,"life":2.6})
 		return
 	talks.append({"who":i,"text":line,"age":0.0,"life":3.4+line.length()*0.035})
 	for j in folk.size():

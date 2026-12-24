@@ -18,6 +18,7 @@ const ARMOR = ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founde
 const PRICES = {"carve":[0,6,0,0],"weave":[8,0,0,0],"forge":[25,0,3,0],"smith":[60,0,4,3]}
 const Pets = preload("res://pets.gd")
 const Romance=preload("res://romance.gd")
+const Estate=preload("res://estate.gd")
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var realms = preload("res://realms.gd").new()
@@ -95,7 +96,7 @@ func refill():
 			town.stock[k]=9999
 
 func gain(amount: int):
-	player.xp+=amount
+	player.xp+=roundi(amount*(1.0+0.06*Estate.stat(self,"wit")))
 	while player.xp>=player.level*50:
 		player.xp-=player.level*50
 		player.level+=1
@@ -180,12 +181,12 @@ func tend(play: bool) -> bool:
 func gather(resource: String) -> int:
 	if not resource in ["wood","stone","food"]:
 		return 0
-	var count:=6+(4 if "Forager" in player.skills else 0)
+	var count:=6+(4 if "Forager" in player.skills else 0)+Estate.stat(self,"might")/2
 	count+=2 if (resource=="wood" and Pets.has(self,"Bramble")) or (resource=="stone" and Pets.has(self,"Sky")) else 0
 	count+=1 if resource=="food" and Pets.has(self,"Marmalade") else 0
 	town.set(resource,town.get(resource)+count)
 	player.gathered+=1
-	if player.bond>=50 and player.gathered%4==0:
+	if player.bond>=50 and player.gathered%maxi(1,4-Estate.pet_stat(self,"Dante","luck")/3)==0:
 		town.stock.gems+=1
 	gain(4)
 	return count
@@ -289,6 +290,7 @@ func settle_in():
 
 func advance():
 	town.advance()
+	Estate.hour(self)
 	settle_in()
 	rise()
 	if town.hour==0:
@@ -472,6 +474,9 @@ func offline(seconds: int) -> int:
 	if battle.active or combat.active:
 		return 0
 	var hours:=clampi(seconds,0,28800)/60
+	var Tasks=load("res://tasks.gd")
+	Tasks.away=true
 	for i in hours:
 		advance()
+	Tasks.away=false
 	return hours

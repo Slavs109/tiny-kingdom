@@ -35,6 +35,10 @@ The screen starts almost empty. A goal card at the top says the next thing to do
 
 New kingdoms start with nothing: no goods, buildings or people. Settlers arrive by themselves once there is a roof and food.
 
-Controls: tap or joystick to walk, and one round action button that uses whatever is nearest (trees, rocks, bushes, river, people, animals, fires, doors, monsters). Doors, fights and journeys share one transition, `passage()` in `theatre.gd`; dungeon fights begin and end where everybody stands.
+Controls in the town: seen from above, nobody to steer. Drag, pinch or the stick move the view; a tap opens the choices around a thing; holding lifts people, crates and lost animals. In the wilds: tap or joystick to walk, and one round action button that uses whatever is nearest (trees, rocks, bushes, river, people, animals, fires, doors, monsters). Doors, fights and journeys share one transition, `passage()` in `theatre.gd`; dungeon fights begin and end where everybody stands.
 
 Citizens are put together from separate heads, hair, clothes, arms and legs, so each has their own look, and children take after their parents. They carry what they are using. Buildings go from humble to settled to grand (level 1, 2 and 5) and gather lamps, paving, banners and more around them; tapping one explains what it does now and at the next level, and who works there.
+
+The town runs on its own hours. Trades keep their own shifts, guards patrol at night, shops open and close, buildings wear out and can be entered. Herds breed and pass on traits, six beds take eight crops, and the shops turn both into goods whose price follows season and supply. Jobs appear as things in the world (crates, fires, foxes, quarrels), and what is decided there is remembered and comes back days later.
+
+Still open from the god-view design: children do not yet inherit a building, buildings are seen from the side when entered rather than walked through freely, caravans stand on the square but do not travel the road, and there is no weather damage to crops.

@@ -47,6 +47,42 @@ const REPLIES=["Ha! True enough.","Keep your voice down.","You're not wrong.","I
 const FAVORS=[["food",5,"My cupboard's down to a spoon. Could you spare five food?"],["wood",6,"The roof's letting the stars in. Six wood would see to it."],["stone",4,"My step's gone. Four stones and I'd stop falling out of my house."],["gold",8,"I owe eight gold to a man with a very patient face."]]
 
 const Romance=preload("res://romance.gd")
+const Estate=preload("res://estate.gd")
+## What they say about what you did: [thanks or not, words].
+const PAST={"crate:done":["That crate you brought. I'd have been carrying it till spring.",1],"repair:done":["I look at that wall every morning. It hasn't moved. I keep checking.",1],"repair:missed":["I waited for somebody to mend it. I put a pot under the drip. Then a second pot.",-1],
+	"stray:done":["You carried her home like a baby. A big, cross baby.",1],"stray:missed":["I still leave the gate open at night. In case.",-1],"fire:done":["When the roof caught, I thought that was it. Then the water came. From nowhere!",1],"fire:missed":["We passed buckets till our hands bled. Where were you?",-1],
+	"child:done":["You brought my little one back. There aren't words. I tried some. They fell over.",1],"child:missed":["My child walked home alone in the dark. I think about that.",-1],"order:done":["Every jar, on time. The buyers were very nearly polite.",1],
+	"quarrel:first":["You took my side. I haven't had a side in years.",1],"quarrel:second":["You took %s's side. In front of everyone.",-1],"quarrel:peace":["You made me shake hands with %s. It was a good handshake. Don't tell anyone.",1],"quarrel:missed":["%s and I don't speak. It started small. You could have stopped it small.",-1],
+	"thief:forgive":["You let me go. I don't sleep better. But I sleep differently.",1],"thief:work":["I've blisters where my excuses used to be.",0],"fox:done":["Something chased that fox clean over the hill. The hens are writing a song.",1]}
+
+## The latest thing between you and this person that you have not talked about.
+static func past(p:Dictionary, c) -> Dictionary:
+	var all: Array=Estate.st(c).deeds
+	for i in range(all.size()-1,-1,-1):
+		var d: Dictionary=all[i]
+		if c.town.day-d.day<=10 and p.name in [d.who,d.other] and not p.name in d.get("told",[]) and PAST.has(d.type+":"+d.how): return d
+	return {}
+
+## Told from their side: whoever was "second" hears "first" as a loss.
+static func side(p:Dictionary, d:Dictionary) -> Array:
+	var how: String=d.how
+	if d.type=="quarrel" and p.name==d.other and how in ["first","second"]: how="second" if how=="first" else "first"
+	var line: Array=PAST[d.type+":"+how]
+	var other: String=(d.other if p.name==d.who else d.who).split(" ")[0]
+	return [line[0]%other if "%s" in line[0] else line[0],line[1]]
+
+## Who they care for, and who they don't. Changes as they live.
+static func close_to(p:Dictionary, c) -> String:
+	var best:=""
+	var worst:=""
+	for n in p.bonds:
+		if best=="" or p.bonds[n]>p.bonds[best]: best=n
+		if worst=="" or p.bonds[n]<p.bonds[worst]: worst=n
+	if best=="": return "I keep to myself. The well knows me. The well is a good listener."
+	var out: String="%s, of course. We married, so I have to say that. I'd say it anyway."%p.partner.split(" ")[0] if p.has("partner") else ("%s. We sit on the same step and say nothing. It's lovely."%best.split(" ")[0] if p.bonds[best]>=60 else "Nobody yet. I'm working up to %s."%best.split(" ")[0])
+	if worst!=best and p.bonds[worst]<=30: out+=" And %s? If %s were on fire I'd finish my tea."%[worst.split(" ")[0],worst.split(" ")[0]]
+	return out
+
 static func tidy(line:String, c) -> String:
 	## Nobody calls a barefoot stranger "sire".
 	if c.standing()>=4:
@@ -92,9 +128,13 @@ static func hub(p:Dictionary, c) -> Array:
 	var out: Array=[]
 	out.append(["How are you, really?","mood",""])
 	out.append(["What are you working on?" if not child(p) else "What are you up to?","work",""])
-	if c.town.people.size()>1:
+	if not past(p,c).is_empty():
+		out.append(["About the other day…","past",""])
+	elif c.town.people.size()>1:
 		out.append(["What are people saying?","gossip",""])
-	if p.trust>=55 and not child(p):
+	if p.trust>=65 and not child(p) and (c.town.day+absi(hash(p.name)))%2==0:
+		out.append(["Who matters to you here?","close",""])
+	elif p.trust>=55 and not child(p):
 		out.append(["What do you dream about?","dream",""])
 	if not child(p):
 		out.append(["Do you need anything?","favor",""])
@@ -124,6 +164,14 @@ static func node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
 				return {"say":lines[(c.town.day+turn)%lines.size()],"options":[["That's fine work. Thank you.","work:kind","kind"],["And they let you do that indoors?","work:joke","joke"],["We need more of it, and sooner.","work:firm","firm"]]}
 			"gossip":
 				return {"say":rumor(p,c,turn),"options":[["Let's be gentle about it.","gossip:kind","kind"],["Tell it again, with voices.","gossip:joke","joke"],["Keep that to yourself.","gossip:firm","firm"]]}
+			"past":
+				var d:=past(p,c)
+				if d.is_empty(): return {"say":"Never mind. It's done.","options":[]}
+				var mine:=side(p,d)
+				if mine[1]<0: return {"say":mine[0],"options":[["I'm sorry. I should have been there.","past:kind","kind"],["In my defense, I was very far up.","past:joke","joke"],["I can't be everywhere.","past:firm","firm"]]}
+				return {"say":mine[0],"options":[["I'd do it again.","past:kind","kind"],["I'll send you the bill.","past:joke","joke"],["Now keep it that way.","past:firm","firm"]]}
+			"close":
+				return {"say":close_to(p,c),"options":[["Hold on to that.","close:kind","kind"],["Do they know you talk like this?","close:joke","joke"],["Then look after your own.","close:firm","firm"]]}
 			"dream":
 				return {"say":AMBITION.get(p.ambition,AMBITION["Master a trade"]),"options":[["I'll help you get there.","dream:kind","kind"],["Will there be hats?","dream:joke","joke"],["Then earn it. I'll be watching.","dream:firm","firm"]]}
 			"favor":
@@ -182,10 +230,18 @@ static func effect(id:String, p:Dictionary, c) -> Array:
 		p.loyalty=mini(100,p.loyalty+6)
 		c.town.remember(p,"was helped when it mattered.")
 		return [p.trust-before,"Trust +%d"%(p.trust-before)]
-	if not fresh(p,c,topic):
+	if topic=="past":
+		var d:=past(p,c)
+		if d.is_empty(): return [0,""]
+		if not d.get("told") is Array: d["told"]=[]
+		d.told.append(p.name)
+		if side(p,d)[1]<0 and parts[1]=="kind":        # an apology is worth something
+			p.trust=mini(100,p.trust+8)
+			p["feud"]=false
+	if not fresh(p,c,topic) and topic!="past":
 		return [0,""]
 	today(p,c).append(topic)
-	var gain: int=takes(p,parts[1])[0]+(2 if topic=="dream" and gain_ok(parts[1]) else 0)
+	var gain: int=takes(p,parts[1])[0]+(2 if topic=="dream" and gain_ok(parts[1]) else 0)+Estate.stat(c,"charm")/3
 	p.trust=clampi(p.trust+gain,0,100)
 	if topic=="mood" and gain>0:
 		p.happiness=mini(100,p.happiness+4)

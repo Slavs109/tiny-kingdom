@@ -5,7 +5,14 @@ const TEAL=Color("146468")
 const RED=Color("b43538")
 const DARK=Color("39243c")
 const GOLD=Color("e6ad59")
-const TABS={"Build":["Build",5],"World":["Atlas",7],"Kingdom":["Kingdom",4]}
+const TABS={"Build":["Build",5],"World":["Atlas",7],"Kingdom":["Kingdom",4],"Farm":["Herd",1]}
+const Estate=preload("res://estate.gd")
+const Tasks=preload("res://tasks.gd")
+const Pages=preload("res://pages.gd")
+var ring:Control            # the choices around whatever was touched
+var ring_at:Callable
+var beast:=0               # the animal and the bed being looked at
+var bed:=0
 const HALLS=["Market","Company","Court","Journal","Ruler","Dante"]
 const NAV={"Build":5,"Market":0,"Company":6,"Atlas":7,"Court":4,"Journal":8,"Ruler":11}
 var game
@@ -250,7 +257,7 @@ func back():
 		"People":"Court","Record":"People","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
 		"Quests":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
 		"Settings":"Pause" if c else "Start","Saves":"Pause" if c else "Start","Create":"Start",
-		"Romance":"Ruler","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
+		"Romance":"Kingdom","Animal":"Herd","Crop":"Fields","Stats":"Ruler","Deeds":"Board","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
 	if page=="Tale":
 		game.end_tale()
 		return
@@ -302,6 +309,7 @@ func show_page(to:String, redraw:=false):
 		page=to
 	game.stage.selected=index if to=="Audience" else -1
 	bubble=null
+	ring=null
 	if to=="Hunt" and c.combat.active:
 		duel_screen()
 		print("TK_PAGE Duel")
@@ -343,7 +351,7 @@ func show_page(to:String, redraw:=false):
 	fixed(ribbon,394,10,492,111)
 	var title: String={"Record":"Townfolk","Dante":"Companions","Create":"A new reign","Saves":"The royal archive","Site":kind,
 		"Hero":"Hero record","Realm":"Royal audience","Atlas":"The known world","Hunt":"Hero duels","Gear":"Equipment",
-		"Build":"The builders","Kingdom":"Your kingdom","Ruler":"You","Import":"Old kingdom","Leave":"Return to title?"}.get(to,to)
+		"Build":"The builders","Kingdom":"Your kingdom","Ruler":"You","Herd":"The farm","Fields":"The farm","Goods":"The stores","Board":"Notice board","Crop":"Sow a field","Deeds":"What you did","Stats":"Your talents","Import":"Old kingdom","Leave":"Return to title?"}.get(to,to)
 	var heading_label=label(ui,title,39,PAPER,true)
 	typography(heading_label,39,true,PAPER,5)
 	fixed(heading_label,406,24,468,74)
@@ -511,6 +519,9 @@ func hud():
 		bar("II",show_page.bind("Pause"),1175,16,80,65)
 		hud_update()
 		return
+	if not game.stage.parlor.is_empty():
+		Pages.room_hud(self)
+		return
 	strip=Panel.new()
 	strip.add_theme_stylebox_override("panel",leather(DARK,GOLD,20))
 	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -529,7 +540,7 @@ func hud():
 	if joystick_enabled():
 		joystick=round_(game.STICK,78,Color(0.20,0.13,0.24,0.50),PAPER,4)
 		knob=round_(game.STICK,38,Color("f6d58c"),INK,4)
-	if c.world.mode!="Observer":
+	if c.world.mode!="Observer" and not game.stage.over():
 		act_ring=round_(game.ACT,66,RED,GOLD,5)
 		act_icon=picture(ui,art.icon(6),0)
 		fixed(act_icon,game.ACT.x-31,game.ACT.y-50,62,62)
@@ -554,6 +565,7 @@ func hud():
 
 ## Which buttons there is a use for by now. A new reign meets them one at a time.
 func unlocked(what:String) -> bool:
+	if what=="Farm": return c.town.level("Farm")>0
 	if not c.town.bare or c.world.place!=0:
 		return true
 	match what:
@@ -578,6 +590,8 @@ func tabs():
 		i+=1
 	if unlocked("Map") and not menu_buttons.has("Map") and game.stage.over():
 		arrive("Map",bar("Map",zoom,1180,84,76,56),greet)
+		arrive("Lens",bar("Lens",change_lens,1180,150,76,56,art.mark("lens")),greet)
+		menu_buttons.Lens.text=""
 	if unlocked("Clock") and not menu_buttons.has("Clock"):
 		clock=bar("Clock",change_speed,938,16,234,58,14)
 		typography(clock,22,true,PAPER,3)
@@ -699,8 +713,8 @@ func zoom():
 		return
 	var far: bool=game.stage.desired>game.stage.fit()+0.2
 	game.stage.desired=game.stage.fit() if far else 1.35
-	game.stage.follow=true
-	menu_buttons["Map"].text="Walk" if far else "Map"
+	unwheel()
+	menu_buttons["Map"].text="Near" if far else "Map"
 
 func change_speed():
 	game.speed={1:2,2:4,4:10,10:1}[game.speed]
@@ -726,6 +740,10 @@ func hud_update():
 			if skill and menu_buttons.has(skill[0]):
 				menu_buttons[skill[0]].disabled=not c.battle.pet_ready(c,name)
 		return
+	place_ring()
+	if not game.stage.parlor.is_empty():
+		Pages.room_update(self)
+		return
 	if is_instance_valid(joystick) and is_instance_valid(knob):
 		knob.position=game.STICK-knob.size/2+game.stick*44
 	if is_instance_valid(act_ring):
@@ -739,10 +757,98 @@ func hud_update():
 	for i in stats.size():
 		stats[i].text=compact(maxi(0,c.town.get(["gold","food","wood","stone"][i])-owed[i]))
 	if menu_buttons.has("Clock"):
+		clock.icon=art.mark("moon") if c.town.hour>=20 or c.town.hour<6 else art.icon(14)
 		clock.text="Day %d   %02d:00%s"%[c.town.day+1,c.town.hour,"" if game.speed==1 else "  %dx"%game.speed]
 	if menu_buttons.has("Kingdom"):
 		menu_buttons.Kingdom.get_node("dot").visible=waiting()
 	show_goal()
+
+func change_lens():
+	var all: Array=[""]+game.stage.LENSES
+	game.stage.lens=all[(all.find(game.stage.lens)+1)%all.size()]
+	toast({"":"Plain sight","mood":"Mood: who is happy","food":"Hunger: who has eaten","health":"Health: who is well","wear":"Wear: what needs mending","wealth":"Purse: who has money"}[game.stage.lens])
+
+## ---- the choices around whatever was touched: a picture and a word each
+
+func wheel(title:String, at:Callable, items:Array, person:Dictionary={}):
+	if page!="" or not is_instance_valid(ui): return
+	unwheel()
+	ring=Control.new()
+	ring.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(ring)
+	ring_at=at
+	var row:=items.size()*112.0
+	var words: float=art.TITLE.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+44+(54 if person else 0)
+	var wide:=maxf(row,words)
+	ring.size=Vector2(wide,176)
+	var plate:=Panel.new()
+	plate.add_theme_stylebox_override("panel",leather(DARK,GOLD,18,3))
+	plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ring.add_child(plate)
+	fixed(plate,(wide-words)/2,0,words,46)
+	fixed(label(plate,title,23,PAPER,true),50 if person else 0,2,words-(50 if person else 0),42)
+	if person: fixed(portrait(plate,person,50,true),6,-6,50,50)
+	for i in items.size():
+		var it: Array=items[i]
+		var b:=button(ring,it[1],func():
+			var what: Callable=it[2]
+			unwheel()
+			what.call(),TEAL if i else RED,-1,104,112)
+		b.text=""
+		fixed(b,(wide-row)/2+i*112+4,56,104,112)
+		if it[0].begins_with("face:"): fixed(portrait(b,Tasks.person(c,it[0].trim_prefix("face:")),64,true),20,7,64,64)
+		else: fixed(picture(b,art.mark(it[0]),0),20,7,64,64)
+		var size_:=19 if it[1].length()<10 else 15
+		typography(fixed(label(b,it[1],size_,PAPER,true),0,74,104,32),size_,true,PAPER,4)
+		b.pivot_offset=Vector2(52,56)
+		b.scale=Vector2.ZERO
+		var t:=b.create_tween()
+		t.tween_interval(i*0.035)
+		t.tween_property(b,"scale",Vector2.ONE,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	place_ring()
+	print("TK_WHEEL ",title)
+
+func unwheel() -> bool:
+	if not is_instance_valid(ring) or ring.is_queued_for_deletion(): return false
+	for b in ring.get_children():
+		if b is Button and menu_buttons.get(b.tooltip_text)==b: menu_buttons.erase(b.tooltip_text)
+	ring.hide()
+	ring.queue_free()
+	ring=null
+	return true
+
+func place_ring():
+	if not is_instance_valid(ring): return
+	var at: Vector2=transform.affine_inverse()*(ring_at.call()+game.stage.position)
+	if at.x<-260 or at.x>1540 or at.y<-120 or at.y>900:
+		unwheel()
+		return
+	ring.position=Vector2(clampf(at.x-ring.size.x/2,14,1266-ring.size.x),clampf(at.y-ring.size.y-6,84,452))
+
+## Something came back up the road. A letter at the top of the screen; a tap opens the whole story.
+func news(text:String):
+	if page!="" or not is_instance_valid(ui): return
+	var b:=button(ui,text,show_page.bind("Deeds"),Color("fff2c9"),art.mark("deed"),820,64)
+	b.clip_text=false
+	b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	typography(b,20,false,INK,0)
+	for state in ["normal","pressed","hover"]: b.add_theme_color_override("font_"+state+"_color",INK)
+	b.add_theme_color_override("font_color",INK)
+	fixed(b,230,-80,820,66)
+	var t:=b.create_tween()
+	t.tween_property(b,"position:y",80,0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(8.0)
+	t.tween_property(b,"modulate:a",0.0,0.5)
+	t.tween_callback(b.queue_free)
+	game.sound.cue("achievement",0.6)
+
+func open_animal(id:int):
+	beast=id
+	show_page("Animal")
+
+func open_field(i:int):
+	bed=i
+	show_page("Crop")
 
 func show_goal():
 	var g:=goal()
@@ -787,6 +893,9 @@ func goal() -> Dictionary:
 			return {"id":"fight","text":"Win your first fight","tab":"Explore"}
 		return {"id":"place","text":c.world.regions[c.world.place].title}
 	if not t.bare:
+		var jobs: Array=Tasks.list(c).filter(func(q):return q.at!=Vector2.ZERO)
+		if jobs and c.world.tutor and Estate.st(c).deeds.is_empty() and c.world.place==0:
+			return {"id":"job%d"%jobs[0].id,"text":Tasks.TYPES[jobs[0].type][3],"at":jobs[0].at,"tall":150,"tap":true}
 		if waiting(): return {"id":"petition","text":"Someone wants a word at court","tab":"Kingdom"}
 		if c.world.won==0 and c.world.tutor and t.level("Farm")>0 and c.world.mode=="Kingdom":
 			return {"id":"world","text":"See what lies beyond the valley","tab":"World","step":true}
@@ -848,10 +957,14 @@ func populate():
 			prose(Engine.get_license_text())
 		"Guide":
 			heading("Your first morning")
-			prose("The card at the top always says what to do next. Tap to walk. Drag to look around, pinch to zoom, and tap Map to see the whole valley. Tap the tree, rocks or apples to gather. Or walk up to anything and press the round action button; hold it to keep working. What you say, and how, changes what they think of you.")
+			prose("You see the town from above. Drag to look around, pinch to zoom. Tap anything to see what you can do with it. Tap trees, rocks and the river to gather.")
+			prose("Round pictures with a ring are jobs, and the ring is the time left. Tap fires and foxes, hammer what is broken, and hold crates or lost animals to carry them where they belong.")
+			prose("Hold a person to lift them, and drop them on a building to give them work there. Tap a building and choose Enter to look inside. Touch the stars in there to help.")
+			prose("Fields and animals live on the Farm page. Ripe beds and full udders are quickest by hand. What you make sells in Stores, and a caravan pays double every fourth day.")
+			prose("People remember. How you settle a quarrel or treat a thief comes back days later. The notice board keeps the list.")
 			prose("Tap your pets to play or feed them. They start as babies and grow by fighting beside you. A stronger bond opens new abilities.")
 			prose("Build a sawmill and quarry for steady supplies. A mill feeds the bakery. Forge metal from the quarry or mine. Build homes for new families and troops.")
-			prose("Tap the clock for speed. Each day lasts two minutes at normal speed. Open a book to pause. One year takes twelve days.")
+			prose("Tap the clock for speed. Each day lasts five minutes at normal speed. Open a book to pause. One year takes twelve days.")
 			prose("Kingdom holds the market, your company, the court, the journal, yourself and your companions. A red dot means somebody is waiting. Company raises troops and recruits heroes. Tap World to travel, then tap the landmark to go inside. Tap the monsters to fight. Tap a battlefield to reposition. Hold reduces damage and Rally costs five food.")
 			prose("Court sets laws, handles crises and names heirs. Check the Journal for petitions and the chronicle. Offline time is capped at eight hours.")
 		_: play_pages()
@@ -996,9 +1109,11 @@ func play_pages():
 				for job in t.projects:
 					if job.kind==plan:
 						btn.text="%dh left"%job.remaining
+		"Herd","Fields","Goods","Board","Crop","Deeds","Animal","Caravan","Stats": Pages.open(self,page)
 		"Site": site_page()
 		"Romance": romance_page()
 		"Market":
+			button(rows,"Crops, food and cloth",show_page.bind("Goods"),RED,art.mark("cheese"))
 			heading("The traveling fair" if c.world.merchant else "Clover market")
 			prose("Food %d    •    Wood %d    •    Stone %d    •    Gold %d"%[t.food,t.wood,t.stone,t.gold])
 			var stock: Array=["food"]+t.stock.keys()
@@ -1020,17 +1135,15 @@ func play_pages():
 			var r=line()
 			portrait(r,person,150,true,true)
 			var quote: String=Talk.tidy(Voices.say(person,c,chat),c)
-			label(r,"%s   •   %s, %d\n“%s”\n%s   •   %s   •   Trust %d"%[person.name,person.job,person.age,quote,person.trait,person.activity,person.trust],25,INK,false,true)
+			label(r,"%s   •   %s, %d\n“%s”\n%s   •   %s   •   Trust %d"%[person.name,person.job if person.age>=16 else Estate.rank(person),person.age,quote,person.trait,person.activity,person.trust],25,INK,false,true)
 			if c.world.place==0:
 				button(rows,"Go and talk",func():game.meet(index),RED)
 			decision(rows,"Give a gift   •   10 gold",t.gift.bind(index),"A gesture remembered.",0)
-			prose("Health %d    Hunger %d    Energy %d    Joy %d    Loyalty %d\nWealth %d   •   Skill %d   •   Reputation %d   •   Faith of the %s"%[person.health,person.hunger,person.energy,person.happiness,person.loyalty,person.wealth,person.skill,person.reputation,person.belief])
-			prose("Ambition   •   "+person.ambition+"     Pet   •   "+person.pet)
-			prose("Partner   •   "+person.get("partner","None")+"     Child   •   "+person.get("child","None"))
-			for friend in person.bonds:
-				prose(friend+"   •   Bond "+str(person.bonds[friend]))
+			Pages.person(self,person)
+			prose("Wants to %s.   Faith of the %s."%[person.ambition.to_lower(),person.belief])
+			if person.memories: heading("What they remember")
 			for memory in person.memories:
-				prose(person.name+" "+memory)
+				prose("•  "+person.name.split(" ")[0]+" "+memory)
 		"People":
 			if t.people.is_empty():
 				prose("Nobody lives here yet. Build a house and keep a little food about. Somebody will see the smoke.")
@@ -1052,6 +1165,7 @@ func play_pages():
 		"Hero": hero_record()
 		"Hunt": duels()
 		"Ruler":
+			button(rows,"Your talents%s"%("   •   %d to give"%Estate.points(c) if Estate.points(c)>0 else ""),show_page.bind("Stats"),RED if Estate.points(c)>0 else TEAL,art.mark("up"))
 			var r=line()
 			picture(r,art.ruler(c),150)
 			label(r,c.title()+" %s of House %s   •   %s\nLevel %d    XP %d / %d     Health %d / 120\n%s   •   %s"%[s.name,s.house,s.trait,p.level,p.xp,50*p.level,p.hp,p.gear[0],p.gear[1]],25,INK,false,true)
@@ -1181,6 +1295,10 @@ func site_page():
 			if crew.size()>24: prose("And %d more."%(crew.size()-24))
 		elif Works.HANDS.has(kind):
 			prose("Nobody works here yet. It takes a %s."%" or a ".join(Works.HANDS[kind]).to_lower())
+	if lvl and preload("res://rooms.gd").has(kind) and c.world.place==0 and game.stage.parlor.is_empty():
+		button(rows,"Go inside",func():
+			show_page("")
+			game.enter_room(kind),TEAL,art.mark("enter"))
 	link("All buildings","Build",5)
 
 func mount():
@@ -1207,8 +1325,8 @@ func build():
 		return
 	game.sound.cue("build")
 	show_page("")
-	if game.stage.over():
-		game.go(game.stage.town.plots[kind][0]+Vector2(0,46),"")
+	if game.stage.over(): game.stage.fly_to(game.stage.town.plots[kind][0]-Vector2(0,40))
+	elif not game.stage.parlor.is_empty(): game.leave_room()
 	toast("Work began on "+kind+".")
 	print("TK_BUILD ",kind)
 
@@ -1222,7 +1340,11 @@ func pet(play):
 	print("TK_DANTE bond=",c.player.bond)
 	show_page("")
 	if play and companion=="Dante":
-		game.go(c.player.pos,"")
+		if not game.stage.parlor.is_empty():
+			toast("Not indoors!")
+			return
+		if game.stage.over(): game.stage.fly_to(c.player.dog)
+		else: game.go(c.player.pos,"")
 		game.stage.start_fetch()
 	else:
 		game.stage.start_treat(companion)
@@ -1243,6 +1365,7 @@ func pets_page():
 	var options=line()
 	for play in [true,false]:
 		button(options,("Play fetch" if companion=="Dante" else "Play together") if play else "Give a treat   •   2 food",pet.bind(play),RED if play else TEAL,12 if play else 1).disabled=c.world.mode=="Observer"
+	Pages.pet_stats(self,companion)
 	heading("Abilities   •   the one you pick is used in battle")
 	var pick:=Pets.ability(c,companion)
 	for i in 3:
@@ -1363,7 +1486,7 @@ func place_bubble(dt:float):
 	var k:=clampf(spoken_time/0.26,0,1)
 	k=1+2.4*pow(k-1,3)+1.4*pow(k-1,2)
 	var stage=game.stage
-	var head: Vector2=stage.to_screen(stage.town.folk[index].at-Vector2(0,72))+stage.position
+	var head: Vector2=game.speaker(index)+stage.position
 	head=transform.affine_inverse()*head
 	bubble.size=bubble.get_combined_minimum_size()
 	var size_:=bubble.size          # what it really became; a wrapped line can still make it taller
@@ -1444,7 +1567,7 @@ func court_(id:String, words:String, person:Dictionary):
 	said=r.say
 	warm(r.get("hearts",0))
 	if r.has("cheer"):
-		game.stage.cheer(game.stage.town.folk[index].at)
+		game.stage.cheer(here())
 		game.sound.cue("achievement")
 	talk_ui(person,Talk.hub(person,c),true)
 	if r.has("cheer"): toast(r.cheer)
@@ -1452,7 +1575,7 @@ func court_(id:String, words:String, person:Dictionary):
 func warm(n:int):
 	if n<=0: return
 	var stage=game.stage
-	var at: Vector2=stage.town.folk[index].at
+	var at: Vector2=here()
 	stage.rise("♥ +%d"%n,at+Vector2(-40,-20),Color("ff8fb0"),30)
 	for i in mini(14,n+3):
 		stage.bit(at+Vector2(randf_range(-30,30),-70),Vector2(randf_range(-55,55),randf_range(-130,-60)),randf_range(1.0,1.7),"heart",randf_range(14,24))
@@ -1571,12 +1694,16 @@ func likes(p:Dictionary) -> String:
 	if n.get("likes_place",false): out.append(Romance.PLACES[like.place].to_lower())
 	return "You don't know their favourites yet. Try different presents and places." if out.is_empty() else "Loves: "+", ".join(out)+"."
 
+## Where the person we are talking to stands, in whatever place this is.
+func here() -> Vector2:
+	return game.stage.town.folk[index].at if game.stage.over() else game.speaker(index)+Vector2(0,150)
+
 ## Show on the person what your words did.
 func feel(_person:Dictionary, change:int):
 	if change==0:
 		return
 	var stage=game.stage
-	var at: Vector2=stage.town.folk[index].at
+	var at: Vector2=here()
 	stage.rise("Trust %+d"%change,at+Vector2(-46,-20),Color("ff9fb4") if change>0 else Color("b9c4e8"),28)
 	for i in mini(9,absi(change)+2):
 		stage.bit(at+Vector2(randf_range(-26,26),-70),Vector2(randf_range(-50,50),randf_range(-110,-50)),randf_range(0.9,1.5),"heart" if change>0 else "smoke",randf_range(13,20))

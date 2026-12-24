@@ -68,14 +68,14 @@ func begin(c, mission:String, rival:int=-1):
 	var region: Dictionary=c.world.regions[c.world.place]
 	terrain=region.biome
 	var blade: int=c.GEAR[c.player.gear[0]][0]
-	spawn(0,c.court.state.name,c.court.state.portrait,c.player.hp,13+blade+c.player.level*2+(2 if Pets.has(c,"Ash") else 0),78,150,"ruler")
+	spawn(0,c.court.state.name,c.court.state.portrait,c.player.hp,13+blade+c.player.level*2+c.Estate.stat(c,"might")*2+(2 if Pets.has(c,"Ash") else 0),78,150,"ruler")
 	if c.player.loyalty>=30:
 		var stats:=Pets.fighter(c,"Dante")
-		spawn(0,"Dante",2,stats[0],stats[1],54,160,"dog")
+		spawn(0,"Dante",2,stats[0],stats[1],54,160+7*c.Estate.pet_stat(c,"Dante","speed"),"dog")
 	for name in Pets.party(c):
 		if name!="Dante":
 			var stats:=Pets.fighter(c,name)
-			spawn(0,name,Pets.KINDS[name].art,stats[0],stats[1],64,140,"pet")
+			spawn(0,name,Pets.KINDS[name].art,stats[0],stats[1],64,140+7*c.Estate.pet_stat(c,name,"speed"),"pet")
 	for i in c.heroes.roster.size():
 		var h: Dictionary=c.heroes.roster[i]
 		if not h.party or h.fate!="Active" or h.hp<=0:
@@ -388,7 +388,7 @@ func step(c, dt:float):
 			if order=="Hold":
 				power/=2
 			if near.role=="ruler":
-				power-=c.GEAR[c.player.gear[1]][1]
+				power-=c.GEAR[c.player.gear[1]][1]+c.Estate.stat(c,"guard")
 				if roll>1.0:
 					continue
 				if "Riposte" in c.player.skills and order=="Hold":

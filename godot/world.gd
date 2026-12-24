@@ -43,6 +43,14 @@ var spot:=Vector2.ZERO
 var stick_finger:=-1
 var act_finger:=-1
 var fake_held:=false
+## One hour of the town, in seconds. A day takes five minutes; it used to take two. Before the first village stands it is quicker.
+var HOUR:=12.5
+const Estate=preload("res://estate.gd")
+const Tasks=preload("res://tasks.gd")
+const Rooms=preload("res://rooms.gd")
+var held:=0.0               # how long a finger has rested on something
+var under: Array=[]         # what it rests on
+var push:=Vector2.ZERO
 const STICK:=Vector2(126,497)
 const ACT:=Vector2(1166,512)
 var trail:=PackedVector2Array()     # the way round to where we are going
@@ -168,11 +176,10 @@ func end_tale():
 	stage.tale["over"]=true
 	stage.passage(func():
 		stage.tale={}
-		c.player.pos=stage.town.opening(Vector2(1275,1215))
 		c.player.dog=stage.town.opening(Vector2(1240,1235))
-		stage.camera=c.player.pos
+		stage.camera=Vector2(1275,1330)
+		stage.aim_at=Vector2(1160,1080)
 		book.show_page("")
-		go(Vector2(1235,1010),"")
 		print("TK_TALE over"))
 
 func store_game(announce:=false):
@@ -198,7 +205,8 @@ func _notification(what):
 			book.refresh()
 		saved_pause=0
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		book.back()
+		if c and not stage.parlor.is_empty() and book.page=="": leave_room()
+		else: book.back()
 
 func update_audio():
 	var song:="menu"
@@ -268,9 +276,10 @@ func _process(delta):
 			if not c.battle.active:
 				after_battle()
 		else:
+			HOUR=6.0 if c.town.bare else 12.5
 			clock+=delta*speed
-			while clock>=5.0:
-				clock-=5
+			while clock>=HOUR:
+				clock-=HOUR
 				c.advance()
 				update_audio()
 				notice()
@@ -278,12 +287,18 @@ func _process(delta):
 					sound.cue("thunder")
 				if c.town.hour==0:
 					book.toast(c.director.event if c.director.pending else "Day %d  •  %s"%( [c.town.day+1,c.town.weather] ))
-			if active_stick:
+			if stage.over():
+				if active_stick:
+					stage.aim_at=Vector2.INF
+					stage.camera=stage.clamp_view(stage.camera+stick*delta*620.0/stage.magnify)
+				hold_on(delta)
+			elif active_stick:
 				var box: Rect2=stage.bounds()
 				destination=(c.player.pos+stick*45).clamp(box.position,box.end)
 				trail.clear()
 			if doing!="" and stage.action_time<=0:
 				finish_work()
+			elif stage.over() or not stage.parlor.is_empty(): pass
 			elif pending!="" and trail.size()<2 and c.player.pos.distance_to(destination)<5:
 				arrive()
 			elif act_finger>=0 and doing=="" and near.get("kind","")=="gather" and stage.action_time<=0 and not active_stick:
@@ -378,10 +393,11 @@ func labor(what:String, at:Vector2):
 	destination=c.player.pos
 	pending=""
 	stage.follow=true
-	stage.perform("Working",{"wood":"axe","stone":"pick","food":"basket","fish":"rod"}[what],1.86,at)
+	stage.perform("Working",{"wood":"axe","stone":"pick","food":"basket","fish":"rod"}[what],1.24 if stage.over() else 1.86,at)
 
 ## The nearest thing worth a press: {kind, id, at, tall, say, icon}.
 func nearby() -> Dictionary:
+	if stage.over() or not stage.parlor.is_empty(): return {}
 	if c.battle.active or stage.linger or c.world.mode=="Observer" or not stage.passing.is_empty() or not stage.duel.is_empty():
 		return {}
 	var me: Vector2=c.player.pos
@@ -497,6 +513,9 @@ func to_site():
 func finish_work():
 	var what:=doing
 	doing=""
+	if what.begins_with("task"):
+		worked(what.trim_prefix("task").to_int())
+		return
 	if what=="rest":
 		c.player.hp=mini(120,c.player.hp+10)
 		stage.rise("+10 health",c.player.pos-Vector2(60,120),Color("9ff0b8"),30)
@@ -573,6 +592,9 @@ func notice():
 			stage.rise(kind+" finished!",stage.town.plots[kind][0]-Vector2(70,190),Color("ffe6a0"),32)
 			sound.cue("upgrade")
 	levels=c.town.buildings.duplicate()
+	if c.world.has("echo"):
+		book.news(c.world.echo)
+		c.world.erase("echo")
 	for key in ["risen","found","grew"]:
 		if c.world.has(key):
 			var who: String=c.world[key]
@@ -581,7 +603,7 @@ func notice():
 				"risen": stage.shout("Now they call you "+who)
 				"found": stage.shout("%s joined you!"%who)
 				"grew": stage.shout("%s has grown!"%who)
-			stage.cheer(c.player.pos,30)
+			stage.cheer(stage.camera if stage.over() else c.player.pos,30)
 			sound.cue("achievement")
 
 func _input(event):
@@ -591,7 +613,8 @@ func _input(event):
 		last_input=0
 		Engine.max_fps=30 if stage.low else (120 if fluid else 60)
 	if event.is_action_pressed("ui_cancel"):
-		book.back()
+		if not stage.parlor.is_empty() and book.page=="": leave_room()
+		else: book.back()
 	if pads(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -678,8 +701,9 @@ func on_pad(at:Vector2) -> String:
 	if not c or book.page!="" or c.battle.active or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
 		return ""
 	var p: Vector2=book.transform.affine_inverse()*at
-	if joystick and p.distance_to(STICK)<92:
+	if joystick and stage.parlor.is_empty() and p.distance_to(STICK)<92:
 		return "stick"
+	if stage.over() or not stage.parlor.is_empty(): return ""
 	return "act" if p.distance_to(ACT)<78 else ""
 
 func _unhandled_input(event):
@@ -687,40 +711,39 @@ func _unhandled_input(event):
 		return
 	if event is InputEventMagnifyGesture:
 		stage.desired=clampf(stage.desired*event.factor,stage.fit(),2.4)
+	elif event is InputEventMouseMotion and not stage.grab.is_empty():
+		stage.grab.at=stage.ground(event.position-stage.position)
 	elif event is InputEventMouseMotion and press!=Vector2.INF:
 		# Dragging moves the map. A tap walks.
 		if not dragged and event.position.distance_to(press)>16:
 			dragged=true
+			if stage.over() and take_hold(event.position-stage.position): return
 		if dragged and stage.over() and not active_stick and fingers.size()<2:
-			stage.follow=false
+			stage.aim_at=Vector2.INF
 			stage.camera=stage.clamp_view(stage.camera-event.relative/stage.magnify)
+			push=push.lerp(-event.relative/stage.magnify/maxf(0.008,get_process_delta_time()),0.35)
 	elif event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				press=event.position
 				dragged=false
+				held=0.0
+				push=Vector2.ZERO
+				stage.drift_v=Vector2.ZERO
+				under=hit_at(event.position-stage.position) if stage.over() else []
 				if c.battle.active:
 					choose(event.position-stage.position)
 					press=Vector2.INF
+			elif not stage.grab.is_empty():
+				press=Vector2.INF
+				let_go()
 			elif press!=Vector2.INF:
 				press=Vector2.INF
+				if dragged and stage.over() and push.length()>90: stage.drift_v=push.limit_length(1500)
 				if not dragged:
 					choose(event.position-stage.position)
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			stage.desired=clampf(stage.desired+(0.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.1),stage.fit(),2.4)
-
-func go(to:Vector2, why:String):
-	var box: Rect2=stage.bounds()
-	destination=to.clamp(box.position,box.end)
-	trail.clear()
-	if stage.over():
-		trail=stage.town.path(c.player.pos,destination)
-		if trail.size()>0:
-			destination=trail[-1]
-	pending=why
-	stage.follow=true
-	stage.action_time=0
-	doing=""
 
 func choose(point:Vector2):
 	if c.battle.active:
@@ -728,13 +751,16 @@ func choose(point:Vector2):
 		c.battle.order="Move"
 		stage.bits.append([c.battle.target,Vector2.ZERO,0.35,0.35,"ring",70.0,0.0])
 		return
-	for i in range(stage.hits.size()-1,-1,-1):
-		var hit: Array=stage.hits[i]
-		if hit[0].has_point(point):
+	var ringed: bool=book.unwheel()
+	var hit:=hit_at(point)
+	if hit:
+		if stage.over() or not stage.parlor.is_empty():
+			touch(hit)
+			return
+		if true:
 			if c.world.mode=="Observer" and hit[1] in ["gather","wild","foe","urn","site","leave","deeper","chest"]:
 				return
 			match hit[1]:
-				"person": meet(hit[2])
 				"dog":
 					book.companion="Dante"
 					book.show_page("Dante")
@@ -747,25 +773,296 @@ func choose(point:Vector2):
 				"foe": go(Vector2(740,540),"foe")
 				"urn": go(Vector2(470+hit[2]*106-46,476+hit[2]%2*84),"urn%d"%hit[2])
 				"chest": open_chest()
-				"build":
-					book.kind=hit[2]
-					book.show_page("Site")
-				"gather":
-					var at: Vector2=stage.town.GATHER[hit[2]]
-					spot=at
-					go(at+(Vector2(-68 if c.player.pos.x<at.x else 68,12) if hit[2]=="stone" else Vector2(-42 if c.player.pos.x<at.x else 42,12)),hit[2])
-				"wild":
-					var t: Array=stage.town.trees[hit[2]]
-					spot=t[0]
-					go(t[0]+Vector2(-1 if c.player.pos.x<t[0].x else 1,0)*({"rocks":66.0,"bush":46.0}.get(t[1],40.0)*maxf(0.8,t[2]))+Vector2(0,10),stage.YIELD[t[1]])
 			return
-	if c.world.mode!="Observer":
+	if stage.over():
+		var at: Vector2=stage.ground(point)
+		if not ringed and c.world.mode!="Observer" and stage.town.wet(at) and at.y>110:
+			strike_at("fish",at)
+		elif not ringed: stage.bits.append([stage.ground(point),Vector2.ZERO,0.3,0.3,"ring",26.0,0.0])
+	elif stage.parlor.is_empty() and c.world.mode!="Observer":
 		go(stage.ground(point),"")
 
-## Walk up to somebody and start talking.
+func hit_at(point:Vector2) -> Array:
+	for i in range(stage.hits.size()-1,-1,-1):
+		if stage.hits[i][0].has_point(point): return stage.hits[i]
+	return []
+
+## ---- the hand from above
+
+func touch(hit:Array):
+	var watching: bool=c.world.mode=="Observer"
+	sound.cue("tap",0.6)
+	match hit[1]:
+		"person": person_wheel(hit[2])
+		"dog","friend":
+			book.companion="Dante" if hit[1]=="dog" else stage.friend()
+			var where:=func():return stage.to_screen((c.player.dog if hit[1]=="dog" else stage.second)-Vector2(0,54))
+			book.wheel(book.companion,where,[["paw","Pet",func():
+				hearts(c.player.dog if hit[1]=="dog" else stage.second)
+				sound.cue("bark" if hit[1]=="dog" else "tap")],["up","Stats",func():book.show_page("Dante")]])
+		"build": building_wheel(hit[2])
+		"animal":
+			var a:=Estate.animal(c,hit[2])
+			if a.is_empty(): return
+			if a.ready and not watching:
+				var n:=Estate.collect(c,a)
+				stage.reward(Estate.KINDS[a.kind][2],n,beast_at(a.id)-Vector2(0,60))
+				hearts(beast_at(a.id))
+				return
+			book.wheel(a.name,func():return stage.to_screen(beast_at(a.id)-Vector2(0,70)),[["heart","Pet",func():
+				Estate.pet(c,a)
+				hearts(beast_at(a.id))],["lens","Look",func():book.open_animal(a.id)],["grass","Herd",func():book.show_page("Herd")]])
+		"field": field_touch(hit[2])
+		"gather":
+			if not watching: strike_at(hit[2],stage.town.GATHER[hit[2]])
+		"wild":
+			var t: Array=stage.town.trees[hit[2]]
+			if not watching: strike_at(stage.YIELD[t[1]],t[0])
+		"board": book.show_page("Board")
+		"caravan": book.show_page("Caravan")
+		"goto":
+			var t:=Tasks.find(c,hit[2])
+			if t: stage.fly_to(t.at)
+		"task":
+			if not watching: task_touch(Tasks.find(c,hit[2]))
+		# inside
+		"out": leave_room()
+		"station":
+			if watching: return
+			match Rooms.help(stage.parlor,hit[2],c,stage):
+				"made": sound.cue("achievement",0.5)
+				"done": sound.cue("build",0.6)
+				"short": book.toast("The stores have nothing to make here.")
+			buzz(14,0.3)
+		"mend":
+			if watching: return
+			mend(stage.parlor.kind)
+
+func strike_at(what:String, at:Vector2):
+	if doing!="" or stage.action_time>0: return
+	labor(what,at)
+	if what!="fish": stage.blow()
+
+func beast_at(id:int) -> Vector2:
+	for b in stage.town.beasts:
+		if b.id=="a%d"%id: return b.at
+	return stage.camera
+
+func mend(kind:String):
+	if Estate.wear(c,kind)<=0:
+		book.toast("Nothing to mend here.")
+	elif Estate.repair(c,kind):
+		sound.cue("build")
+		buzz(26,0.5)
+		stage.shakes["up"+kind]=stage.elapsed
+		stage.reward("hammer",0,stage.town.plots[kind][0]-Vector2(0,150) if stage.over() else Vector2(640,250))
+		book.toast(kind+" is as good as new.")
+	else: book.toast("Needs %d wood and %d stone."%Estate.repair_cost(c,kind))
+
+func person_wheel(i:int):
+	var p: Dictionary=c.town.people[i]
+	var where:=func():return speaker(i)-Vector2(0,22)
+	var all: Array=[["talk","Talk",func():meet(i)],["lens","About",func():
+		book.index=i
+		book.show_page("Record")]]
+	if c.world.mode!="Observer":
+		all.append(["coin","Gift",func():
+			if c.town.gift(i):
+				stage.reward("heart",10,stage.town.folk[i].at-Vector2(0,60) if stage.over() else speaker(i))
+				sound.cue("coin")
+			else: book.toast("A gift is 10 gold.")])
+		if p.hunger>=50 and c.town.food>=3:
+			all.append(["stew","Feed",func():
+				c.town.food-=3
+				p.hunger=maxi(0,p.hunger-60)
+				Tasks.warm(p,4,4)
+				stage.reward("happy",0,stage.town.folk[i].at-Vector2(0,60) if stage.over() else speaker(i))])
+	book.wheel("%s   •   %s"%[p.name,"%s %s"%[Estate.rank(p),p.job.to_lower()] if p.age>=16 and p.age<64 else Estate.rank(p)],where,all,p)
+
+## Where somebody's head is on the screen, outside or in.
+func speaker(i:int) -> Vector2:
+	if not stage.parlor.is_empty():
+		for a in stage.parlor.folk:
+			if a.i==i: return a.at-Vector2(0,150)
+		return Vector2(640,360)
+	if i<0 or i>=stage.town.folk.size(): return Vector2(640,360)
+	return stage.to_screen(stage.town.folk[i].at-Vector2(0,72))
+
+func building_wheel(kind:String):
+	var at: Vector2=stage.town.plots[kind][0]
+	var all:=[]
+	if Rooms.has(kind) and c.town.level(kind)>0: all.append(["enter","Enter",func():enter_room(kind)])
+	all.append(["up","Upgrade",func():book.open_site(kind)])
+	if c.world.mode!="Observer" and Estate.wear(c,kind)>=20: all.append(["hammer","Mend",func():mend(kind)])
+	var page: Array={"Farm":["basket","Farm","Herd"],"Market":["coin","Trade","Goods"],"Castle":["star","Court","Court"],"Town hall":["deed","Laws","Decrees"],"Barracks":["guard","Army","Army"],"Stables":["speed","Ride","Ruler"],"Tavern":["heart","Romance","Romance"],"Warehouse":["box","Stores","Goods"],"Port":["cart","Trade","Goods"]}.get(kind,[])
+	if page: all.append([page[0],page[1],func():book.show_page(page[2])])
+	var how:=Estate.state(c,kind)
+	book.wheel("%s   •   %s"%[kind,{"open":"Open","closed":"Closed until %d:00"%Estate.HOURS.get(kind,[0,24])[0],"broken":"Too broken to use","empty":"Nobody works here","none":"Being built"}[how]],func():return stage.to_screen(at-Vector2(0,stage.town.house_size(kind,c.town.level(kind))*0.72)),all)
+
+func enter_room(kind:String):
+	if not stage.passing.is_empty() or not Rooms.has(kind): return
+	stage.iris=stage.town.plots[kind][0]-Vector2(0,40)
+	sound.cue("open")
+	stage.passage(func():
+		stage.iris=Vector2.INF
+		stage.parlor=Rooms.enter(c,kind)
+		stage.bits.clear()
+		stage.marks.clear()
+		stage.prizes.clear()
+		book.show_page("")
+		print("TK_ROOM ",kind),kind)
+
+func leave_room():
+	if stage.parlor.is_empty() or not stage.passing.is_empty(): return
+	var kind: String=stage.parlor.kind
+	sound.cue("close")
+	stage.passage(func():
+		stage.parlor={}
+		stage.bits.clear()
+		stage.marks.clear()
+		stage.prizes.clear()
+		stage.camera=stage.clamp_view(stage.town.plots[kind][0]-Vector2(0,20))
+		stage.puppet.forget()
+		book.show_page("")
+		print("TK_ROOM out"))
+
+func field_touch(i:int):
+	var b: Dictionary=Estate.st(c).fields[i]
+	var r: Rect2=stage.bed_rect(i)
+	var at: Vector2=r.get_center()
+	if c.world.mode=="Observer": return
+	if Estate.ripe(b):
+		var got:=Estate.reap(c,i,true)
+		stage.reward(got[0],got[1],at)
+		for n in 12: stage.bit(at+Vector2(randf_range(-36,36),randf_range(-40,40)),Vector2(randf_range(-70,70),randf_range(-170,-60)),0.7,"leaf",9)
+		sound.cue("food")
+		buzz(20,0.4)
+		if got[1]==0: book.toast("The stores are full. Sell something, or build a warehouse.")
+		return
+	book.wheel("%s   •   %d%%"%[Estate.title(b.crop) if b.crop else "Bare soil",clampi(roundi(100*b.age/(Estate.CROPS[b.crop][0]*24.0)),0,99) if b.crop else 0],func():return stage.to_screen(at-Vector2(0,60)),[["water","Water",func():
+		if Estate.water(c,i):
+			sound.cue("tap")
+			for n in 16: stage.bit(at+Vector2(randf_range(-38,38),-90),Vector2(0,60),0.5,"drop",7)
+		else: book.toast("Wet enough." if b.wet>=18 else "The well is dry.")],["hoe","Plant",func():book.open_field(i)]])
+
+func task_touch(t:Dictionary):
+	if t.is_empty(): return
+	match t.type:
+		"repair":
+			if doing!="": return
+			doing="task%d"%t.id
+			stage.perform("Working","hammer",0.5,t.at-Vector2(0,60))
+			stage.shakes["up"+t.ref]=stage.elapsed
+			sound.cue("build")
+			for n in 7: stage.bit(t.at-Vector2(0,80),Vector2(randf_range(-150,150),randf_range(-220,-60)),0.6,"wood",8)
+			buzz(26,0.5)
+		"fire":
+			t.step+=1
+			for n in 22: stage.bit(t.at+Vector2(randf_range(-90,90),-190),Vector2(randf_range(-20,20),120),0.6,"drop",9)
+			sound.cue("tap")
+			buzz(18,0.4)
+			if t.step>=t.need: complete(t,"done")
+		"fox":
+			t.step+=1
+			t.left=mini(t.all,t.left+1)
+			stage.shake=3
+			sound.cue("bark")
+			if t.step>=t.need: complete(t,"done")
+			else: book.toast("%d more!"%(t.need-t.step))
+		"child": complete(t,"done")
+		"quarrel":
+			book.wheel("%s and %s are shouting"%[t.who.split(" ")[0],t.other.split(" ")[0]],func():return stage.to_screen(t.at-Vector2(0,120)),[["face:"+t.who,"%s is right"%t.who.split(" ")[0],func():complete(t,"first")],["heart","Make peace",func():complete(t,"peace")],["face:"+t.other,"%s is right"%t.other.split(" ")[0],func():complete(t,"second")]])
+		"thief":
+			book.wheel("Caught: %s"%t.who,func():return stage.to_screen(t.at-Vector2(0,110)),[["heart","Let go",func():complete(t,"forgive")],["hammer","Work it off",func():complete(t,"work")],["speed","Send away",func():complete(t,"banish")]],Tasks.person(c,t.who))
+		"crate","stray": book.toast("Hold it and drag it." if t.type=="crate" else "Hold it and carry it home.")
+
+func worked(id:int):
+	var t:=Tasks.find(c,id)
+	if t.is_empty(): return
+	t.step+=1
+	if t.step>=t.need: complete(t,"done")
+
+func complete(t:Dictionary, how:String):
+	var at: Vector2=t.at
+	var size_: int=c.town.people.size()
+	var r:=Tasks.finish(c,t,how)
+	if r.is_empty(): return
+	stage.cheer(at,18)
+	if r.gold>0:
+		stage.reward("coin",r.gold,at-Vector2(0,40))
+		sound.cue("coin")
+	else: sound.cue("achievement")
+	book.toast(r.line)
+	c.refill()
+	if c.town.people.size()!=size_: stage.selected=-1
+
+## A finger that rests on somebody picks them up.
+func hold_on(dt:float):
+	if press==Vector2.INF or dragged or not stage.grab.is_empty() or under.is_empty() or c.world.mode=="Observer": return
+	held+=dt
+	if held>0.38 and under[1] in ["person","task"]: take_hold(press-stage.position)
+
+func take_hold(point:Vector2) -> bool:
+	if under.is_empty() or c.world.mode=="Observer" or fingers.size()>1: return false
+	var g:={}
+	match under[1]:
+		"task":
+			var t:=Tasks.find(c,under[2])
+			if t and t.type in ["crate","stray"]: g={"kind":t.type,"id":t.id,"i":-1}
+		"person":
+			if held>0.38: g={"kind":"person","i":under[2],"id":-1}
+	if g.is_empty(): return false
+	g["at"]=stage.ground(point)
+	stage.grab=g
+	dragged=true
+	book.unwheel()
+	sound.cue("pop")
+	buzz(22,0.45)
+	if g.kind=="person": book.toast("Drop them on a building to give them work.")
+	print("TK_GRAB ",g.kind)
+	return true
+
+func let_go():
+	var g: Dictionary=stage.grab
+	stage.grab={}
+	dragged=false
+	var at: Vector2=g.at
+	for n in 6: stage.bit(at,Vector2(randf_range(-60,60),randf_range(-50,-10)),0.4,"dust",10)
+	sound.cue("step_grass",0.8)
+	match g.kind:
+		"crate","stray":
+			var t:=Tasks.find(c,g.id)
+			if t.is_empty(): return
+			var home: bool=at.distance_to(t.to)<120 if t.type=="crate" else (stage.town.PEN.grow(26).has_point(at) or (stage.town.wide and stage.town.PEN2.grow(20).has_point(at)))
+			t.at=stage.town.opening(at)
+			if home: complete(t,"done")
+		"person":
+			if g.i>=stage.town.folk.size(): return
+			var f: Dictionary=stage.town.folk[g.i]
+			f.at=stage.town.opening(at)
+			f.path=PackedVector2Array()
+			f.wait=1.0
+			for kind in stage.town.plots:
+				if c.town.level(kind)>0 and at.distance_to(stage.town.plots[kind][0]-Vector2(0,60))<130:
+					var job:=Estate.hire(c,g.i,kind)
+					if job!="":
+						stage.reward("learn" if c.town.people[g.i].age<16 else "hammer",0,f.at-Vector2(0,60))
+						stage.shout("%s: %s"%[c.town.people[g.i].name.split(" ")[0],job])
+						sound.cue("achievement")
+						print("TK_HIRED ",kind)
+					elif c.town.people[g.i].age<12: book.toast("Too young to work.")
+					return
+
+func go(to:Vector2, why:String):
+	var box: Rect2=stage.bounds()
+	destination=to.clamp(box.position,box.end)
+	trail.clear()
+	pending=why
+	stage.follow=true
+	stage.action_time=0
+	doing=""
+
+## Start talking to somebody, wherever they are.
 func meet(i:int):
 	book.index=i
 	book.show_page("Audience")
-	var f: Dictionary=stage.town.folk[i]
-	if c.world.mode!="Observer":
-		go(f.at+Vector2(-52 if c.player.pos.x<f.at.x else 52,4),"")

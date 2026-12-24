@@ -7,6 +7,10 @@ var art=preload("res://art.gd").new()
 var puppet=preload("res://puppet.gd").new()
 var town=preload("res://town_map.gd").new()
 const Pets=preload("res://pets.gd")
+const Estate=preload("res://estate.gd")
+const Tasks=preload("res://tasks.gd")
+const Rooms=preload("res://rooms.gd")
+const NOBODY:=Vector2(-99999,-99999)       # there is no ruler standing in the town
 var c
 var elapsed:=0.0
 var camera:=Vector2(640,360)
@@ -39,6 +43,19 @@ var shake:=0.0
 var hold:=0.0
 var glide:={}
 var guide:={}              # where the goal of the moment is
+var parlor:={}             # the building we are looking around in
+var iris:=Vector2.INF      # where on the map the light closes
+var aim_at:=Vector2.INF    # the camera is on its way there
+var drift_v:=Vector2.ZERO  # and slides on a little after a push
+var grab:={}               # what the hand from above is holding
+var lens:=""               # which layer lies over the town
+var stray:={}              # where the pets are off to
+var gloom:SubViewport      # the dark, with holes in it where there is light
+var gloom_draw:Node2D
+var gloom_paper:ColorRect
+var sky                    # what has to be readable in the dark
+var gloom_rect:Sprite2D
+const LENSES:=["mood","food","health","wear","wealth"]
 var date:={}               # an evening out, while it lasts
 var tale:={}               # the opening scene, while it plays
 const TALE=[["The Cinder Queen took every crown there was.",5.6],["You left with a patched shirt and a good stick.",5.6],
@@ -115,9 +132,34 @@ func _ready():
 	glow.z_index=1
 	add_child(glow)
 	glow.draw.connect(draw_lamps)
+	gloom=SubViewport.new()
+	gloom.size=Vector2i(320,180)
+	gloom.transparent_bg=false
+	gloom.disable_3d=true
+	gloom.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(gloom)
+	gloom_paper=ColorRect.new()
+	gloom_paper.size=Vector2(320,180)
+	gloom.add_child(gloom_paper)
+	gloom_draw=Node2D.new()
+	gloom_draw.material=add
+	gloom.add_child(gloom_draw)
+	gloom_draw.draw.connect(draw_gloom)
+	gloom_rect=Sprite2D.new()
+	gloom_rect.texture=gloom.get_texture()
+	gloom_rect.centered=false
+	var times:=CanvasItemMaterial.new()
+	times.blend_mode=CanvasItemMaterial.BLEND_MODE_MUL
+	gloom_rect.material=times
+	gloom_rect.visible=false
+	add_child(gloom_rect)
+	sky=preload("res://sky.gd").new()
+	sky.s=self
+	sky.z_index=2
+	add_child(sky)
 
 func over() -> bool:
-	return c!=null and not c.battle.active and not linger and c.world.place==0 and duel.is_empty() and date.is_empty()
+	return c!=null and not c.battle.active and not linger and c.world.place==0 and duel.is_empty() and date.is_empty() and parlor.is_empty()
 
 func ground(at:Vector2) -> Vector2:
 	return (at-center)/magnify+camera
@@ -137,6 +179,12 @@ func reset(world):
 	fetch={}
 	tale={}
 	date={}
+	parlor={}
+	grab={}
+	stray={}
+	aim_at=Vector2.INF
+	drift_v=Vector2.ZERO
+	iris=Vector2.INF
 	guide={}
 	duel={}
 	inside=false
@@ -168,7 +216,8 @@ func home_view():
 	if over():
 		desired=1.45 if c.town.bare else 1.35
 		magnify=desired
-		camera=clamp_view(c.player.pos-Vector2(0,40))
+		follow=false
+		camera=clamp_view(Vector2(1240,1040))
 	else:
 		desired=1.0
 		magnify=1.0
@@ -208,7 +257,35 @@ func middle() -> Vector2:
 		return center
 	if c.battle.active or linger:
 		return (c.battle.fighters[0].at if c.battle.fighters else center)-Vector2(0,56)
-	return to_screen(c.player.pos-Vector2(0,56)) if over() else c.player.pos-Vector2(0,62)
+	if iris!=Vector2.INF and over(): return to_screen(iris)
+	if over() or not parlor.is_empty(): return center
+	return c.player.pos-Vector2(0,62)
+
+## The hour as a running number, so that light changes with the minutes and not in jumps.
+func clock() -> float:
+	return fposmod(c.town.hour+(clampf(game.clock/game.HOUR,0,1) if game else 0.0),24.0)
+
+## 0 by day, 1 in the small hours.
+func dusk() -> float:
+	var h:=clock()
+	if h>=6.5 and h<17.5: return 0.0
+	if h>=17.5 and h<21.0: return smoothstep(17.5,21.0,h)
+	if h>=4.0 and h<6.5: return 1.0-smoothstep(4.0,6.5,h)
+	return 1.0
+
+func fly_to(at:Vector2, close:=0.0):
+	aim_at=at
+	drift_v=Vector2.ZERO
+	if close>0: desired=close
+
+func rng_f(a:float, b:float) -> float:
+	return randf_range(a,b)
+
+## Something was made or earned: its picture hops up, with how many.
+var prizes: Array=[]
+func reward(what:String, n:int, at:Vector2):
+	prizes.append([what,n,at,0.0])
+	if game: game.sound.cue("pop",0.7)
 
 func ease_in(k:float) -> float:
 	return k*k*(3-2*k)
@@ -329,26 +406,94 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 	if fight:
 		read_battle()
 	elif not frozen:
-		walk(dt,destination)
 		if over():
-			town.tick(dt,c,speed,selected,c.player.pos)
-	light=move_toward(light,0.62 if c.town.hour<5 or c.town.hour>=21 else (0.30 if c.town.hour in [5,20] else (0.12 if c.town.hour in [6,19] else 0.0)),dt*0.2)
+			going=false
+			by_hand(dt)
+			wander(dt)
+			Tasks.settle(c,town)
+			town.held=grab.get("i",-1) if grab.get("kind","")=="person" else -1
+			town.tick(dt,c,speed,selected,NOBODY)
+			for two in town.pairs:
+				var a: Vector2=town.folk[two[0]].at
+				if two[2]>2: bit(a+Vector2(0,-70),Vector2(0,-60),1.0,"heart",13)
+			town.pairs.clear()
+		elif parlor.is_empty(): walk(dt,destination)
+	light=move_toward(light,dusk()*0.86,dt*0.6)
+	if not parlor.is_empty() and not frozen: Rooms.tick(parlor,dt,c,self)
+	for i in range(prizes.size()-1,-1,-1):
+		prizes[i][3]+=dt
+		if prizes[i][3]>1.7: prizes.remove_at(i)
 	if over():
 		var aim: float=desired
-		var spot: Vector2=c.player.pos-Vector2(0,40)
 		if selected>=0 and selected<town.folk.size():
 			aim=2.1
-			spot=town.folk[selected].at-Vector2(0,34)
-			if c.player.pos.distance_to(spot)<320: spot=Vector2((c.player.pos.x+spot.x)*0.5,spot.y)
+			camera=camera.lerp(town.folk[selected].at-Vector2(0,34),1-exp(-5.5*dt))
+			aim_at=Vector2.INF
+		elif aim_at!=Vector2.INF:
+			camera=camera.lerp(aim_at,1-exp(-4.5*dt))
+			if camera.distance_to(clamp_view(aim_at))<4: aim_at=Vector2.INF
+		elif drift_v!=Vector2.ZERO:
+			camera+=drift_v*dt
+			drift_v=drift_v*exp(-4.2*dt)
+			if drift_v.length()<8: drift_v=Vector2.ZERO
 		magnify=lerpf(magnify,clampf(aim,fit(),2.4),1-exp(-5*dt))
-		if follow or selected>=0:
-			camera=camera.lerp(spot,1-exp(-5.5*dt))
 		camera=clamp_view(camera)
 	else:
 		magnify=lerpf(magnify,1.0,1-exp(-6*dt))
 		camera=camera.lerp(center,1-exp(-6*dt))
 	queue_redraw()
 	glow.queue_redraw()
+	shade_night()
+
+## Chopping, mining and mending done by nobody anyone can see.
+func by_hand(dt:float):
+	if action_time<=0: return
+	var beat:=fmod(action_time,0.62)
+	action_time=maxf(0,action_time-dt)
+	if tool in ["axe","pick","hammer","basket","rod"] and beat>0.26 and beat-dt<=0.26: blow()
+
+## The pets have the run of the place. They look for children, warm stones and people with bread.
+func wander(dt:float):
+	var p: Dictionary=c.player
+	var asleep: bool=c.town.hour>=22 or c.town.hour<6
+	for who in ["dog","friend"]:
+		if who=="friend" and friend()=="": continue
+		var at: Vector2=p.dog if who=="dog" else second
+		var s: Dictionary=stray.get(who,{"to":at,"wait":1.0,"run":false})
+		stray[who]=s
+		var pace:=74.0
+		if who=="dog" and not fetch.is_empty():
+			if fetch.stage=="throw": p.pos=p.dog+Vector2(-66*facing.get("dog",1.0),6)
+			s.to=play_fetch(dt)
+			s.wait=0.0
+			pace=290.0
+		elif s.wait>0:
+			s.wait-=dt
+			if s.wait<=0:
+				var to: Vector2=town.FIRE+Vector2(randf_range(-90,90),randf_range(20,60))
+				if not asleep and town.folk.size()>0 and randf()<0.75:
+					var f: Dictionary=town.folk[randi()%town.folk.size()]
+					if not f.inside: to=f.at+Vector2(randf_range(-60,60),randf_range(6,24))
+				s.to=town.opening(to)
+				s.run=randf()<0.3
+		if not at.is_finite() or at.x<30 or at.y<110: at=town.FIRE+Vector2(60,40)
+		var on: bool=at.distance_to(s.to)>5
+		if on:
+			look(who,s.to.x-at.x)
+			at=town.clear(at.move_toward(s.to,dt*pace*(1.9 if s.run else 1.0)),8.0)
+			s["stuck"]=s.get("stuck",0.0)+dt
+			if s.stuck>14: 
+				s.to=at
+				s.stuck=0.0
+		elif s.wait<=0 and fetch.is_empty():
+			s["stuck"]=0.0
+			s.wait=randf_range(8,16) if asleep else randf_range(2.5,8)
+		if who=="dog":
+			p.dog=at
+			dog_run=on
+		else:
+			second=at
+			second_run=on
 
 func walk(dt:float, destination:Vector2):
 	var p: Dictionary=c.player
@@ -680,6 +825,8 @@ func _draw():
 	RenderingServer.canvas_item_clear(land.get_canvas_item())
 	hits.clear()
 	lamps.clear()
+	sky.queue.clear()
+	sky.queue_redraw()
 	ambient=Color.WHITE
 	var jolt:=Vector2(sin(elapsed*91),cos(elapsed*73))*shake
 	draw_set_transform(Vector2.ZERO)
@@ -687,6 +834,12 @@ func _draw():
 		draw_title()
 	elif not tale.is_empty():
 		draw_tale()
+		if not passing.is_empty(): draw_passage()
+		return
+	elif not parlor.is_empty():
+		Rooms.draw(parlor,c,self)
+		draw_prizes()
+		if banner_time>0 and selected<0: draw_banner()
 		if not passing.is_empty(): draw_passage()
 		return
 	elif not date.is_empty():
@@ -702,9 +855,10 @@ func _draw():
 	else:
 		draw_wild()
 	draw_marks()
+	draw_prizes()
 	if c and game and guide.has("at") and over() and game.book.page=="" and passing.is_empty() and action_time<=0:
 		beacon()
-	if c and game and game.near and game.near.kind!="dog" and game.book.page=="" and passing.is_empty() and action_time<=0 and not c.battle.active and not linger:
+	if c and game and not over() and game.near and game.near.kind!="dog" and game.book.page=="" and passing.is_empty() and action_time<=0 and not c.battle.active and not linger:
 		pointer(game.near)
 	if banner_time>0 and selected<0:
 		draw_banner()
@@ -726,7 +880,6 @@ func draw_title():
 
 ## The goal of the moment, marked in the world, or an arrow at the edge of the screen that points the way.
 func beacon():
-	if game.near and game.near.at.distance_to(guide.at)<30: return
 	var at:=to_screen(guide.at)
 	var view:=Rect2(-margin.x+110,130,1060+margin.x*2,440)
 	var gold:=Color("ffd15c")
@@ -1013,6 +1166,8 @@ func draw_marks():
 			"flash": sprite(art.part("boom"),at+Vector2(0,s*0.5),Vector2.ONE*s*(1.35-0.6*k),b[6]*0.1,Color(1,1,1,minf(1,k*1.8)))
 			"ring":
 				draw_arc(at,s*(1.15-k)*0.9,0,TAU,40,Color(1,0.95,0.7,k),9*k+1,true)
+			"drop":
+				draw_line(at,at-Vector2(b[1].x*0.03,s*1.6),Color(0.45,0.78,1,minf(1,k*2)),s*0.6,true)
 			"dust": draw_texture_rect(art.GLOW,Rect2(at-Vector2.ONE*s*(1.7-k),Vector2.ONE*s*2*(1.7-k)),false,Color(0.86,0.75,0.60,0.55*k))
 			"smoke": draw_texture_rect(art.GLOW,Rect2(at-Vector2.ONE*s*(1.9-k),Vector2.ONE*s*2*(1.9-k)),false,Color(0.93,0.91,0.93,0.5*k))
 			"ember": draw_texture_rect(art.GLOW,Rect2(at-Vector2.ONE*s,Vector2.ONE*s*2),false,Color(1,0.5+0.4*k,0.15,k))
@@ -1035,8 +1190,7 @@ func draw_marks():
 		var at: Vector2=to_screen(r[1]) if m else r[1]
 		var t: float=r[2]
 		var pop:=1.0+0.7*maxf(0,1-t*7)
-		draw_set_transform(at-Vector2(0,54*(1-exp(-t*3))),0,Vector2.ONE*pop)
-		word(r[0],Vector2.ZERO,r[4],r[3],clampf((1.5-t)*2.4,0,1))
+		sky.queue.append(["word",[r[0],at-Vector2(0,54*(1-exp(-t*3))),int(r[4]*pop),r[3],clampf((1.5-t)*2.4,0,1)]])
 	draw_set_transform(Vector2.ZERO)
 
 ## ---- the town
@@ -1103,8 +1257,14 @@ func draw_town():
 			line.append([town.beasts[i].at.y,n,"beast",i])
 		n+=1
 	var p: Dictionary=c.player
-	line.append([p.pos.y+0.2,n,"ruler"])
 	line.append([p.dog.y,n+1,"dog"])
+	if c.town.buildings.size()>0: line.append([town.BOARD.y,n+3,"board"])
+	if Estate.caravan_here(c): line.append([town.CART.y,n+4,"cart"])
+	for t in Tasks.list(c):
+		if t.at!=Vector2.ZERO:
+			line.append([t.at.y+(3.0 if t.type in ["repair","fire"] else 0.0),n+5,"task",t.id])
+			n+=1
+	n+=6
 	if friend()!="":
 		line.append([second.y,n+2,"friend"])
 	line.sort()
@@ -1119,7 +1279,9 @@ func draw_town():
 			"well": well(m)
 			"person": person(m,item[3])
 			"beast": beast(m,item[3])
-			"ruler": ruler(stands(m,p.pos),town.ADULT*1.05*magnify)
+			"board": board(m)
+			"cart": caravan(m)
+			"task": task(m,Tasks.find(c,item[3]))
 			"dog": pup(stands(m,p.dog),dog_size()*magnify)
 			"friend": buddy(stands(m,second),magnify)
 	draw_set_transform_matrix(m)
@@ -1130,15 +1292,20 @@ func draw_town():
 	if not fetch.is_empty() and fetch.stage!="throw":
 		var at: Vector2=m*fetch.ball
 		sprite(art.tool("ball"),at+Vector2(0,13)*magnify,Vector2.ONE*15*magnify,fetch.t*9)
-	weather_fx(c.town.weather)
+	if action_time>0 and tool!="": hand_tool(m)
+	if lens!="": overlay(m)
+	weather_fx(c.town.weather,0.0)
+	if not grab.is_empty(): carried_up(m)
+	pins(m)
 	for t in town.talks:
 		if t.age>0 and not town.folk[t.who].inside and selected<0:
 			var f: Dictionary=town.folk[t.who]
 			var on: Vector2=m*f.at
 			if on.y<150 or on.y>640 or on.x<-margin.x or on.x>1280+margin.x: continue
-			speech(m*(f.at-Vector2(0,70)),t.text,t.age,t.life)
-	if own_line[1]<1.7:
-		speech(m*(p.pos-Vector2(0,76)),own_line[0],own_line[1]+0.3,1.9)
+			if t.has("signs"): think(m*(f.at-Vector2(0,72)),t.signs,t.age,t.life)
+			else: speech(m*(f.at-Vector2(0,70)),t.text,t.age,t.life)
+	if own_line[1]<1.7 and selected>=0:
+		speech(Vector2(640,560),own_line[0],own_line[1]+0.3,1.9)
 	if magnify<0.82:
 		names(m)
 
@@ -1162,26 +1329,42 @@ func river(view:Rect2):
 		draw_colored_polygon(PackedVector2Array([Vector2(-13,0),Vector2(-25,-8),Vector2(-25,8)]),Color("e0703f"))
 		draw_set_transform_matrix(Transform2D(0.0,Vector2.ONE*magnify,0.0,center-camera*magnify))
 
+## Six beds, each with a crop of its own that grows before your eyes.
+func bed_rect(i:int) -> Rect2:
+	var f: Rect2=town.FIELD
+	return Rect2(f.position+Vector2(i%3*f.size.x/3,i/3*f.size.y/2)+Vector2(5,5),Vector2(f.size.x/3-10,f.size.y/2-10))
+
 func field():
 	if c.town.level("Farm")==0:
 		return
-	var f: Rect2=town.FIELD.grow(16)
-	draw_rect(f.grow(4),Color("5e3d22"))
-	draw_rect(f,Color("a06d3d") if c.town.season!="Winter" else Color("cdd3e0"))
-	for r in mini(6,2+c.town.level("Farm")):
-		var y:=f.position.y+16+r*(f.size.y-14)/6
-		draw_line(Vector2(f.position.x+8,y+9),Vector2(f.end.x-8,y+9),Color("7d5230"),7,true)
-		if c.town.season=="Winter":
-			continue
-		var age:=2 if c.town.season=="Autumn" or (c.town.season=="Summer" and c.town.day%3==2) else (0 if c.town.day%12==0 else 1)
-		for k in 6:
-			puppet.sway(self,art.tool("crop%d"%age),Vector2(f.position.x+24+k*38,y+13),Vector2(50,48),2.6*sin(elapsed*1.8+k*0.7+r),ambient)
+	# grazed grass shows
+	for i in 2 if town.wide else 1:
+		var pen: Rect2=[town.PEN,town.PEN2][i]
+		draw_rect(pen,Color(0.62,0.47,0.24,0.62*(1.0-Estate.st(c).grass[i]/100.0)))
+	var m:=Transform2D(0.0,Vector2.ONE*magnify,0.0,center-camera*magnify)
+	for i in Estate.plots(c):
+		var b: Dictionary=Estate.st(c).fields[i]
+		var r:=bed_rect(i)
+		draw_rect(r.grow(4),Color("5e3d22"))
+		var soil:=Color("b98650").lerp(Color("8a5a34"),b.soil/100.0)
+		draw_rect(r,(soil.darkened(0.28) if b.wet>0 else soil) if c.town.season!="Winter" else soil.lerp(Color("cdd3e0"),0.55))
+		for q in 3: draw_line(Vector2(r.position.x+4,r.position.y+26+q*38),Vector2(r.end.x-4,r.position.y+26+q*38),Color(0.30,0.17,0.10,0.55),5,true)
+		if b.crop!="":
+			var k: float=b.age/(Estate.CROPS[b.crop][0]*24.0)
+			var step_:=0 if k<0.35 else (1 if k<1.0 else 2)
+			var size:=34.0+20.0*clampf(k,0,1)
+			for q in 6:
+				puppet.sway(self,art.plant(b.crop,step_),Vector2(r.position.x+16+q%3*28,r.position.y+36+q/3*54),Vector2(size,size),1.8*sin(elapsed*1.7+q+i),ambient)
+		draw_set_transform_matrix(m)
+		var on:=m*r
+		hits.append([on,"field",i])
 
 func stands(m:Transform2D, at:Vector2) -> Vector2:
 	return m*(at-Vector2(0,town.lift(at)))
 
 ## Whatever hides the player goes see-through while he is behind it.
 func veil(at:Vector2, wide:float, tall:float) -> Color:
+	if over(): return Color(ambient,1.0)
 	var p: Vector2=c.player.pos
 	var k:=minf(minf(at.y-p.y,wide+14-absf(p.x-at.x)),tall-(at.y-p.y))
 	return Color(ambient,1.0-0.58*clampf(k/26.0,0,1))
@@ -1230,9 +1413,7 @@ func source(m:Transform2D, key:String, season:String):
 	var bend:=(0.0 if key=="stone" else sin(elapsed*1.3+at.x)*0.028)*size.x+shiver(at)*size.x
 	puppet.sway(self,art.part(kind),pt+Vector2(0,size.y*0.06),size,bend,ambient if key=="stone" else veil(at,size.x/magnify*0.4,size.y/magnify*0.9))
 	var bob:=pt-Vector2(0,size.y*0.92+sin(elapsed*2.4+at.x)*5)
-	draw_circle(bob-Vector2(0,15)*magnify,21*magnify,Color(1,0.96,0.85,0.94),true,-1,true)
-	draw_arc(bob-Vector2(0,15)*magnify,21*magnify,0,TAU,32,INK,3,true)
-	sprite(art.icon({"wood":2,"stone":3,"food":1}[key]),bob+Vector2(0,1)*magnify,Vector2.ONE*30*magnify)
+	if light<0.4: balloon(bob+Vector2(0,8)*magnify,{"wood":"wood","stone":"stone","food":"food"}[key],19*magnify)
 	hits.append([Rect2(pt-Vector2(size.x/2,size.y*1.25),Vector2(size.x,size.y*1.28)),"gather",key])
 
 func house(m:Transform2D, kind:String):
@@ -1274,8 +1455,11 @@ func house(m:Transform2D, kind:String):
 	else:
 		if kind in ["House","Bakery","Forge","Tavern","Mill"] and not low and randf()<0.035:
 			bits.append([at+Vector2(38,-168),Vector2(9,-34),2.2,2.2,"smoke",9.0,randf()*6])
-		if light>0.2:
+		var how:=Estate.state(c,kind)
+		if light>0.1 and (how=="open" or kind=="House"):
 			lamp(pt+Vector2(0,-size*0.24),size*0.52,Color(1.0,0.66,0.26,light*0.72))
+		if Estate.wear(c,kind)>=60 and not kind in ["Bridge","Wall","Gate"]: cracks(pt,size)
+		if how=="broken": balloon(pt-Vector2(0,size*0.80),"lock",24*magnify,Color("b43538"))
 	hits.append([Rect2(pt-Vector2(size*0.44,size*0.86),Vector2(size*0.88,size*0.86)),"build",kind])
 
 ## What a building gathers around itself as it grows. [from level, what, across, down, how big, behind?]
@@ -1372,7 +1556,7 @@ func machinery(kind:String, pt:Vector2, size:float, paint:Color, under:bool):
 				if kind=="Mine" : lamp(hub+Vector2(0,26*unit),size*0.30,Color(1,0.72,0.3,0.45+0.1*sin(elapsed*9)))
 			"flag","line","hang": cloth(sheet,hub,spot,region,p,paint,phase,blow,unit)
 			"clock":
-				var hour: float=c.town.hour+(clampf(game.clock/5.0,0,1) if game else 0.0)
+				var hour: float=c.town.hour+(clampf(game.clock/game.HOUR,0,1) if game else 0.0)
 				for h in [[hour/12.0*TAU,0.52,3.4],[hour*TAU,0.80,2.2]]:
 					draw_line(hub,hub+Vector2.UP.rotated(h[0])*p[9]*h[1]*unit,Color(INK,paint.a),h[2]*unit,true)
 				draw_circle(hub,1.8*unit,Color("8a5a2b"),true,-1,true)
@@ -1515,12 +1699,239 @@ func person(m:Transform2D, i:int):
 	if f.get("heart",0.0)>0:
 		var h: float=f.heart
 		sprite(art.icon(12),pt+Vector2(6*sin(elapsed*5),-size*(1.12+0.22*(1.0-h))),Vector2.ONE*size*0.30,0,Color(1,1,1,minf(1,h*2)))
+	if grab.get("kind","")=="person" and grab.i==i: return
+	if lens=="": needs(p,pt-Vector2(0,size*1.12),23*magnify)
 	hits.append([Rect2(pt-Vector2(size*0.5,size*1.05),Vector2(size,size*1.1)),"person",i])
 
 func beast(m:Transform2D, i:int):
 	var b: Dictionary=town.beasts[i]
 	facing["b"+b.id]=b.face
-	actor(art.frame(b.art),stands(m,b.at),b.size*magnify,"b"+b.id,b.pose,Color.WHITE,0,0,1.0 if b.id=="lamb" else 0.0)
+	var pt:=stands(m,b.at)
+	var a: Dictionary=Estate.animal(c,b.id.trim_prefix("a").to_int()) if b.id.begins_with("a") else {}
+	if a and Tasks.list(c).any(func(t):return t.type=="stray" and t.ref==str(a.id)): return
+	actor(art.beast(b.art),pt,b.size*magnify,"b"+b.id,b.pose,Estate.COATS[a.coat] if a else Color.WHITE,0,0,clampf(1.6-1.6*Estate.size(a),0,1) if a else 0.0)
+	var tall: float=b.size*magnify
+	if a:
+		if a.ready: balloon(pt-Vector2(0,tall*1.05),Estate.KINDS[a.kind][2],16*magnify)
+		elif a.due>=0: balloon(pt-Vector2(0,tall*1.05),"baby",15*magnify)
+		elif a.fed<30: balloon(pt-Vector2(0,tall*1.05),"grass",15*magnify)
+		hits.append([Rect2(pt-Vector2(tall*0.55,tall*1.05),Vector2(tall*1.1,tall*1.1)),"animal",a.id])
+
+## A picture in a round balloon, bobbing.
+func balloon(at:Vector2, what:String, r:float, edge:=INK, ring:=-1.0):
+	at.y-=r*0.9+r*0.14*sin(elapsed*2.6+at.x)
+	sky.queue.append(["balloon",[at,what,r,edge,ring]])
+
+func needs(p:Dictionary, at:Vector2, r:float):
+	var n:=Estate.need(c,p)
+	if n=="" or selected>=0: return
+	var beat:=fmod(elapsed+absi(hash(p.name))%40*0.1,4.0)
+	if beat<2.4: sky.queue.append(["picture",[n,at-Vector2(0,r*0.5+3*sin(elapsed*3)),r,minf(1,minf(beat,2.4-beat)*4)]])
+
+func think(at:Vector2, signs:Array, age:float, life:float):
+	sky.queue.append(["think",[at,signs,age,life]])
+
+func draw_prizes():
+	for q in prizes: sky.queue.append(["prize",[to_screen(q[2]) if over() else q[2],q[0],q[1],q[3]]])
+
+## The tool swings by itself: nobody is holding it, except you.
+func hand_tool(m:Transform2D):
+	var t:=1.0-fmod(action_time,0.62)/0.62
+	var turn: float=-1.15+1.9*puppet.strike(t) if tool in ["axe","pick","hammer","hoe"] else 0.2*sin(elapsed*9)
+	var at: Vector2=m*(target+Vector2(-44,-30))
+	draw_set_transform(at,turn,Vector2.ONE*magnify)
+	draw_texture_rect(art.tool(tool) if tool in art.TOOLS else art.mark(tool),Rect2(-30,-70,60,60),false)
+	draw_set_transform(Vector2.ZERO)
+
+func board(m:Transform2D):
+	var pt: Vector2=m*town.BOARD
+	var size:=116*magnify
+	shade(pt,size*0.42,0.4)
+	sprite(art.station("notice"),pt+Vector2(0,4)*magnify,Vector2.ONE*size,0,ambient)
+	var n: int=Tasks.list(c).size()+c.quests.quests.filter(func(q):return q.status=="Open").size()
+	if n>0:
+		var at:=pt+Vector2(size*0.42,-size*0.92)
+		sky.queue.append(["count",[n,at,magnify]])
+	hits.append([Rect2(pt-Vector2(size*0.5,size),Vector2(size,size*1.05)),"board",0])
+
+func caravan(m:Transform2D):
+	var pt: Vector2=m*town.CART
+	facing["mule"]=1.0
+	actor(art.frame(24),pt+Vector2(96,4)*magnify,96*magnify,"mule","Idle" if fmod(elapsed,9)<6 else "Eating")
+	shade(pt,70*magnify,0.4)
+	sprite(art.mark("cart"),pt+Vector2(0,10)*magnify,Vector2.ONE*132*magnify,0,ambient)
+	facing["trader"]=-1.0
+	actor(art.frame(8),pt+Vector2(-86,6)*magnify,66*magnify,"trader","Waving" if fmod(elapsed,6)<1.6 else "Idle")
+	balloon(pt-Vector2(0,122)*magnify,Estate.st(c).caravan.want[int(elapsed/2)%2],24*magnify,Color("b07a1e"))
+	hits.append([Rect2(pt-Vector2(110,130)*magnify,Vector2(240,142)*magnify),"caravan",0])
+
+## A job waiting in the world.
+func task(m:Transform2D, t:Dictionary):
+	if t.is_empty() or (not grab.is_empty() and grab.get("id",-1)==t.id): return
+	var pt: Vector2=stands(m,t.at)
+	var k:=magnify
+	var ring: float=float(t.left)/maxf(1,t.all)
+	match t.type:
+		"crate":
+			shade(pt,30*k,0.45)
+			sprite(art.mark("box"),pt+Vector2(0,6)*k,Vector2.ONE*(58+2*sin(elapsed*4))*k,0,ambient)
+			balloon(pt-Vector2(0,56)*k,t.icon,24*k,INK,ring)
+			hits.append([Rect2(pt-Vector2(44,100)*k,Vector2(88,112)*k),"task",t.id])
+		"repair":
+			var tall: float=town.house_size(t.ref,c.town.level(t.ref))*k
+			cracks(pt,tall)
+			if not low and randf()<0.05: bit(t.at+Vector2(randf_range(-60,60),-tall/k*0.5),Vector2(0,40),0.5,"dust",10)
+			balloon(pt-Vector2(0,tall*0.86),"hammer",30*k,Color("b43538"),ring)
+			hits.append([Rect2(pt-Vector2(tall*0.44,tall*1.2),Vector2(tall*0.88,tall*1.2)),"task",t.id])
+		"fire":
+			var tall: float=town.house_size(t.ref,c.town.level(t.ref))*k
+			var left: float=1.0-float(t.step)/t.need
+			for i in 5: flame(pt+Vector2((-0.30+i*0.15)*tall,-(0.30+0.22*(i%2))*tall),tall*0.13*(0.4+0.6*left))
+			if randf()<0.25: bit(t.at+Vector2(randf_range(-60,60),-tall/k*0.7),Vector2(randf_range(-10,30),-60),1.6,"smoke",17)
+			balloon(pt-Vector2(0,tall*0.92),"water",32*k,Color("d2381f"),ring)
+			hits.append([Rect2(pt-Vector2(tall*0.44,tall*1.2),Vector2(tall*0.88,tall*1.2)),"task",t.id])
+		"stray":
+			var a:=Estate.animal(c,t.ref.to_int())
+			if a.is_empty(): return
+			facing["lost"]=signf(sin(elapsed*0.6))
+			var tall: float=Estate.KINDS[a.kind][6]*Estate.size(a)*k
+			actor(art.beast(Estate.KINDS[a.kind][5]),pt,tall,"lost","Idle" if fmod(elapsed,5)<3 else "Sad",Estate.COATS[a.coat])
+			balloon(pt-Vector2(0,tall*1.02),"home",26*k,INK,ring)
+			hits.append([Rect2(pt-Vector2(tall*0.6,tall*1.5),Vector2(tall*1.2,tall*1.6)),"task",t.id])
+		"fox":
+			var way: Vector2=t.at.lerp(t.to,clampf(1.0-ring+0.05*sin(elapsed),0,1))
+			var on: Vector2=stands(m,way)
+			facing["fox"]=signf(t.to.x-t.at.x+0.1)
+			actor(art.beast(16),on,46*k,"fox","Walking",Color(1.25,0.78,0.52))
+			for e in 2: lamp(on+Vector2(13+e*5,-31)*k,9*k,Color(1,0.9,0.3,0.9*light))
+			balloon(on-Vector2(0,48)*k,"fox",24*k,Color("b43538"),ring)
+			hits.append([Rect2(on-Vector2(46,100)*k,Vector2(92,112)*k),"task",t.id])
+		"child":
+			var p:=Tasks.person(c,t.who)
+			if p.is_empty(): return
+			facing["hid"]=1.0
+			var peek:=0.5+0.5*sin(elapsed*1.3)
+			actor(Looks.of(p),pt+Vector2(8*peek,4)*k,38*k,"hid","Waving" if peek>0.6 else "Idle")
+			sprite(art.part("bush"),pt+Vector2(0,14)*k,Vector2(84,76)*k,0,ambient)
+			if fmod(elapsed,3.0)<1.2: balloon(pt-Vector2(-6,46)*k,"star",13*k)
+			hits.append([Rect2(pt-Vector2(48,80)*k,Vector2(96,96)*k),"task",t.id])
+		"quarrel":
+			for side in 2:
+				var p:=Tasks.person(c,[t.who,t.other][side])
+				if p.is_empty(): continue
+				facing["row%d"%side]=1.0 if side==0 else -1.0
+				actor(Looks.of(p),pt+Vector2(-30+side*60,0)*k,town.ADULT*k,"row%d"%side,"Working" if int(elapsed*0.8+side)%2 else "Talking",Color.WHITE,fmod(elapsed*1.2+side*0.5,1.0))
+			balloon(pt-Vector2(0,74)*k,"angry",27*k,Color("b43538"),ring)
+			hits.append([Rect2(pt-Vector2(70,130)*k,Vector2(140,142)*k),"task",t.id])
+		"thief":
+			var p:=Tasks.person(c,t.who)
+			if p.is_empty(): return
+			var x:=42*sin(elapsed*0.7)
+			facing["thief"]=signf(cos(elapsed*0.7))
+			actor(Looks.of(p),pt+Vector2(x,0)*k,town.ADULT*0.96*k,"thief","Walking",Color(0.55,0.55,0.75),0,0,0,"sack")
+			balloon(pt+Vector2(x,-70)*k,"charm",25*k,Color("b43538"),ring)
+			hits.append([Rect2(pt+Vector2(x-48,-124)*k,Vector2(96,136)*k),"task",t.id])
+
+func cracks(pt:Vector2, tall:float):
+	for i in 3:
+		var at:=pt+Vector2((-0.24+i*0.22)*tall,-(0.34+0.12*(i%2))*tall)
+		draw_polyline(PackedVector2Array([at,at+Vector2(0.03,0.05)*tall,at+Vector2(-0.01,0.09)*tall,at+Vector2(0.035,0.15)*tall]),INK,0.014*tall,true)
+
+## Where a held thing should go, and the thing itself, up in the air under the finger.
+func carried_up(m:Transform2D):
+	var at: Vector2=m*grab.at
+	var k:=magnify
+	var goal:=Vector2.INF
+	match grab.kind:
+		"crate","stray": goal=Tasks.find(c,grab.id).get("to",Vector2.INF)
+	if goal!=Vector2.INF:
+		var g: Vector2=m*goal
+		draw_set_transform(g,0,Vector2(1,0.45))
+		draw_circle(Vector2.ZERO,(62+6*sin(elapsed*5))*k,Color(0.45,1,0.6,0.28),true,-1,true)
+		draw_arc(Vector2.ZERO,(62+6*sin(elapsed*5))*k,0,TAU,44,Color("9ff0b8"),6,true)
+		draw_set_transform(Vector2.ZERO)
+		var way:=g-at
+		for i in 7:
+			var q:=fposmod(elapsed*0.6+i/7.0,1.0)
+			draw_circle(at+way*q,5*k*(1-absf(q-0.5)),Color(1,1,1,0.75),true,-1,true)
+	shade(at+Vector2(0,6)*k,30*k,0.35)
+	match grab.kind:
+		"crate": sprite(art.mark("box"),at-Vector2(0,26)*k,Vector2.ONE*70*k,0.09*sin(elapsed*7),Color.WHITE)
+		"stray":
+			var a:=Estate.animal(c,Tasks.find(c,grab.id).get("ref","0").to_int())
+			if a: actor(art.beast(Estate.KINDS[a.kind][5]),at-Vector2(0,26)*k,Estate.KINDS[a.kind][6]*Estate.size(a)*k,"lost","Celebrating",Estate.COATS[a.coat])
+		"person":
+			var p: Dictionary=c.town.people[grab.i]
+			actor(Looks.of(p),at-Vector2(0,30)*k,town.ADULT*1.1*k,"p"+p.name,"Celebrating")
+			for kind in town.plots:            # buildings that could give them a trade light up
+				if c.town.level(kind)>0 and preload("res://works.gd").HANDS.has(kind):
+					var q: Vector2=m*town.plots[kind][0]
+					draw_set_transform(q+Vector2(0,8)*k,0,Vector2(1,0.4))
+					draw_arc(Vector2.ZERO,92*k,0,TAU,44,Color("9ff0b8") if grab.at.distance_to(town.plots[kind][0]-Vector2(0,60))<130 else Color(1,0.95,0.7,0.6),6,true)
+					draw_set_transform(Vector2.ZERO)
+
+## Jobs that are out of sight have an arrow at the edge of the screen.
+func pins(m:Transform2D):
+	if selected>=0 or (game and game.book.page!=""): return
+	var view:=Rect2(-margin.x+64,120,1152+margin.x*2,470)
+	for t in Tasks.list(c):
+		if t.at==Vector2.ZERO or t.type=="order": continue
+		var at: Vector2=m*t.at
+		if view.grow(40).has_point(at): continue
+		var edge:=at.clamp(view.position,view.end)
+		var dir:=(at-edge).normalized()
+		sky.queue.append(["pin",[edge,dir,{"crate":"box"}.get(t.type,t.icon),float(t.left)/maxf(1,t.all)]])
+		hits.append([Rect2(edge-Vector2(36,36),Vector2(72,72)),"goto",t.id])
+
+## A coloured layer over the town: red where it hurts, green where it is well.
+func overlay(m:Transform2D):
+	draw_rect(Rect2(-margin-Vector2(12,12),Vector2(1280,720)+margin*2+Vector2(24,24)),Color(0.10,0.07,0.16,0.42))
+	if lens=="wear":
+		for kind in town.plots:
+			if c.town.level(kind)==0 or kind=="Bridge": continue
+			var w:=Estate.wear(c,kind)/100.0
+			var q: Vector2=m*(town.plots[kind][0]-Vector2(0,90))
+			blob(q,105*magnify,1.0-w)
+			balloon(q+Vector2(0,20)*magnify,"hammer" if w>0.5 else "home",22*magnify)
+		return
+	for i in town.folk.size():
+		var f: Dictionary=town.folk[i]
+		var p: Dictionary=c.town.people[i]
+		var v: float={"mood":p.happiness/100.0,"food":1.0-p.hunger/100.0,"health":p.health/100.0,"wealth":clampf(p.wealth/80.0,0,1)}[lens]
+		var q: Vector2=m*(f.at-Vector2(0,30))
+		blob(q,62*magnify,v)
+		var face: String="low" if v<0.35 else ("fine" if v<0.65 else "happy")
+		if lens!="mood" and v<0.45: face={"food":"stew","health":"sick","wealth":"coin"}[lens]
+		draw_texture_rect(art.mark(face),Rect2(q-Vector2(15,15)*magnify,Vector2(30,30)*magnify),false)
+
+func blob(at:Vector2, r:float, v:float):
+	var hue:=Color("f2604c").lerp(Color("ffd15c"),clampf(v*2,0,1)) if v<0.5 else Color("ffd15c").lerp(Color("5fd39a"),clampf(v*2-1,0,1))
+	draw_texture_rect(art.GLOW,Rect2(at-Vector2.ONE*r*1.5,Vector2.ONE*r*3),false,Color(hue,0.9))
+
+## Real dark: a small picture of the light, spread over the whole screen and multiplied with it.
+func draw_gloom():
+	var full:=Rect2(-margin,Vector2(1280,720)+margin*2)
+	var k:=Vector2(gloom.size)/full.size
+	gloom_paper.color=tint_of
+	gloom_draw.draw_set_transform(-full.position*k,0,k)
+	for l in lamps:
+		if l[1]<14: continue
+		var hue:=Color(1.0,0.86,0.66).lerp(Color(l[2],1),0.25)
+		gloom_draw.draw_texture_rect(art.GLOW,Rect2(l[0]-Vector2.ONE*l[1]*1.75,Vector2.ONE*l[1]*3.5),false,Color(hue,clampf(l[2].a*1.6,0,0.95)))
+
+func shade_night():
+	var on: bool=c!=null and light>0.02 and tale.is_empty() and date.is_empty() and not c.battle.active and not linger and c.world.place==0 and duel.is_empty()
+	gloom_rect.visible=on
+	gloom.render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if not on: return
+	var full:=Rect2(-margin,Vector2(1280,720)+margin*2)
+	gloom_rect.position=full.position
+	gloom_rect.scale=full.size/Vector2(gloom.size)
+	var deep:=Color(0.25,0.28,0.56) if parlor.is_empty() else Color(0.70,0.62,0.78)
+	if c.town.weather in ["Rain","Thunder","Fog"]: deep=deep.darkened(0.15)
+	tint_of=Color.WHITE.lerp(deep,clampf(light/0.86,0,1))
+	gloom_draw.queue_redraw()
+var tint_of:=Color.WHITE
 
 func ruler(pt:Vector2, size:float):
 	var p: Dictionary=c.player
@@ -1545,7 +1956,7 @@ func ruler(pt:Vector2, size:float):
 
 func pup(pt:Vector2, size:float):
 	var p: Dictionary=c.player
-	var pose: String="Running" if dog_run else ("Sleeping" if p.dante=="Sleeping" and selected<0 else ("Playing" if not fetch.is_empty() else "Idle"))
+	var pose: String="Running" if dog_run else ("Sleeping" if (c.town.hour>=22 or c.town.hour<6) and selected<0 else ("Playing" if not fetch.is_empty() else "Idle"))
 	if not fetch.is_empty() and fetch.stage=="wag": pose="Celebrating"
 	dante(pt,size,pose)
 	if pose=="Sleeping":
@@ -1593,26 +2004,8 @@ func names(m:Transform2D):
 			var w: float=art.TITLE.get_string_size(kind,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
 			word(kind,m*(town.plots[kind][0]+Vector2(0,34))-Vector2(w/2,0),19)
 
-## A paper speech bubble that pops open, writes itself out and folds away.
 func speech(at:Vector2, text:String, age:float, life:float):
-	var k:=clampf(age/0.24,0,1)
-	k=1.0+2.2*pow(k-1,3)+1.2*pow(k-1,2) if k<1 else 1.0
-	if age>life-0.18: k=maxf(0,(life-age)/0.18)
-	if k<=0.02:
-		return
-	var f=art.TEXT
-	var full: Vector2=f.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_CENTER,250,20)
-	var box:=Rect2(Vector2(-full.x/2-15,-full.y-32),full+Vector2(30,18))
-	at.x=clampf(at.x,box.size.x/2+8-margin.x,1272+margin.x-box.size.x/2)
-	at.y=maxf(at.y,box.size.y+(158 if at.x>930 else 122))
-	draw_set_transform(at,0,Vector2.ONE*k)
-	var tail:=PackedVector2Array([Vector2(-11,-17),Vector2(13,-17),Vector2(-2,2)])
-	draw_style_box(bubble_box(),box)
-	draw_colored_polygon(tail,PAPER)
-	draw_polyline(PackedVector2Array([Vector2(-11,-15),Vector2(-2,2),Vector2(13,-15)]),INK,3,true)
-	var shown:=text.left(int(age*46))
-	draw_multiline_string(f,box.position+Vector2(15,9+f.get_ascent(20)),shown,HORIZONTAL_ALIGNMENT_CENTER if shown.length()==text.length() else HORIZONTAL_ALIGNMENT_LEFT,250 if full.x>240 else full.x+1,20,-1,INK)
-	draw_set_transform(Vector2.ZERO)
+	sky.queue.append(["speech",[at,text,age,life]])
 
 var paper_box:StyleBoxFlat
 func bubble_box() -> StyleBoxFlat:

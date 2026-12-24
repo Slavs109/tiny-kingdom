@@ -115,6 +115,33 @@ const Folk=preload("res://folk.gd")
 func good(key:String):
 	return cut("g"+key,preload("res://art/goods.webp"),Rect2(Folk.GOODS.find(key)*128+1,1,126,126))
 
+const Signs=preload("res://signs.gd")
+## A small picture that says something without words. Coins, food, wood and stone keep their old faces.
+func mark(key:String):
+	if key in ["gold","food","wood","stone"]: return icon(["gold","food","wood","stone"].find(key))
+	var id:=Signs.SIGNS.find(key)
+	if id<0: return good(key) if key in Folk.GOODS else icon(6)
+	return cut("i"+key,preload("res://art/estate.webp"),Rect2(id%10*128+1,id/10*128+1,126,126))
+
+func station(key:String):
+	var id:=Signs.STATIONS.find(key)
+	return cut("w"+key,preload("res://art/stations.webp"),Rect2(id%8*256+1,id/8*256+1,254,254))
+
+func shell(key:String):
+	if not cache.has("shell"+key):
+		cache["shell"+key]=load("res://art/shell_%s.webp"%key)
+	return cache["shell"+key]
+
+func plant(crop:String, stage:int):
+	var id:=stage if stage<2 else 2+["wheat","turnip","corn","pumpkin","berries","grapes","flax","sunflower"].find(crop)
+	return cut("plant%d"%id,preload("res://art/plants.webp"),Rect2(id%5*128+1,id/5*128+1,126,126))
+
+func beast(code:int):
+	if code<48: return frame(code)
+	var tile=cut("goat",preload("res://art/goat.webp"),Rect2(1,1,254,254))
+	tile.set_meta("rig",80)
+	return tile
+
 func piece(key:String):
 	var id:=PIECES.find(key)
 	return cut("p"+key,FURNITURE,Rect2(id%8*256+1,id/8*256+1,254,254))

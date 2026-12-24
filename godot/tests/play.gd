@@ -46,78 +46,153 @@ func finger(id:int, at:Vector2, down:bool):
 	root.push_input(e,true)
 	await process_frame
 
-## In the running game: the stick cannot push anybody through a wall, and a tap finds the way round it.
-func solid(c):
-	var t=w.stage.town
-	var kind:=""
-	for k in t.plots:
-		if c.town.level(k)>0 and k!="Bridge" and k!="Gate": kind=k; break
-	var foot: Vector2=t.plots[kind][0]
-	c.player.pos=foot+Vector2(0,60)
-	w.destination=c.player.pos
-	w.trail.clear()
-	var pad: Transform2D=w.book.transform
-	await finger(0,pad*w.STICK,true)
-	var up:=InputEventScreenDrag.new()
-	up.index=0
-	up.position=pad*(w.STICK+Vector2(0,-62))
+func away_from(at:Vector2):
+	w.stage.desired=1.35
+	w.stage.magnify=1.35
+	w.stage.aim_at=Vector2.INF
+	w.stage.drift_v=Vector2.ZERO
+	w.stage.camera=w.stage.clamp_view(at)
+	for i in 4: await process_frame
+
+func on(at:Vector2) -> Vector2:
+	return w.stage.to_screen(at)+w.stage.position
+
+## Pick something up at a, wait if it is a person, and put it down at b.
+func carry(a:Vector2, b:Vector2, wait:float):
+	var e:=InputEventMouseButton.new()
+	e.button_index=MOUSE_BUTTON_LEFT
+	e.position=a
+	e.pressed=true
+	root.push_input(e,true)
+	await create_timer(0.05+wait).timeout
+	for i in 12:
+		var m:=InputEventMouseMotion.new()
+		m.position=a.lerp(b,(i+1)/12.0)
+		m.relative=(b-a)/12
+		m.button_mask=MOUSE_BUTTON_MASK_LEFT
+		root.push_input(m,true)
+		await process_frame
+	expect(not w.stage.grab.is_empty(),"Something is in the hand")
+	var up:=InputEventMouseButton.new()
+	up.button_index=MOUSE_BUTTON_LEFT
+	up.position=b
 	root.push_input(up,true)
-	var entered:=false
-	for i in 90:
-		await process_frame
-		if t.hit(c.player.pos,8).size()>0: entered=true
-	await finger(0,pad*w.STICK,false)
-	expect(not entered and c.player.pos.y>foot.y-20,"%s stops the stick at %s"%[kind,c.player.pos-foot])
-	var behind: Vector2=t.opening(foot+Vector2(0,-t.house_size(kind,1)*0.26-40))
-	w.go(behind,"")
-	for i in 400:
-		await process_frame
-		if t.hit(c.player.pos,8).size()>0: entered=true
-		if c.player.pos.distance_to(behind)<12: break
-	expect(not entered and c.player.pos.distance_to(behind)<12,"Walks round %s, ended %s away"%[kind,c.player.pos-behind])
+	for i in 3: await process_frame
+
+## The hand from above: choices around a thing, going inside, helping, mending, carrying, hiring, harvesting.
+func above(c):
+	var E=c.Estate
+	var s: Dictionary=E.st(c)
+	s.tasks.clear()
+	s.calm=999
+	c.town.weather="Clear"
+	c.town.buildings.Bakery=1
+	c.town.buildings.Tavern=1
+	c.town.hour=9
+	var at: Vector2=w.stage.town.plots.Bakery[0]
+	await away_from(at-Vector2(0,60))
+	var p:=on(at-Vector2(-40,60))
+	await tap(p.x/12.8,p.y/7.2)
+	expect(w.book.menu_buttons.has("Enter") and w.book.page=="","Choices around the bakery")
+	await tap(30,30)
+	expect(not w.book.menu_buttons.has("Enter"),"And gone with a tap elsewhere")
+	await tap(p.x/12.8,p.y/7.2)
+	s.store={"corn":3,"flour":3}
+	s.wear["Bakery"]=40
+	await create_timer(0.4).timeout
+	await press("Enter")
+	await create_timer(2.4).timeout
+	expect(w.stage.parlor.get("kind","")=="Bakery" and not w.stage.over(),"Inside the bakery")
+	await tap(330/12.8,420/7.2)
+	expect(w.stage.parlor.heat.get(0,0.0)>0.5 and E.has(c,"cornbread")>=2,"A touch on the oven bakes: "+str(s.store))
+	await press("Mend")
+	expect(E.wear(c,"Bakery")==0,"Mended")
+	await press("Outside")
+	await create_timer(2.4).timeout
+	expect(w.stage.over() and w.book.page=="","Out again")
+	var T=w.Tasks
+	var t: Dictionary=T.add(c,"crate",{"ref":"Bakery>Tavern","who":c.town.people[0].name})
+	T.settle(c,w.stage.town)
+	expect(t.at!=Vector2.ZERO and t.to!=Vector2.ZERO,"The crate stands somewhere, and has somewhere to go")
+	t.to=t.at+Vector2(230,-70)
+	await away_from(t.at)
+	var gold: int=c.town.gold
+	await carry(on(t.at-Vector2(0,18)),on(t.to),0.0)
+	expect(s.tasks.is_empty() and c.town.gold>gold and s.deeds.back().type=="crate","Carried there: "+str(s.tasks))
+	t=T.add(c,"repair",{"ref":"Bakery","need":4,"who":c.town.people[0].name})
+	await away_from(at-Vector2(0,60))
+	for i in 4:
+		await tap(p.x/12.8,p.y/7.2)
+		await create_timer(0.7).timeout
+	expect(s.tasks.is_empty(),"Four blows of the hammer")
+	t=T.add(c,"quarrel",{"who":c.town.people[1].name,"other":c.town.people[2].name,"n":2})
+	T.settle(c,w.stage.town)
+	await away_from(t.at)
+	p=on(t.at-Vector2(0,40))
+	await tap(p.x/12.8,p.y/7.2)
+	await create_timer(0.4).timeout
+	await press("Make peace")
+	expect(s.tasks.is_empty() and s.deeds.back().how=="peace","Peace, for now")
+	var f: Dictionary=w.stage.town.folk[3]
+	f.at=w.stage.town.opening(at+Vector2(-250,40))
+	f.path=PackedVector2Array()
+	f.wait=20.0
+	f.inside=false
+	f.pose="Idle"
+	c.town.people[3].job="Settler"
+	c.town.people[3].age=30
+	await away_from(at-Vector2(120,40))
+	await carry(on(f.at-Vector2(0,30)),on(at-Vector2(0,70)),0.6)
+	expect(c.town.people[3].job=="Baker","Put to work by hand: "+c.town.people[3].job)
+	var bed: Dictionary=s.fields[0]
+	bed.crop="wheat"
+	bed.age=400.0
+	c.town.buildings.Farm=maxi(1,c.town.level("Farm"))
+	var spot: Vector2=w.stage.bed_rect(0).get_center()
+	await away_from(spot)
+	p=on(spot)
+	var had: int=E.has(c,"wheat")
+	await tap(p.x/12.8,p.y/7.2)
+	expect(E.has(c,"wheat")>had and not E.ripe(bed),"The harvest is in")
+	for title in ["Farm"]:
+		await press(title)
+		expect(w.book.page=="Herd","The herd")
+		await press("Fields")
+		await press("Stores")
+		expect(w.book.page=="Goods","The stores")
+		var g: int=c.town.gold
+		await press("Sell all wheat")
+		expect(c.town.gold>g and E.has(c,"wheat")==0,"Sold")
+		await press("Back")
+	w.book.show_page("Stats")
+	await create_timer(0.3).timeout
+	await press("Raise Might")
+	expect(E.stat(c,"might")==1,"Stronger")
+	w.book.show_page("")
+	await away_from(Vector2(1240,1040))
 
 ## Thumbs: walk with the joystick, work with the action button, both at once, then in and out of a dungeon.
 func thumbs(c):
 	w.joystick=true
 	w.book.show_page("")
-	await solid(c)
-	c.player.pos=Vector2(1235,1010)
-	w.destination=c.player.pos
-	await create_timer(0.4).timeout
+	await away_from(Vector2(1240,1040))
 	var pad: Transform2D=w.book.transform
-	var from: Vector2=c.player.pos
+	var from: Vector2=w.stage.camera
 	await finger(0,pad*w.STICK,true)
 	var move:=InputEventScreenDrag.new()
 	move.index=0
 	move.position=pad*(w.STICK+Vector2(-60,14))
 	root.push_input(move,true)
 	await create_timer(0.8).timeout
-	expect(c.player.pos.x<from.x-90,"Joystick walks")
-	c.player.pos=w.stage.town.GATHER.wood+Vector2(80,14)
-	await create_timer(0.1).timeout
-	var had: int=c.player.gathered
-	await finger(1,pad*w.ACT,true)
-	expect(w.doing=="wood","Second thumb works while the first holds the stick")
-	await finger(1,pad*w.ACT,false)
+	expect(w.stage.camera.x<from.x-90,"The stick moves the view")
 	await finger(0,pad*w.STICK,false)
-	await create_timer(2.6).timeout
-	await create_timer(1.2).timeout
-	expect(w.book.owed[2]==0 and w.book.stats[2].text==str(c.town.wood),"The logs reached the counter: %s of %d"%[w.book.stats[2].text,c.town.wood])
-	expect(c.player.gathered==had+1 and w.stick==Vector2.ZERO and not w.active_stick,"Chopped, and both thumbs let go")
-	var wild: Array=[]
-	for t in w.stage.town.trees:
-		if t[1]=="pine" and w.stage.grows(t) and t[0].x>200 and t[0].x<2000: wild=t
-	c.player.pos=wild[0]+Vector2(50,10)
-	w.destination=c.player.pos
-	await create_timer(0.3).timeout
-	expect(w.near.get("kind","")=="gather" and w.near.say=="Chop","Any tree can be chopped: "+str(w.near))
-	c.player.pos=Vector2(w.stage.town.river_x(700)-150,700)
-	w.destination=c.player.pos
-	await create_timer(0.3).timeout
-	expect(w.near.get("say","")=="Fish","The river can be fished: "+str(w.near))
-	had=c.player.gathered
-	w.act()
-	await create_timer(2.6).timeout
+	expect(w.stick==Vector2.ZERO and not w.active_stick,"And lets go")
+	var had: int=c.player.gathered
+	var pool:=Vector2(w.stage.town.river_x(700),700)
+	await away_from(pool-Vector2(200,0))
+	var p:=on(pool)
+	await tap(p.x/12.8,p.y/7.2)
+	await create_timer(2.0).timeout
 	expect(c.player.gathered==had+1,"Caught something")
 	var home: int=c.world.place
 	for i in range(1,20):
@@ -277,13 +352,11 @@ func start():
 	c.town.stone=60
 	c.town.food=100
 	c.player.gathered=0
-	var from: Vector2=c.player.pos
-	await touch_map(Vector2(1285,1010))
-	await create_timer(1.6).timeout
-	expect(c.player.pos.distance_to(from)>60,"Ruler moved")
+	expect(w.stage.over() and w.near.is_empty() and not is_instance_valid(w.book.act_ring),"Nobody to steer: the town is seen from above")
 	var view: Vector2=w.stage.camera
 	await drag(Vector2(700,300),Vector2(480,300))
-	expect(w.stage.camera.distance_to(view)>60 and not w.stage.follow,"Dragging looks around")
+	expect(w.stage.camera.distance_to(view)>60,"Dragging looks around")
+	await above(c)
 	await press("Map")
 	await create_timer(1.2).timeout
 	expect(w.stage.magnify<0.8,"Whole valley")
@@ -320,7 +393,9 @@ func start():
 	await tap(50,58)
 	for i in 3:
 		await press("Clock")
-	await create_timer(3.0).timeout
+	expect(w.speed==10,"Time runs faster")
+	for i in 7: c.advance()
+	w.speed=1
 	expect(c.town.level("Farm")==2,"Upgrade")
 	await press("Kingdom")
 	await press("Company")
@@ -365,7 +440,6 @@ func start():
 	await press("You")
 	await press("Matters of the heart")
 	expect(w.book.page=="Romance","The page of the heart")
-	await press("Back")
 	await press("Back")
 	await press("Back")
 	await press("Kingdom")
