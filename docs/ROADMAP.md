@@ -15,18 +15,18 @@ Measured against the expansion brief. **Tested** means automated tests cover it.
 | 11 | Law and morality | Partly | Taxes, law, crime, four factions. One legitimacy score, not a many-sided reputation |
 | 12 | Court | Partly | Factions, claims, mutiny, spies. No appointed ministers |
 | 13 | Dynasty | Tested | Courting, dates, a proposal and a wedding with a citizen (adults only), marriage, heirs, succession, regents, rival claims |
-| 14, 15 | World and lore | Tested, partly | 20 seeded regions, three realms that trade and fight. Lore is thin |
+| 14, 15 | World and lore | Tested, partly | 20 seeded regions, three realms that trade and fight. The history of the valley is told by three embers |
 | 16, 17 | Heroes and classes | Tested, partly | 13 classes, 26 specializations. The ruler starts as a peasant; rank and armor change how they look. Heroes do not change clothes yet. No visual skill tree |
 | 18, 19 | Magic, alchemy, items | Partly | Mana, spells, enchantments. No potions or crafting table |
 | 20 | Combat | Tested | Real-time field battles steered by hand (stick, strike combo, block and perfect block, dodge, fury) or left to the ruler; eight ways enemies fight, warned ground, a Queen with three attacks; plus animated turn-based duels |
 | 21 | Monster contracts | Planned | |
-| 22 | Quests | Partly | Petitions and a royal trail. No many-step quests |
-| 24 | Storytellers | Tested | All six, 20 events, two answers each |
+| 22 | Quests | Partly | Petitions and a royal trail. A long story in six chapters |
+| 24 | Storytellers | Tested | All six, 30 events, two answers each |
 | 26 | Seasons and weather | Tested | |
 | 27 | Culture and religion | Planned | Faiths exist as a label only |
 | 28 | Chronicle | Tested | |
 | 29 | Delegation | Planned | Observer mode governs by itself, but officials cannot be appointed |
-| 30 | Endings | Planned | |
+| 30 | Endings | Tested | Three, chosen at the end of the long story, with an epilogue built from the kingdom |
 | 31 | Interface | Tested, partly | Every page opens on a picture. No search or family-tree drawing |
 | 32 | Sound | Done | Eight tracks, three ambiences, effects, three volume controls |
 | 33, 35 | Saves, tests, Android | See PROJECT_STATE.md | |
@@ -41,8 +41,10 @@ Citizens are put together from separate heads, hair, clothes, arms and legs, so 
 
 The town runs on its own hours. Trades keep their own shifts, guards patrol at night, shops open and close, buildings wear out and can be entered. Herds breed and pass on traits, six beds take eight crops, and the shops turn both into goods whose price follows season and supply. Jobs appear as things in the world (crates, fires, foxes, quarrels), and what is decided there is remembered and comes back days later.
 
-Still open from the god-view design: children do not yet inherit a building, buildings are seen from the side when entered rather than walked through freely, caravans stand on the square but do not travel the road, and there is no weather damage to crops.
+Families inherit savings and a trade, caravans come and go by the south road, and hail can flatten a bed. Still open from the god-view design: buildings are seen from the side when entered rather than walked through freely.
 
 Battles: `battle.gd` holds the rules in fixed steps of a thirtieth of a second and never looks at the screen; `theatre.gd` glides between the steps, moves the camera and draws. The player's thumbs reach it through `steer`, `block()` and the commands Strike and Dodge. Four seconds without a touch and the ruler fights by himself again, which is also how every fight in the tests is settled.
 
 The pages of state are in `scrolls.gd`: an animated picture (`tableau.gd`), cards with a figure and a line of text, and strips for news.
+
+The long story lives in `saga.gd` (words, conditions, consequences) and `world.saga` (what has happened, optional in saves). `world.gd` lets a scene break in when nothing else is going on; `book.gd` shows it. Corvin Vale fights three duels and learns from whatever the player did most. Losing never blocks the story. Each dungeon has its own warden, with one of three ways of fighting. `world.trial` holds the difficulty.

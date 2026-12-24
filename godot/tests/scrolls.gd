@@ -1,6 +1,6 @@
 extends SceneTree
 ## Turns every page of a full kingdom, presses nothing, and takes its picture when CAPTURE_DIR is set.
-const PAGES=["Kingdom","Court","Family","Decrees","People","Diplomacy","Realm","Journal","Quests","Chronicle","Company","Army","Heroes","Hero","Hunt","Skills","Gear","Ruler","Explore","Atlas","Market","Guide","Pause"]
+const PAGES=["Kingdom","Court","Family","Decrees","People","Diplomacy","Realm","Journal","Quests","Chronicle","Company","Army","Heroes","Hero","Hunt","Skills","Gear","Ruler","Explore","Atlas","Market","Guide","Pause","Saga","Create","Settings"]
 var w
 func _init(): start()
 func start():
@@ -39,6 +39,7 @@ func start():
 			c.world.place=1
 			c.world.regions[1].seen=true
 			c.player.points=1
+			c.world["saga"]={"done":["watchman","toll","fight1","ember1","fight2","ember2","ember3","corvin3"],"won":2,"lost":1,"scars":["notch in my ear"],"learned":["stars","guard"]}
 			c.world.dilemma={"name":"The baker’s key","detail":"A crowd is at the granary. Open the palace stores or order the guard to disperse them?","offer":"Buy grain • 15g","deny":"Break the strike","type":"grain"}
 		c.battle.active=false
 		w.enter(c)

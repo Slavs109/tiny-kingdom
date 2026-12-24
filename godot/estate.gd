@@ -351,7 +351,7 @@ static func hour(c):
 	var r:=dice(c,3)
 	var hands_: int=t.people.filter(func(p):return p.job=="Farmer" and p.age>=12).size()
 	var working: bool=t.hour>=6 and t.hour<17
-	var pace:=(0.8+0.12*mini(4,hands_))*(0.55 if t.season=="Winter" else 1.0)
+	var pace:=(0.8+0.12*mini(4,hands_))*(0.55 if t.season=="Winter" and c.world.get("saga",{}).get("ending","")!="share" else 1.0)
 	for i in plots(c):
 		var b: Dictionary=s.fields[i]
 		if b.crop=="":
@@ -365,6 +365,7 @@ static func hour(c):
 		b.wet=maxi(0,b.wet-1)
 		# Farmers bring it in by themselves, but not at once: a hand from above gets more out of it.
 		if working and hands_>0 and b.age>CROPS[b.crop][0]*24.0+14: reap(c,i)
+	if t.hour==15 and t.weather=="Thunder": hail(c,r)
 	if t.hour==16 and t.people.size()>0:
 		for a in s.herd: collect(c,a)
 	if t.hour in [9,11,13,15]:
@@ -375,6 +376,18 @@ static func hour(c):
 	if t.hour==14: menders(c)
 	if t.hour==0: day(c,r)
 	load("res://tasks.gd").hour(c)
+
+## A storm can flatten a bed. A better farm has covers for them.
+static func hail(c, r:RandomNumberGenerator):
+	if load("res://tasks.gd").away or c.town.bare or r.randf()>0.55-0.18*(c.town.level("Farm")-1): return
+	var s:=st(c)
+	var worst:=-1
+	for i in plots(c):
+		if s.fields[i].crop!="" and (worst<0 or s.fields[i].age>s.fields[worst].age): worst=i
+	if worst<0 or s.fields[worst].age<12: return
+	s.fields[worst].age*=0.45
+	c.world["echo"]="Hail flattened the %s. It will grow back, slower. A bigger farm has covers."%title(s.fields[worst].crop).to_lower()
+	c.town.record("Hail flattened the %s."%title(s.fields[worst].crop).to_lower())
 
 ## People buy their supper and their shirts. Nobody has to press a button for it.
 static func shoppers(c, r:RandomNumberGenerator):

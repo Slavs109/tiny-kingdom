@@ -3,6 +3,7 @@ extends RefCounted
 const Pages=preload("res://pages.gd")
 const Tableau=preload("res://tableau.gd")
 const Pets=preload("res://pets.gd")
+const Saga=preload("res://saga.gd")
 const INK=Color("442436")
 const SOFT=Color("6d4a55")
 const PAPER=Color("fff2c9")
@@ -13,7 +14,7 @@ const CREAM=Color("f7e3b0")
 const BLUE=Color("dfe9f2")
 const ROSE=Color("f6d5cb")
 const MOSS=Color("dfe8c2")
-const MINE=["Court","Family","Decrees","People","Diplomacy","Realm","Journal","Quests","Chronicle","Company","Army","Heroes","Hero","Hunt","Skills","Gear","Explore","Atlas","Market","Guide","Ruler"]
+const MINE=["Court","Family","Decrees","People","Diplomacy","Realm","Journal","Quests","Chronicle","Company","Army","Heroes","Hero","Hunt","Skills","Gear","Explore","Atlas","Market","Guide","Ruler","Saga"]
 
 static func open(b, page:String) -> bool:
 	if not page in MINE: return false
@@ -39,6 +40,7 @@ static func open(b, page:String) -> bool:
 		"Market": market(b)
 		"Guide": guide(b)
 		"Ruler": ruler(b)
+		"Saga": saga(b)
 	return true
 
 ## ---- pieces
@@ -93,12 +95,12 @@ static func painting(parent:Control, land:Texture2D, cast:Array, at:Rect2, part:
 	return t
 
 ## The opening picture of a page, with what is going on written along the bottom.
-static func opening(b, land, cast:Array, title:String, words:String, part:=0.42, tint:=Color.WHITE, tall:=214.0):
+static func opening(b, land, cast:Array, title:String, words:String, part:=0.42, tint:=Color.WHITE, tall:=214.0) -> Control:
 	var k:=Control.new()
 	k.custom_minimum_size=Vector2(924,tall)
 	k.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	b.rows.add_child(k)
-	painting(k,land if land is Texture2D else b.art.backdrop(land),cast,Rect2(0,0,924,tall-22),part,tint,44.0)
+	var stage_:=painting(k,land if land is Texture2D else b.art.backdrop(land),cast,Rect2(0,0,924,tall-22),part,tint,44.0)
 	var band:=Panel.new()
 	band.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	band.add_theme_stylebox_override("panel",rounded(Color(0.20,0.11,0.22,0.95),Color("dca54a"),16,3))
@@ -109,6 +111,7 @@ static func opening(b, land, cast:Array, title:String, words:String, part:=0.42,
 	h.clip_text=true
 	var l: Label=b.fixed(b.label(band,words,19,PAPER),10,33,816,29)
 	l.clip_text=true
+	return stage_
 
 ## A card with a picture, a name and a line about it. `key` is what the button is called.
 static func tile(b, parent:Control, key:String, picture, words:String, what:Callable, size:=Vector2(300,128), color:=CREAM, title:="", hue:=RED) -> Button:
@@ -188,7 +191,7 @@ static func pick(n:int, all:Array) -> String:
 
 ## ---- court
 
-const STORY_PICS=["f34","hFarm","mfire","sherbs","mwater","ddoor","drock","stable","mfox","f39","f8","f9","mdeed","f27","skegs","f33","mspeed","f39","f31","f35"]
+const STORY_PICS=["f34","hFarm","mfire","sherbs","mwater","ddoor","drock","stable","mfox","f39","f8","f9","mdeed","f27","skegs","f33","mspeed","f39","f31","f35","f25","i7","mwheat","sbooks","f3","f8","dcoffin","mfire","f47","f34"]
 const TELLERS={"Gardener":"f7","Chronicler":"f9","Jester":"f39","Tyrant":"f32","Old Gods":"dshroom","Mad God":"sorb"}
 static func throne(b) -> Texture2D:
 	return b.art.shell("fine")
@@ -377,14 +380,79 @@ static func journal(b):
 	var c=b.c
 	opening(b,"Forest",[[pic(b,"dcampfire"),0.5,0.34,0,6],[b.art.ruler(c),0.36,0.76],[pic(b,"f13"),0.64,0.76,-1],[pic(b,"f8"),0.76,0.72,-1],[b.art.dog("Sleeping",1.0),0.45,0.36]],"Word from the road",c.world.rumor if c.world.rumor.length()<84 else "Somebody at the fire has a story. It gets longer each time.",0.6)
 	if c.world.rumor.length()>=84: strip(b,"mtalk",c.world.rumor)
+	if not c.town.bare and c.world.mode!="Observer":
+		door(b,b.rows,"Your story","Saga","dstatue","Chapter %d: %s.  %s"%[Saga.chapter(c)+1,Saga.CHAPTERS[Saga.chapter(c)][0],Saga.CHAPTERS[Saga.chapter(c)][1]],Vector2(924,112),ROSE)
 	var g:=Pages.grid(b,2)
 	var open_: int=c.quests.quests.filter(func(q):return q.status=="Open").size()
 	door(b,g,"Quests","Quests","i9","%s wants something, politely."%["Nobody","One person","Two people","Three people"][mini(3,open_)] if open_<4 else "There is a queue. It has a bench.",Vector2(456,118))
 	door(b,g,"Chronicle","Chronicle","i8","Every birth, bargain and burnt pie, in good handwriting.",Vector2(456,118))
 	b.heading("Legends of the realm")
 	if not c.world.legends:
-		strip(b,"f19","The Cinder Queen sleeps in the third chamber of every deep place. Nobody has asked her to leave. Not twice.")
+		strip(b,"f19","Every deep place has a warden in its third chamber. Nobody has asked one to leave. Not twice.")
 	for l in c.world.legends: strip(b,"f19",l,MOSS)
+
+const MEMORIES=[["Maren and the puppy","A patched coat, a good stick, and one very sure dog."],["The first crown","She put it in the fire, and the winter stood still."],["Sixty years","She was never coming to take the world. She was holding the door."]]
+const HABIT={"stars":"tstar","combo":"toak","guard":"mguard","dodge":"mspeed"}
+static func saga(b):
+	var c=b.c
+	var s:=Saga.st(c)
+	var n:=Saga.chapter(c)
+	var got:=Saga.embers(c)
+	var lands:=["Grasslands","Grasslands","Snowlands","Snowlands","Blight","Grasslands"]
+	var cast: Array=[[b.art.ruler(c),0.30,0.80],[b.art.dog("Idle",3.0),0.20,0.44]]
+	if n in [0,2,3]: cast.append([pic(b,"f11"),0.70,0.78,-1])
+	if n==1: cast.append([pic(b,"f45"),0.70,0.82,-1])
+	if n==4: cast.append([pic(b,"f19"),0.72,1.06,-1])
+	if n==5: cast.append([pic(b,"f35"),0.66,0.72,-1])
+	opening(b,lands[n],cast,"Chapter %d   •   %s"%[n+1,Saga.CHAPTERS[n][0]],Saga.CHAPTERS[n][1],0.5,Color.WHITE,240.0).fx="ember" if n!=4 else "both"
+	# what to do next
+	if n in [2,3] and got<3:
+		matter(b,"dember","Embers: %d of 3"%got,"Open the World map, travel to a new land and clear its three chambers. The warden in the last one carries an ember.")
+		b.link("Open the map","Atlas",7)
+	elif n==4 and s.ending=="":
+		b.heading("Gather strength. Two of these will do.")
+		var g:=Pages.grid(b,4)
+		for q in Saga.strength(c):
+			var done_: bool=q[2]>=q[3]
+			var k:=Pages.card(b,g,"Need "+q[1],Vector2(221,132),func():pass,MOSS if done_ else CREAM)
+			Pages.put(b,b.picture(k,pic(b,q[0]),0),72,6,76,70)
+			Pages.put(b,b.label(k,("✓ " if done_ else "")+q[1],20,Color("2c6b3f") if done_ else RED,true),4,76,213,26)
+			Pages.put(b,Pages.bar(b,k,"",clampf(float(q[2])/q[3],0,1),Color("56b56e"),190,16),14,104,196,22)
+		var go: Button=b.button(b.rows,"Walk to Ember Pass",b.game.walk_to_pass,RED,7,0,82)
+		go.disabled=not Saga.ready(c)
+	elif s.ending=="":
+		strip(b,"mtime",["Life goes on. Something is on its way over the hills.","Somebody in a red scarf has been asking for directions."][mini(n,1)])
+	else:
+		matter(b,{"break":"mhammer","wear":"i4","share":"mlantern"}[s.ending],{"break":"You broke the last crown","wear":"You wear the crown of fire","share":"The fire lives in every house"}[s.ending],{"break":"The winter came, and was shoveled. Every neighbor thinks better of you for it.","wear":"Starfall costs almost nothing now, and the snow keeps its distance.","share":"Winter fields grow as fast as summer ones, and no hearth goes out."}[s.ending])
+	# the embers
+	b.heading("What the embers showed you")
+	var g:=Pages.grid(b,3)
+	for i in 3:
+		var seen: bool=Saga.has(c,"ember%d"%(i+1))
+		var k:=Pages.card(b,g,"Memory %d"%i,Vector2(300,206),func():
+			if seen: b.game.remember(i+1),MOSS if seen else Color("d9ccae"))
+		if seen: painting(k,b.art.backdrop(["Grasslands","Snowlands","Volcano"][i]),[[b.art.outfit(1,"Patched shirt") if i==0 else pic(b,["","f33","f19"][i]),0.45,0.86],[b.art.dog("Idle",0.0),0.68,0.42,-1]],Rect2(8,8,284,104),0.5,Color(1.0,0.86,0.68))
+		else: Pages.put(b,b.picture(k,b.art.mark("lock"),0),110,18,80,84)
+		Pages.put(b,b.label(k,MEMORIES[i][0] if seen else "Not yet",20,RED if seen else SOFT,true),4,114,292,26)
+		var l: Label=Pages.put(b,b.label(k,MEMORIES[i][1] if seen else "Ember %d is still out there."%(i+1),17,INK,false,true),10,140,280,44)
+		l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	# the man with the scarf
+	if Saga.has(c,"toll"):
+		b.heading("Corvin Vale")
+		var k:=Pages.card(b,b.rows,"Corvin",Vector2(924,150),func():pass,{"friend":MOSS,"":ROSE}.get(s.fate,CREAM))
+		Pages.put(b,b.picture(k,pic(b,"f45"),0),14,10,130,130)
+		var words: String={"friend":"Fights at your side now. Says it is temporary. Has a favorite chair.","free":"Out there somewhere, looking for a house that fits.","cell":"In the warm cell. Has asked for a window and a queen."}.get(s.fate,"Collects for the Queen. He remembers every fight, and learns from it.")
+		var l: Label=Pages.put(b,b.label(k,"You beat him %d time%s. He beat you %d."%[s.won,"" if s.won==1 else "s",s.lost],22,RED,true),160,10,740,30)
+		l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		l=Pages.put(b,b.label(k,words+("  He has a %s, thanks to you."%s.scars.back().replace("my","his") if s.scars else ""),19,INK,false,true),160,42,740,52)
+		l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+		var x:=160.0
+		for q in s.learned:
+			Pages.put(b,b.picture(k,pic(b,HABIT[q]),0),x,100,38,38)
+			l=Pages.put(b,b.label(k,Saga.LESSONS[q][1],17,SOFT),x+42,104,230,30)
+			l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+			x+=250
 
 static func quests(b):
 	var c=b.c
@@ -681,14 +749,15 @@ static func explore(b):
 	var r: Dictionary=c.world.regions[c.world.place]
 	var foe: int=FOES[(r.enemy if c.world.place else 0)%8]
 	var boss: bool=c.world.place!=0 and not r.cleared and r.depth==2
-	opening(b,r.biome,[[b.art.ruler(c),0.28,0.70],[b.art.dog("Idle",1.0),0.19,0.42],[b.art.frame(19 if boss else foe),0.70,1.05 if boss else (0.92 if foe==46 else 0.72),-1]],"%s   •   %s"%[r.title,r.biome],LAND_SAY.get(r.biome,""),0.55,Color.WHITE,240.0)
+	var keeper: Array=c.battle.WARDENS.get(r.site,c.battle.WARDENS.Dungeon)
+	opening(b,r.biome,[[b.art.ruler(c),0.28,0.70],[b.art.dog("Idle",1.0),0.19,0.42],[b.art.frame(keeper[1] if boss else foe),0.70,1.05 if boss else (0.92 if foe==46 else 0.72),-1]],"%s   •   %s"%[r.title,r.biome],LAND_SAY.get(r.biome,""),0.55,Color.WHITE,240.0)
 	tally(b,[["i1",c.town.food,"food"],["i13",c.town.stock.mana,"mana"],["mheart","%d/120"%c.player.hp,"health"]])
 	var watch: bool=c.world.mode=="Observer"
 	if c.world.place==0 or r.cleared:
 		tile(b,b.rows,"Fight a patrol",b.art.frame(foe),FOE_SAY[foe],b.fight.bind("Patrol"),Vector2(924,112),ROSE).disabled=watch
 	else:
-		var key:="Challenge the Cinder Queen" if boss else "Enter the next chamber"
-		var k:=tile(b,b.rows,key,b.art.frame(19 if boss else foe),"She breathes fire, sweeps her tail and calls down burning rocks. Bring everything." if boss else FOE_SAY[foe],b.fight.bind("Boss" if boss else "Explore"),Vector2(924,118),ROSE)
+		var key: String="Challenge "+keeper[0] if boss else "Enter the next chamber"
+		var k:=tile(b,b.rows,key,b.art.frame(keeper[1] if boss else foe),{"fire":"Breathes fire, sweeps a tail and calls down burning rocks. Bring everything.","brute":"Slams, charges, and breaks the ground in a line. Never stand still in front of him.","caster":"Bolts by threes, falling fire and old bones. Gone the moment you get close."}[keeper[2]] if boss else FOE_SAY[foe],b.fight.bind("Boss" if boss else "Explore"),Vector2(924,118),ROSE)
 		k.disabled=watch
 		var h:=HBoxContainer.new()
 		h.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -771,6 +840,7 @@ const LESSONS=[["The town","hHouse","You see it from above. Drag to look around,
 	["Fighting","toak","The stick walks, Strike hits. Three in a row is a combo, and the third blow throws them back. When the ring around Strike is full, the next one hits everybody."],
 	["Blocking","mguard","Hold Block to take less. Raise it just as the star flashes for a perfect block: the attacker is dazed, and fire goes back where it came from."],
 	["Dodging","mspeed","Slips through anything, in the direction you push. Leave the red ground before it fills up."],
+	["Your story","dstatue","Find it in the Journal. It comes to you in its own time, and what you answer matters at the end."],
 	["Hands off","msleep","Leave the controls alone and your ruler fights by himself. Tap an enemy to choose who comes first. Tap the ground to move there."],
 	["Companions","f2","Pets start as babies and grow by fighting beside you. A stronger bond opens new abilities."],
 	["Supplies","hMill","A sawmill and a quarry never sleep. A mill feeds a bakery. A forge turns ore into metal."],

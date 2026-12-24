@@ -338,6 +338,7 @@ func dawn():
 			if departed.size()>100:
 				departed.pop_front()
 			people.remove_at(i)
+			if line.contains(" died "): inherit(p)
 			for q in people:
 				if q.get("partner","")==p.name:
 					q.erase("partner")
@@ -368,6 +369,21 @@ func dawn():
 			p.friend=(p.friend+1)%people.size()
 	if not bare and food>25 and people.size()<beds() and (people.size()<6 or day%3==0):
 		arrive()
+
+## What somebody leaves behind: savings to the family, and the workbench to a child who can use it.
+func inherit(p:Dictionary):
+	var kin:=people.filter(func(q):return p.name in q.parents)
+	var left:=people.filter(func(q):return q.get("partner","")==p.name)
+	var heirs: Array=left if left else kin
+	if heirs.is_empty(): return
+	for q in heirs: q.wealth+=maxi(0,p.wealth)/heirs.size()
+	for q in kin:
+		if q.age>=16 and p.job in SHIFTS and p.job!="Settler" and q.job!=p.job and q.job!="Knight":
+			q.job=p.job
+			q.skill=mini(100,maxi(q.skill,p.skill/2)+5)
+			remember(q,"took over the work of %s."%p.name)
+			record("%s took over as %s from %s."%[q.name,p.job.to_lower(),p.name])
+			break
 
 ## At twelve everybody picks somebody to learn from: often a parent, sometimes not.
 func apprentice(p:Dictionary):

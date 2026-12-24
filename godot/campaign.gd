@@ -19,6 +19,7 @@ const PRICES = {"carve":[0,6,0,0],"weave":[8,0,0,0],"forge":[25,0,3,0],"smith":[
 const Pets = preload("res://pets.gd")
 const Romance=preload("res://romance.gd")
 const Estate=preload("res://estate.gd")
+const Saga=preload("res://saga.gd")
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var realms = preload("res://realms.gd").new()

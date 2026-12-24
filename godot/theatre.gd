@@ -450,7 +450,7 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 		ghosts.clear()
 		last_fell=Vector2.INF
 		slow=0
-		shout({"Boss":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
+		shout({"Boss":c.battle.fighters.filter(func(f):return f.side==1)[0].name if c.battle.kind=="Boss" else "","Nemesis":"Corvin Vale","Ember":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
 	was_fight=fight
 	if fight:
 		read_battle()
@@ -1370,7 +1370,8 @@ func draw_town():
 	var p: Dictionary=c.player
 	line.append([p.dog.y,n+1,"dog"])
 	if c.town.buildings.size()>0: line.append([town.BOARD.y,n+3,"board"])
-	if Estate.caravan_here(c): line.append([town.CART.y,n+4,"cart"])
+	cart_at=cart_spot()
+	if cart_at!=Vector2.INF: line.append([cart_at.y,n+4,"cart"])
 	for t in Tasks.list(c):
 		if t.at!=Vector2.ZERO:
 			line.append([t.at.y+(3.0 if t.type in ["repair","fire"] else 0.0),n+5,"task",t.id])
@@ -1865,8 +1866,43 @@ func board(m:Transform2D):
 		sky.queue.append(["count",[n,at,magnify]])
 	hits.append([Rect2(pt-Vector2(size*0.5,size),Vector2(size,size*1.05)),"board",0])
 
+## The caravan comes up the south road before seven and leaves by it after eight in the evening.
+var cart_at:=Vector2.INF
+var cart_road:=PackedVector2Array()
+var cart_way:=1.0
+func cart_spot() -> Vector2:
+	var s: Dictionary=Estate.st(c).caravan
+	if s.is_empty() or s.day!=c.town.day: return Vector2.INF
+	if Estate.caravan_here(c): return town.CART
+	var h: float=c.town.hour+(clampf(game.clock/game.HOUR,0,1) if game else 0.0)
+	var k:=-1.0
+	if h>=5.0 and h<7.0: k=(h-5.0)/2.0
+	elif h>=20.0 and h<22.0: k=1.0-(h-20.0)/2.0
+	if k<0: return Vector2.INF
+	if cart_road.is_empty(): cart_road=PackedVector2Array([Vector2(1275,1700)])+PackedVector2Array([Vector2(1275,1560)])+town.path(Vector2(1275,1560),town.CART)
+	var all:=0.0
+	for i in cart_road.size()-1: all+=cart_road[i].distance_to(cart_road[i+1])
+	var left:=all*k
+	for i in cart_road.size()-1:
+		var d:=cart_road[i].distance_to(cart_road[i+1])
+		if left<=d:
+			var dx:=(cart_road[i+1].x-cart_road[i].x)*(1.0 if h<12 else -1.0)
+			if absf(dx)>8: cart_way=signf(dx)
+			return cart_road[i].lerp(cart_road[i+1],left/maxf(d,0.01))
+		left-=d
+	return town.CART
+
 func caravan(m:Transform2D):
-	var pt: Vector2=m*town.CART
+	var pt: Vector2=m*cart_at
+	if not Estate.caravan_here(c):      # on the road
+		var step:=sin(elapsed*9.0)
+		facing["mule"]=cart_way
+		facing["trader"]=cart_way
+		shade(pt,70*magnify,0.4)
+		sprite(art.mark("cart"),pt+Vector2(0,10-absf(step)*2.5)*magnify,Vector2.ONE*132*magnify,0.02*step,ambient)
+		actor(art.frame(24),pt+Vector2(96*cart_way,4)*magnify,96*magnify,"mule","Walking")
+		actor(art.frame(8),pt+Vector2(-86*cart_way,6)*magnify,66*magnify,"trader","Walking")
+		return
 	facing["mule"]=1.0
 	actor(art.frame(24),pt+Vector2(96,4)*magnify,96*magnify,"mule","Idle" if fmod(elapsed,9)<6 else "Eating")
 	shade(pt,70*magnify,0.4)
@@ -2522,7 +2558,7 @@ func draw_fight(jolt:Vector2):
 		if f.burn>0 and f.hp>0:
 			lamp(at-Vector2(0,size*0.4),size*0.6,Color(1,0.4,0.1,0.5))
 			if randf()<puppet.step_dt*14: bit(at+Vector2(randf_range(-20,20),-size*0.4),Vector2(randf_range(-14,14),randf_range(-120,-50)),0.55,"ember",10)
-		if f.hp>0 and enter<4 and f.role!="boss" and f.hp<f.max and f.role!="ruler":
+		if f.hp>0 and enter<4 and not f.role in ["boss","nemesis"] and f.hp<f.max and f.role!="ruler":
 			health(at-Vector2(0,size*1.04),f,size)
 	for m in b.missiles:
 		missile(m,b,jolt)

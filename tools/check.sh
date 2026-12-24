@@ -16,6 +16,8 @@ run -s tests/regression.gd
 run -s tests/systems.gd
 run -s tests/beginning.gd
 run -s tests/battle.gd
+run -s tests/saga.gd
+run --fixed-fps 30 -s tests/scenes.gd
 run -s tests/scrolls.gd
 run -s tests/life.gd
 run -s tests/estate.gd

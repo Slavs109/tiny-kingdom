@@ -105,6 +105,8 @@ func valid(d) -> bool:
 			return false
 	if d.world.has("pets") and not Campaign.Pets.valid(d.world.pets):
 		return false
+	if d.world.has("saga") and not Campaign.Saga.valid(d.world.saga): return false
+	if d.world.has("trial") and not (d.world.trial is int and d.world.trial in [0,1,2]): return false
 	for child in d.court.state.heirs+d.court.state.claims:
 		if not child is Dictionary or not structure(child,{"name":"","age":0}):
 			return false

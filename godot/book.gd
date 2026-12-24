@@ -48,6 +48,9 @@ var hub:=false             # came here through the Kingdom page
 var more:=false
 var wanted:Button          # the button the goal asks for
 var tale_line:Label
+var story_tap:Button
+const TRIALS=[["Story","Enemies are gentle. You are here for the people."],["Fair","The way it was meant."],["Hard","They hit like they mean it."]]
+var trial:=1
 var joystick:Panel
 var knob:Panel
 var act_ring:Panel
@@ -102,6 +105,10 @@ func _process(dt):
 	note_time-=dt
 	note.modulate.a=clampf(note_time*3,0,1)
 	done_time-=dt
+	if page=="Scene" and is_instance_valid(act_words) and act_words.visible_ratio<1.0:
+		act_seen+=get_process_delta_time()*46.0
+		act_words.visible_ratio=minf(1.0,act_seen/maxf(1.0,act_words.text.length()))
+		if act_words.visible_ratio>=1.0: scene_answers()
 	if is_instance_valid(wanted):
 		wanted.modulate=Color.WHITE*(1.12+0.22*sin(Time.get_ticks_msec()*0.006))
 		wanted.modulate.a=1.0
@@ -255,12 +262,13 @@ func back():
 		return
 	var pages={"Site":"Build","Hero":"Heroes","Heroes":"Company","Hunt":"Company","Army":"Company",
 		"People":"Court","Record":"People","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
-		"Quests":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
+		"Quests":"Journal","Saga":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
 		"Settings":"Pause" if c else "Start","Saves":"Pause" if c else "Start","Create":"Start",
 		"Romance":"Kingdom","Animal":"Herd","Crop":"Fields","Stats":"Ruler","Deeds":"Board","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
 	if page=="Tale":
 		game.end_tale()
 		return
+	if page=="Scene": return
 	if page=="Date":
 		if game.stage.date.has("done"): game.end_date()
 		return
@@ -327,6 +335,9 @@ func show_page(to:String, redraw:=false):
 	if to=="Date":
 		date_screen()
 		return
+	if to=="Scene":
+		scene_screen()
+		return
 	if to=="Start":
 		start_screen()
 		return
@@ -351,7 +362,7 @@ func show_page(to:String, redraw:=false):
 	fixed(ribbon,394,10,492,111)
 	var title: String={"Record":"Townfolk","Dante":"Companions","Create":"A new reign","Saves":"The royal archive","Site":kind,
 		"Hero":"Hero record","Realm":"Royal audience","Atlas":"The known world","Hunt":"Hero duels","Gear":"Equipment",
-		"Build":"The builders","Kingdom":"Your kingdom","Ruler":"You","Herd":"The farm","Fields":"The farm","Goods":"The stores","Board":"Notice board","Crop":"Sow a field","Deeds":"What you did","Stats":"Your talents","Import":"Old kingdom","Leave":"Return to title?"}.get(to,to)
+		"Build":"The builders","Kingdom":"Your kingdom","Ruler":"You","Herd":"The farm","Fields":"The farm","Goods":"The stores","Board":"Notice board","Crop":"Sow a field","Deeds":"What you did","Stats":"Your talents","Import":"Old kingdom","Leave":"Return to title?","Saga":"Your story"}.get(to,to)
 	var heading_label=label(ui,title,39,PAPER,true)
 	typography(heading_label,39,true,PAPER,5)
 	fixed(heading_label,406,24,468,74)
@@ -424,6 +435,7 @@ func start_new():
 	if not game.archive.save(fresh,slot):
 		toast(game.archive.message)
 		return
+	fresh.world["trial"]=trial
 	game.enter(fresh)
 	if mode==0 and (not game.testing or game.opening):
 		game.begin_tale()
@@ -441,6 +453,135 @@ func tale_screen():
 	fixed(tale_line,60,632,1160,62)
 	typography(tale_line,33,true,PAPER,6)
 	bar("Skip",func():game.end_tale(),1132,20,124,58)
+
+## ---- the long story: a painted screen, somebody talking, and now and then a choice
+const Tableau=preload("res://tableau.gd")
+const Saga=preload("res://saga.gd")
+var act_:={}               # the scene being told
+var act_id:=""
+var act_n:=0
+var act_words:Label
+var act_seen:=0.0
+var act_stage
+var act_answer:={}          # what was chosen, once it was
+
+func tell_scene(id:String):
+	act_id=id
+	act_=Saga.scene(c,id)
+	act_n=0
+	act_answer={}
+	print("TK_SCENE ",id)
+	show_page("Scene")
+
+func scene_face(who:String) -> Texture2D:
+	if who=="me": return art.ruler(c)
+	if who=="maren" and act_id=="ember1": return art.outfit(1,"Patched shirt")
+	if who=="dante": return art.dog("Idle",0.0 if act_id.begins_with("ember") else 3.0)
+	return art.frame(int(Saga.WHO[who][1].substr(1)))
+
+func scene_screen():
+	var side: Vector2=game.stage.margin+Vector2(4,4)
+	act_stage=Tableau.new()
+	act_stage.land=art.backdrop(act_.land)
+	act_stage.part=0.5
+	act_stage.lift=side.y+196
+	act_stage.fx=act_.get("fx","")
+	act_stage.night=act_.get("night",false)
+	act_stage.warm=act_.get("warm",false)
+	act_stage.enter=0.0
+	for q in act_.cast: act_stage.cast.append([scene_face(q[0]),q[1],q[2],float(q[3])])
+	act_stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(act_stage)
+	act_stage.position=-side
+	act_stage.size=Vector2(1280,720)+side*2
+	var all:=Button.new()
+	all.flat=true
+	all.focus_mode=Control.FOCUS_NONE
+	for state in ["normal","pressed","hover","focus"]: all.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	ui.add_child(all)
+	fixed(all,-600,-300,2480,1320)
+	all.pressed.connect(scene_next)
+	menu_buttons["Next"]=all
+	scene_words()
+
+## One line of the scene. It writes itself out; a tap finishes it, the next tap goes on.
+func scene_words():
+	for old in ui.get_children():
+		if old.has_meta("words"):
+			old.hide()
+			old.queue_free()
+	var said: Array=act_.say[act_n] if act_answer.is_empty() else [act_answer.who,act_answer.words]
+	var who: String=said[0]
+	act_stage.speaker=-1
+	for i in act_.cast.size():
+		if act_.cast[i][0]==who: act_stage.speaker=i
+	var box:=Panel.new()
+	box.set_meta("words",true)
+	box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	box.add_theme_stylebox_override("panel",leather(Color(0.17,0.10,0.20,0.95),GOLD,24))
+	ui.add_child(box)
+	fixed(box,60,512,1160,190)
+	if who!="":
+		var frame_:=Panel.new()
+		frame_.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		frame_.add_theme_stylebox_override("panel",leather(Color("f3dba6"),GOLD,20))
+		box.add_child(frame_)
+		fixed(frame_,18,18,150,154)
+		fixed(picture(frame_,scene_face(who),0),8,8,134,138)
+		var called: Label=fixed(label(box,c.court.state.name if who=="me" else Saga.WHO[who][0],26,Color("ffd98a"),true),190,12,900,36)
+		typography(called,26,true,Color("ffd98a"),4)
+		called.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	act_words=label(box,said[1],27,PAPER,false,true)
+	Pages.put(self,act_words,190 if who!="" else 50,48 if who!="" else 24,940 if who!="" else 1060,132 if who!="" else 144)
+	act_words.vertical_alignment=VERTICAL_ALIGNMENT_TOP if who!="" else VERTICAL_ALIGNMENT_CENTER
+	act_words.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if who!="" else HORIZONTAL_ALIGNMENT_CENTER
+	act_words.visible_ratio=0.0
+	act_seen=0.0
+	if who!="": game.sound.cue("tap",0.35)
+
+func scene_next():
+	if act_words.visible_ratio<1.0:
+		act_words.visible_ratio=1.0
+		scene_answers()
+		return
+	if not act_answer.is_empty():
+		scene_over()
+	elif act_n<act_.say.size()-1:
+		act_n+=1
+		scene_words()
+	elif act_.answers.is_empty(): scene_over()
+
+func scene_answers():
+	if act_n<act_.say.size()-1 or not act_answer.is_empty() or act_.answers.is_empty() or menu_buttons.has("Answer 0"): return
+	var n: int=act_.answers.size()
+	for i in n:
+		var a: Array=act_.answers[i]
+		var ok: bool=Saga.affords(c,a[1])
+		var b:=button(ui,a[0],func():
+			if not Saga.affords(c,a[1]):
+				toast(Saga.missing(c) if a[1].get("locked",false) else "You cannot afford that")
+				return
+			for old in ui.get_children():
+				if old.has_meta("choice"):
+					old.hide()
+					old.queue_free()
+			act_answer={"what":a[1],"who":a[2],"words":a[3]}
+			game.sound.cue("achievement",0.5)
+			scene_words(),TEAL if i==0 else (DARK if i==1 else RED))
+		menu_buttons["Answer %d"%i]=b
+		b.set_meta("choice",true)
+		b.modulate=Color.WHITE if ok else Color(0.72,0.7,0.75)
+		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size",23 if n<3 else 21)
+		fixed(b,60+i*(1160.0+12)/n,430,(1160.0-12*(n-1))/n,72)
+
+func scene_over():
+	var id:=act_id
+	var next:="again" if act_.get("again",false) else Saga.close(c,id,act_answer.get("what",{}))
+	act_={}
+	act_id=""
+	c.refill()
+	game.scene_done(id,next)
 
 func field(parent:Control,text:String,hint:String,length:int,callback:Callable):
 	var edit:=LineEdit.new()
@@ -468,6 +609,12 @@ func create():
 		link("Archive a world first","Saves",8)
 	else:
 		button(rows,"Begin",start_new,RED,4,0,82)
+	var hard=line()
+	for i in 3:
+		button(hard,TRIALS[i][0],func():
+			trial=i
+			refresh(),RED if trial==i else TEAL,-1,0,56)
+	prose("Fights: "+TRIALS[trial][1])
 	button(rows,"Fewer options" if more else "More options",func():
 		more=not more
 		refresh(),DARK,-1,0,56)
@@ -603,7 +750,7 @@ func battle_hud():
 			bar(skill[0],order.bind("Pet Dante" if i==0 else "Pet friend"),20+i*196,116,186,62,art.frame(Pets.KINDS[team[i]].art),TEAL)
 	bar("Retreat",order.bind("Retreat"),1010,16,154,58,-1,Color(0.36,0.17,0.2,0.92)).add_theme_font_size_override("font_size",22)
 	for f in c.battle.fighters:
-		if f.role=="boss":
+		if f.role in ["boss","nemesis"]:
 			meter(f.name,400,102,560,26,Color("f2604c"))
 			break
 	chain_seen=0
@@ -625,7 +772,7 @@ func battle_update():
 	if pads.has("dodge"): pads.dodge.modulate.a=0.45 if b.roll>0 else 1.0
 	if pads.has("guard"): pads.guard.modulate=Color(1.35,1.35,1.5) if b.guarding else Color.WHITE
 	for f in b.fighters:
-		if f.role=="boss": fill(f.name,f.hp,f.max)
+		if f.role in ["boss","nemesis"]: fill(f.name,f.hp,f.max)
 	if is_instance_valid(chain_text):
 		var n: int=me.get("chain",0) if b.time-me.get("chained",-9.0)<2.2 else 0
 		if n!=chain_seen:
@@ -936,6 +1083,7 @@ func show_goal():
 	var cheer:=done_time>0
 	var text: String="Done!" if cheer else g.get("text","")
 	badge.visible=text!=""
+	if is_instance_valid(story_tap): story_tap.visible=g.get("story",false) and not cheer
 	game.stage.guide={} if cheer or not c.world.tutor else g
 	var aim=menu_buttons.get(g.get("tab","")) if c.world.tutor and not cheer else null
 	if is_instance_valid(wanted) and wanted!=aim: wanted.modulate=Color.WHITE
@@ -951,6 +1099,13 @@ func show_goal():
 	var right:=938.0 if menu_buttons.has("Clock") else 1180.0
 	fixed(badge,clampf(640-wide/2,left+12,maxf(left+12,right-12-wide)),16,wide,56)
 	fixed(badge_text,22,4,a+2,46)
+	if g.get("story",false) and not cheer:          # a tap on it opens the story
+		if not is_instance_valid(story_tap) or story_tap.get_parent()!=ui:
+			story_tap=button(ui,"Your story",show_page.bind("Saga"),TEAL,-1,int(wide),56)
+			story_tap.self_modulate.a=0.0
+			for state in ["normal","pressed","hover"]: story_tap.add_theme_color_override("font_"+state+"_color",Color(0,0,0,0))
+			story_tap.add_theme_constant_override("outline_size",0)
+		fixed(story_tap,badge.position.x,16,wide,56)
 	fixed(badge_count,22+a+14,4,b,46)
 	badge_text.add_theme_color_override("font_color",Color("9ff0b8") if cheer else PAPER)
 	badge_fill.visible=need>0
@@ -973,6 +1128,8 @@ func goal() -> Dictionary:
 		if waiting(): return {"id":"petition","text":"Someone wants a word at court","tab":"Kingdom"}
 		if c.world.won==0 and c.world.tutor and t.level("Farm")>0 and c.world.mode=="Kingdom":
 			return {"id":"world","text":"See what lies beyond the valley","tab":"World","step":true}
+		var tale: String=Saga.goal(c)
+		if tale!="": return {"id":"saga"+str(Saga.chapter(c))+str(Saga.embers(c)),"text":tale,"story":true}
 		return {}
 	var busy: Array=t.projects.map(func(q):return q.kind)
 	if t.level("House")==0 and not "House" in busy:
@@ -1070,6 +1227,14 @@ func preferences():
 			c.world.tutor=game.tutorial
 		game.settings(true)
 		refresh(),TEAL)
+	if c and not c.battle.active:
+		heading("Fights")
+		var hard=line()
+		for i in 3:
+			button(hard,TRIALS[i][0],func():
+				c.world["trial"]=i
+				refresh(),RED if c.world.get("trial",1)==i else TEAL)
+		prose(TRIALS[c.world.get("trial",1)][1])
 	link("Credits and licenses","Credits",8)
 
 func saves():
@@ -1830,7 +1995,7 @@ func start_fight(mission:String, here:bool):
 				"ruler": f.at=c.player.pos
 				"dog": f.at=c.player.dog
 				"pet": f.at=stage.second
-				"foe","boss":
+				"foe","boss","nemesis":
 					f.at=c.battle.post(i)
 					i+=1
 			f.at.y=clampf(f.at.y,c.battle.TOP,c.battle.LOW)

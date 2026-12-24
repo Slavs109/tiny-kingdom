@@ -224,10 +224,10 @@ func update_audio():
 			song="winter"
 		if c.world.regions[c.world.place].biome=="Blight":
 			song="ink"
-		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale","Date","Romance"]:
+		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale","Date","Romance","Scene","Saga"]:
 			song="story"
 		if c.battle.active or c.combat.active:
-			song="battle" if c.battle.kind!="Boss" else "boss"
+			song="battle" if not c.battle.kind in ["Boss","Ember","Nemesis"] else "boss"
 		if c.town.weather in ["Rain","Thunder"]:
 			ambient="rain"
 	sound.scene(song,ambient)
@@ -320,7 +320,11 @@ func _process(delta):
 					stepped=beat
 					sound.cue(stage.surface(c.player.pos),0.55)
 					stage.tread()
-		if autosave>45:
+		listen-=delta
+		if listen<=0:
+			listen=0.6
+			story()
+		if autosave>45 and book.page=="":
 			store_game()
 		book.hud_update()
 	stage.speed=speed
@@ -587,6 +591,60 @@ func after_battle():
 		stage.perform("Celebrating" if won else "Sad","",2.0,c.player.pos)
 	notice()
 	store_game()
+
+## ---- the long story breaks in when nothing else is going on
+var listen:=3.0
+var telling:=true
+func story():
+	if (testing and not opening) or not telling or book.page!="" or c.battle.active or c.combat.active or stage.linger or not stage.passing.is_empty(): return
+	if not stage.parlor.is_empty() or not stage.date.is_empty() or not stage.tale.is_empty() or doing!="" or not fingers.is_empty() or active_stick: return
+	if last_input<2.0: return          # never under somebody's thumb
+	var id: String=book.Saga.due(c)
+	if id!="": tell(id)
+
+func tell(id:String):
+	stage.passage(func(): book.tell_scene(id))
+
+## An old memory, looked at again. It changes nothing.
+func remember(n:int):
+	stage.passage(func():
+		book.tell_scene("ember%d"%n)
+		book.act_.answers=[]
+		book.act_["again"]=true)
+
+func scene_done(id:String, next:String):
+	if next=="again":
+		stage.passage(func(): book.show_page("Saga"))
+		return
+	if next!="":
+		stage.passage(func():
+			book.show_page("")
+			book.start_fight("Ember" if next=="queen" else "Nemesis",false))
+		return
+	stage.passage(func():
+		if id in ["queen_lost","epilogue"] and c.world.place!=0:
+			c.travel(0)
+			enter_place()
+		book.show_page("")
+		notice()
+		update_audio()
+		store_game())
+
+## The last road. Nobody takes it by accident.
+func walk_to_pass():
+	if not book.Saga.ready(c) or c.battle.active: return
+	stage.passage(func():
+		book.Saga.open_pass(c)
+		enter_place()
+		book.tell_scene("pass"),"Ember Pass")
+
+func enter_place():
+	stage.inside=false
+	stage.home_view()
+	trail.clear()
+	destination=c.player.pos
+	pending=""
+	doing=""
 
 ## Things worth stopping for: a roof finished, a new title, a pet that grew or followed you home.
 func notice():

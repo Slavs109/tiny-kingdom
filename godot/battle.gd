@@ -43,6 +43,14 @@ const STYLE={16:["pounce",0.46,1.05,1.25],17:["cut",0.42,1.0,1.0],18:["slam",0.8
 ## Three blows in a row: [weight, whole length, moment it lands]
 const COMBO=[[0.55,0.30,0.11],[0.62,0.30,0.11],[1.25,0.46,0.17]]
 
+## Who keeps the last chamber: [name, picture, how he fights]
+const WARDENS={"Village":["Big Bertram",46,"brute"],"Cave":["Grumble",18,"brute"],"Ruins":["The Dust Abbot",44,"caster"],"Dungeon":["The Jailer",21,"brute"],"Lost temple":["The Stone Choir",22,"caster"],
+	"Old keep":["Sir Hollow",17,"brute"],"Dragon lair":["Smolder",19,"fire"],"Buried vault":["The Last Clerk",44,"caster"],"Fey court":["The Moth King",47,"caster"],"Sunken city":["Drowned Tom",18,"brute"]}
+const BRUTE=[["slam",0.88,1.2,1.9],["rush",0.72,1.1,1.5],["quake",1.05,1.1,2.2]]
+const DUEL=[["cut",0.44,1.0,0.95],["rush",0.42,1.0,1.1],["cleave",0.66,1.4,1.4]]
+const Saga=preload("res://saga.gd")
+var risen:=0          # bones called up during this step
+
 func spawn(side:int, title:String, art:int, hp:int, hit:int, reach:int, speed:int, role:String, index:int=-1):
 	var n:=0
 	for f in fighters:
@@ -91,16 +99,17 @@ func begin(c, mission:String, rival:int=-1):
 	terrain=region.biome
 	var blade: int=c.GEAR[c.player.gear[0]][0]
 	spawn(0,c.court.state.name,c.court.state.portrait,c.player.hp,13+blade+c.player.level*2+c.Estate.stat(c,"might")*2+(2 if Pets.has(c,"Ash") else 0),78,150,"ruler")
+	var alone: bool=mission=="Nemesis"          # a duel is a duel; only Dante never listens
 	if c.player.loyalty>=30:
 		var stats:=Pets.fighter(c,"Dante")
 		spawn(0,"Dante",2,stats[0],stats[1],54,160+7*c.Estate.pet_stat(c,"Dante","speed"),"dog")
 	for name in Pets.party(c):
-		if name!="Dante":
+		if name!="Dante" and not alone:
 			var stats:=Pets.fighter(c,name)
 			spawn(0,name,Pets.KINDS[name].art,stats[0],stats[1],64,140+7*c.Estate.pet_stat(c,name,"speed"),"pet")
 	for i in c.heroes.roster.size():
 		var h: Dictionary=c.heroes.roster[i]
-		if not h.party or h.fate!="Active" or h.hp<=0:
+		if not h.party or h.fate!="Active" or h.hp<=0 or alone:
 			continue
 		var art: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":39,"Warrior":40,"Alchemist":7}.get(h["class"],12)
 		var gear: int=5+4*h.get("tier",0) if h.weapon!="Training weapon" and h.get("durability",100)>0 else 0
@@ -109,7 +118,7 @@ func begin(c, mission:String, rival:int=-1):
 		if ally.pact=="Alliance" and ally.army>8 and mission in ["Siege","Civil war"]:
 			spawn(0,ally.name,41,68,14,88,95,"support")
 	var deployed:=0
-	for unit in c.world.army:
+	for unit in (c.world.army if not alone else {}):
 		var stats: Array=c.UNITS[unit]
 		for i in ceili(c.world.army[unit]/5.0):
 			if deployed>=12:
@@ -128,12 +137,19 @@ func begin(c, mission:String, rival:int=-1):
 			fighter.at.x=288-ranks/4*49 if fighter.reach<100 else 96
 		fighter.at.y=TOP+10+lane*38
 		ranks+=1
-	if c.town.level("Watchtower") and c.world.place==0:
+	if c.town.level("Watchtower") and c.world.place==0 and not alone:
 		spawn(0,"Watch",13,70,12,435,0,"tower")
 	if mission=="Civil war":
 		spawn(1,"Claimant",39,135,15,92,93,"claimant")
 		for i in clampi(c.realms.army/10+2,2,7):
 			spawn(1,"Rebel",[41,13,40][i%3],47,11,240 if i%3==1 else 72,81,"rebel")
+	elif mission=="Nemesis":
+		var strong:=Saga.challenger(c)
+		spawn(1,Saga.FOE,45,strong[0],strong[1],78,128,"nemesis")
+		fighters.back()["learned"]=Saga.st(c).learned.duplicate()
+	elif mission=="Ember":
+		var beside: int=fighters.size()
+		spawn(1,"Cinder Queen",19,roundi((390+28*beside)*(1.0-0.08*mini(5,Saga.st(c).tries))),24,245,65,"boss")
 	elif mission=="Siege":
 		var r: Dictionary=c.realms.realms[rival]
 		for i in clampi(ceili(r.army/4.0),1,12):
@@ -146,11 +162,45 @@ func begin(c, mission:String, rival:int=-1):
 		for i in count:
 			var enemy: int=region.enemy if c.world.place else 0
 			if boss and i==0:
-				spawn(1,"Cinder Queen",19,220+25*difficulty,24,245,65,"boss")
+				var w: Array=WARDENS.get(region.site,WARDENS.Dungeon)
+				spawn(1,w[0],w[1],roundi((220+25*difficulty)*(1.35 if w[2]=="brute" else 1.0)),22 if w[2]!="caster" else 15,100 if w[2]=="brute" else 245,74 if w[2]=="brute" else 65,"boss")
+				fighters.back()["mind"]=w[2]
 			else:
 				var art: int=[16,17,18,20,21,22,23,46][(enemy+i)%8]
 				spawn(1,"Raider",art,53+8*difficulty,9+difficulty,190 if art==22 else 65,99,"foe")
+	# Enemies grow with you, a little slower than you do, and as hard as you asked for.
+	var trial: int=c.world.get("trial",1)
+	var tall:=1.0+0.045*clampi(c.player.level-2,0,24)
+	for f in fighters:
+		if f.side==1:
+			f.hp=maxi(1,roundi(f.hp*tall*[0.72,1.0,1.3][trial]))
+			f.max=f.hp
+			f.hit=maxi(1,roundi(f.hit*(1.0+(tall-1.0)*0.5)*[0.6,1.0,1.25][trial]))
 	sound="march"
+
+## Remembered for the next time Corvin comes round.
+func habit(what:String):
+	var h: Dictionary=fighters[0].get("habit",{})
+	h[what]=h.get(what,0)+1
+	fighters[0]["habit"]=h
+
+func knows(f:Dictionary, what:String) -> bool:
+	return what in f.get("learned",[])
+
+## The next move of somebody who thinks about it.
+func planned(f:Dictionary) -> Array:
+	var n: int=f.get("turns",0)
+	if f.role=="nemesis":
+		var move: Array=DUEL[[0,1,0,2,1][n%5]].duplicate()
+		if knows(f,"guard") and n%2==0: move[1]+=0.26        # he waits for your shield to come down
+		if knows(f,"dodge") and n%3==0: move[3]=0.36
+		if f.hp<f.max/2: move[3]*=0.8
+		return move
+	if f.get("mind","")=="brute" or (f.role=="boss" and f.reach<=100):
+		var move: Array=BRUTE[n%3].duplicate()
+		if f.hp<f.max/2: move[3]*=0.75
+		return move
+	return []
 
 func command(c, action:String) -> bool:
 	if not active:
@@ -163,6 +213,7 @@ func command(c, action:String) -> bool:
 				return false
 			c.town.stock.mana-=star_cost(c)
 			cooldown=4
+			habit("stars")
 			for f in fighters:
 				if f.side==1 and f.hp>0:
 					missiles.append({"from":Vector2(f.at.x-150-f.id%3*30,40-f.id%4*70),"to":f.id,"damage":35 if "Starfall" in c.player.skills else 18,"magic":true,"star":true})
@@ -204,6 +255,7 @@ func command(c, action:String) -> bool:
 	return true
 
 func star_cost(c) -> int:
+	if c.world.get("saga",{}).get("ending","")=="wear": return 2       # the crown lends a hand
 	return 6 if Pets.has(c,"Cinder") else 10
 
 func pet_ready(c, name:String) -> bool:
@@ -293,7 +345,7 @@ func wound(f:Dictionary, amount:int, way:=Vector2.ZERO, heavy:=false):
 	events.append(["hit",f.at,amount,f.side,heavy or f.hp==0,way,f.id])
 	if f.speed>0:
 		f["knock"]=f.get("knock",Vector2.ZERO)+way*(330.0 if f.hp==0 else (250.0 if heavy else 95.0))*(0.22 if f.role=="boss" else 1.0)
-		if heavy and f.role!="boss" and f.hp>0:
+		if heavy and f.role!="boss" and f.hp>0 and not (f.role=="nemesis" and f.has("blow")):     # Corvin does not lose his footing in mid-swing
 			f["stun"]=maxf(f.get("stun",0.0),0.42 if f.role!="ruler" else 0.2)
 			drop(f)
 	if f.hp==0:
@@ -314,9 +366,11 @@ func drop(f:Dictionary):
 func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
 	if roll>0.5:
 		events.append(["miss",f.at])
+		habit("dodge")
 		rouse(f,10)
 		return false
 	if guarding and f.get("stun",0.0)<=0:
+		habit("guard")
 		if guard_time<PARRY:
 			events.append(["parry",f.at+Vector2(26*f.get("face",1.0),0)])
 			rouse(f,25)
@@ -384,6 +438,10 @@ func step(c, dt:float):
 		if f.speed>0:
 			# Nobody is knocked out of the picture, or in under the player's thumbs.
 			f.at=f.at.clamp(Vector2(minf(stood,LEFT),TOP),Vector2(maxf(stood,RIGHT),LOW))
+	while risen>0:
+		risen-=1
+		spawn(1,"Risen",17,38,8,65,99,"foe")
+		events.append(["cast",fighters.back().at])
 	for code in summons:
 		spawn(0,"Familiar",code,35,8,64,128,"summon")
 	fly(dt)
@@ -420,7 +478,10 @@ func fly(dt:float):
 						if turned and shooter!=null and shooter.hp>0:      # caught in time, it goes back where it came from
 							missiles.append({"from":end,"to":shooter.id,"damage":m.damage,"magic":m.magic,"start":end,"by":foe.id})
 					else:
-						wound(foe,m.damage,way,m.get("star",false))
+						if m.get("star",false) and knows(foe,"stars"):
+							events.append(["block",foe.at])
+							wound(foe,maxi(1,m.damage/2),way)
+						else: wound(foe,m.damage,way,m.get("star",false))
 				break
 		if gone:
 			missiles.remove_at(i)
@@ -490,6 +551,7 @@ func think(c, f:Dictionary, dt:float, summons:Array) -> Vector2:
 				command(c,"Dodge")
 				return Vector2.ZERO
 	var style: Array=STYLE.get(f.art,[]) if f.side==1 and f.reach<=100 else []
+	if f.role in ["boss","nemesis"]: style=planned(f)
 	var arm: float=f.reach+(80.0 if style and style[0] in ["pounce","rush"] else 0.0)
 	var stays: bool=f.speed<=0 or (order=="Hold" and f.side==0) or (order=="Move" and f.role=="ruler")
 	if best>arm:
@@ -641,10 +703,18 @@ func attack(c, f:Dictionary, near:Dictionary, style:Array, summons:Array):
 			f["len"]=style[1]+0.34
 			f.delay=style[3]
 			power=roundi(power*style[2])
+			f["turns"]=int(f.get("turns",0))+1
+			var broad:=1.3 if f.role=="boss" else 1.0
 			if style[0]=="slam":
-				f["zones"]=[[near.at,92.0]]
+				f["zones"]=[[near.at,92.0*broad]]
+			elif style[0]=="quake":           # three steps of broken ground, straight at you
+				var line: Vector2=(near.at-f.at).normalized()
+				f["zones"]=[]
+				for i in 3:
+					var z: Vector2=f.at+line*(90.0+i*135.0)
+					f.zones.append([Vector2(clampf(z.x,80,1180),clampf(z.y,TOP,LOW)),78.0])
 		elif f.role=="boss":
-			power=queen(f,near,power)
+			power=queen(f,near,power) if f.get("mind","fire")!="caster" else conjurer(f,near,power)
 		elif f.reach>100:
 			f["wind"]=0.42
 			f["len"]=0.72
@@ -687,6 +757,31 @@ func queen(f:Dictionary, near:Dictionary, power:int) -> int:
 		f["zones"]=[[near.at,82.0],[Vector2(clampf(near.at.x-190,90,1190),TOP+30+(n*37)%90),74.0],[Vector2(clampf(near.at.x+170,90,1190),TOP+20+(n*61)%90),74.0]]
 		if angry: f.zones.append([Vector2(clampf(near.at.x+20,90,1190),LOW-(n*29)%60),70.0])
 		f.delay=2.1
+	return power
+
+## Those who fight with their sleeves: bolts by threes, falling fire, old bones, and never where you just hit them.
+func conjurer(f:Dictionary, near:Dictionary, power:int) -> int:
+	var n: int=f.get("turns",0)
+	f["turns"]=n+1
+	f.delay=1.7 if f.hp>f.max/2 else 1.35
+	f["style"]="volley"
+	f["wind"]=0.55
+	f["len"]=0.95
+	if f.at.distance_to(near.at)<135 and n-f.get("blinked",-9)>1:
+		f["blinked"]=n
+		events.append(["cast",f.at])
+		f.at=Vector2(clampf(near.at.x+(330 if near.at.x<560 else -330),LEFT+40,RIGHT),TOP+20+(n*41)%100)
+		events.append(["cast",f.at])
+	if n%4==1:
+		f["style"]="rain"
+		f["wind"]=1.0
+		f["len"]=1.35
+		f["zones"]=[]
+		for i in 4:
+			f.zones.append([Vector2(clampf(near.at.x+[0,-165,165,0][i],90,1190),clampf(near.at.y+[0,-30,34,70][i],TOP,LOW)),70.0])
+		f.delay=2.1
+	elif n%4==2 and fighters.filter(func(q):return q.side==1 and q.hp>0).size()<4:
+		risen+=1
 	return power
 
 func hero_skill(c, f:Dictionary, near:Dictionary, summons:Array, power:int) -> int:
@@ -761,7 +856,11 @@ func land(c, f:Dictionary):
 		if f.reach>100:
 			sound="spell" if f.type=="Magic" else "arrow"
 			var from: Vector2=f.at-Vector2(-30*f.get("face",1.0),42 if f.role!="boss" else 120)
-			missiles.append({"from":from,"to":foe.id,"damage":blow[1],"magic":f.type=="Magic","start":from,"by":f.id})
+			if f.get("style","")=="volley":
+				for i in 3:
+					var hand: Vector2=from+Vector2(-signf(way.x)*i*95,-26+i*26)
+					missiles.append({"from":hand,"to":foe.id,"damage":maxi(1,roundi(blow[1]*0.38)),"magic":true,"start":hand,"by":f.id})
+			else: missiles.append({"from":from,"to":foe.id,"damage":blow[1],"magic":f.type=="Magic","start":from,"by":f.id})
 		elif way==Vector2.ZERO or f.at.distance_to(foe.at)<f.reach+44:      # still there? Then it lands.
 			if foe.role=="ruler": reach_ruler(foe,f,blow[1],way,f.get("style","")=="cleave")
 			else: wound(foe,blow[1],way,f.name in ["Cavalry","Knights"] and int(time*2)%3==0)
@@ -780,6 +879,12 @@ func cleave(c, f:Dictionary, power:int):
 		var there: bool=(gap*Vector2(1,1.6)).length()<175+more if style=="whirl" else ahead>-24 and ahead<(104.0 if style!="spin" else 126.0)+more and absf(gap.y)<50+more
 		if not there: continue
 		caught+=1
+		if style=="spin":
+			habit("combo")
+			if knows(foe,"combo") and not foe.has("blow") and foe.stun<=0 and int(f.habit.combo)%2==1:
+				events.append(["block",foe.at])
+				wound(foe,maxi(1,power/3),Vector2(f.get("face",1.0),0))
+				continue
 		wound(foe,power,Vector2(signf(gap.x) if style=="whirl" else f.get("face",1.0),0),style in ["spin","whirl"])
 		if style!="whirl": rouse(f,7)
 	if caught:
@@ -837,6 +942,10 @@ func finish(c, won:bool):
 		if won:
 			realm.land-=1
 			c.realms.land+=1
+	var prize:=0
+	if won: prize=25 if kind=="Nemesis" else 35+5*(c.world.place/4)
+	if kind in ["Nemesis","Ember"]:
+		Saga.fought(c,kind,won,fighters[0].get("habit",{}))
 	if won:
 		c.world.won+=1
 		c.world.army_xp+=1
@@ -851,7 +960,7 @@ func finish(c, won:bool):
 		var here: String=c.world.regions[c.world.place].biome
 		if c.world.place!=0 and kind in ["Explore","Boss"] and Pets.FOUND.has(here) and Pets.meet(c,Pets.FOUND[here]):
 			c.world["found"]=Pets.FOUND[here]
-		c.town.gold+=35
+		c.town.gold+=prize
 		c.town.stock.leather+=2
 		if kind in ["Explore","Boss"]:
 			var r: Dictionary=c.world.regions[c.world.place]
@@ -863,7 +972,7 @@ func finish(c, won:bool):
 				var item: String="Dragon coat" if "Sunbreaker" in c.player.items else "Sunbreaker"
 				if not item in c.player.items:
 					c.player.items.append(item)
-				c.world.legends.append(c.court.state.name+" defeated the Cinder Queen at "+r.title+".")
-	result=("Victory!  +35 gold, +45 XP" if won else "Retreat to safety")+"   •   %d fallen"%losses
+				c.world.legends.append(c.court.state.name+" took an ember from "+WARDENS.get(r.site,WARDENS.Dungeon)[0]+" at "+r.title+".")
+	result=("Victory!  +%d gold, +45 XP"%prize if won else "Retreat to safety")+"   •   %d fallen"%losses
 	sound="victory" if won else "defeat"
-	c.town.record(kind+" · "+result)
+	c.town.record({"Nemesis":"A duel with "+Saga.FOE,"Ember":"Ember Pass"}.get(kind,kind)+" · "+result)

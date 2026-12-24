@@ -327,6 +327,7 @@ func start():
 	expect(w.book.page=="Create","Create")
 	w.book.number="421"
 	w.opening=true
+	w.telling=false      # the long story has a test of its own: scenes.gd
 	await press("Begin")
 	if w.c==null:
 		expect(false,"Start new game")
