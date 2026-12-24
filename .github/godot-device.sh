@@ -110,7 +110,7 @@ step person 640 175 'TK_PAGE Record'
 step talk 636 336 'TK_PAGE Audience'; sleep 6; drawn compact-talk
 step ask 216 529 'TK_TALK mood'; sleep 3; drawn compact-choices
 step reply 320 584 'TK_TALK mood:kind'
-step bye 634 669 'TK_HUD'
+step bye 1052 669 'TK_HUD'
 step company 461 659 'TK_PAGE Company'
 step wilds 640 441 'TK_PAGE Explore'
 step patrol 640 279 'TK_HUD'

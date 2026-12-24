@@ -453,7 +453,7 @@ func _draw():
 	else:
 		draw_wild()
 	draw_marks()
-	if banner_time>0:
+	if banner_time>0 and selected<0:
 		draw_banner()
 	if fade>0:
 		draw_rect(Rect2(-margin-Vector2(20,20),Vector2(1280,720)+margin*2+Vector2(40,40)),Color(0.12,0.06,0.13,smoothstep(0,1,fade)))

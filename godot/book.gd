@@ -952,7 +952,8 @@ func talk_ui(person:Dictionary, options:Array, top:bool):
 		b.clip_text=false
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		var y:=708.0-(rows_-i/per)*(high+8)
-		fixed(b,14+(i%per)*(wide+14),y,wide,high)
+		# The way out is always in the same corner.
+		fixed(b,14+((per-1) if i==all.size()-1 else i%per)*(wide+14),y,wide,high)
 		b.modulate.a=0
 		var tween:=ui.create_tween()
 		tween.tween_interval(0.10+i*0.035)
@@ -969,8 +970,8 @@ func place_bubble(dt:float):
 	var stage=game.stage
 	var head: Vector2=stage.to_screen(stage.town.folk[index].at-Vector2(0,102))+stage.position
 	head=transform.affine_inverse()*head
-	var size_:=bubble.get_combined_minimum_size()
-	bubble.size=size_
+	bubble.size=bubble.get_combined_minimum_size()
+	var size_:=bubble.size          # what it really became; a wrapped line can still make it taller
 	head.x=clampf(head.x,size_.x/2+16,1264-size_.x/2)
 	head.y=clampf(head.y,size_.y+130,470)
 	bubble.pivot_offset=Vector2(size_.x/2,size_.y+20)
