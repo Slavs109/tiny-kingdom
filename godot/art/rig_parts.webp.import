@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bimqkpwe2y8q6"
-path="res://.godot/imported/school.webp-792c2f155a10df02fd844bcec59f6bfa.ctex"
+uid="uid://cicrpslrxex6m"
+path="res://.godot/imported/rig_parts.webp-307b0ddf74a5715bf1956a4c3082e836.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/school.webp"
-dest_files=["res://.godot/imported/school.webp-792c2f155a10df02fd844bcec59f6bfa.ctex"]
+source_file="res://art/rig_parts.webp"
+dest_files=["res://.godot/imported/rig_parts.webp-307b0ddf74a5715bf1956a4c3082e836.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

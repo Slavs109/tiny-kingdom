@@ -40,3 +40,10 @@ Reworked after the first phone test (screenshot: fighters floating over a volcan
 `town_map.gd` now owns what is solid: buildings, trunks, rocks, the pasture fence (gate on the east side), the well, the fire and the river, crossed only by the bridge. `clear()` pushes a body out along the shortest way, `path()` finds a way round on an `AStarGrid2D` that prefers roads, and `settle()` rebuilds both when something is built. Tap-to-walk, villagers and animals all use it. A grown person is `ADULT` (64 map units) and houses, trees, animals and companions are sized against that; side views use the same ratios. Anything that hides the ruler goes see-through. `tests/solid.gd` walks into every building from eight sides, checks every door can be reached and watches a crowd for walls.
 
 Build 2.0.10030 was exported and signed outside CI with a local test key at the owner's request, without an emulator run first. The packed files passed the touch suite on Linux. It is a test build, not a release; the production key is still outstanding.
+
+## Moving parts, one painted style, and touch
+`tools/godot-art/rig.py` cuts 58 painted figures into a body, legs and (30 of them) a weapon arm, patches the body behind the arm and writes `rig_body*.webp`, `rig_parts.webp` and `rig.gd`; `puppet.gd` turns the parts about their joints. These are cut-outs of the existing paintings, not newly painted frames. `homes.py` restores `homes.webp` from the original (an earlier edge clean-up had eaten the pale stone) and assembles the ten flat buildings out of the same painted parts; the bridge is repainted in place. `steps.py` makes the footsteps.
+
+Feel: `world.buzz()` vibrates (Settings has a switch; adds the VIBRATE permission, the only one), `stage.hold` stops the picture for a blink on heavy blows and tool strikes, footsteps follow `theatre.surface()` and the actual foot, and `book.fly()` carries earnings to their counter.
+
+Build 2.0.10040 is arm64 only (40,902,962 bytes), exported and signed locally at the owner's request without an emulator run. Vibration has never been felt on a device by the author.

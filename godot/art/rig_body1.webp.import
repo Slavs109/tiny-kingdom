@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0ntre0r4krb2"
-path="res://.godot/imported/bakery.webp-e84867d83373d389aa9f8e2a54a300f7.ctex"
+uid="uid://dcmrj4csy6fvr"
+path="res://.godot/imported/rig_body1.webp-4cec423dc72ea3ffd4cfae18b66f5dfe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/bakery.webp"
-dest_files=["res://.godot/imported/bakery.webp-e84867d83373d389aa9f8e2a54a300f7.ctex"]
+source_file="res://art/rig_body1.webp"
+dest_files=["res://.godot/imported/rig_body1.webp-4cec423dc72ea3ffd4cfae18b66f5dfe.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

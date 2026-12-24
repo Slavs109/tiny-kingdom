@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3out683fl122"
-path="res://.godot/imported/apothecary.webp-c3f90015c0c94c5073ae308f867e7878.ctex"
+uid="uid://btg46kdxx5auo"
+path="res://.godot/imported/rig_body3.webp-e1e99846b4f1da0ff4de15d60046190a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/apothecary.webp"
-dest_files=["res://.godot/imported/apothecary.webp-c3f90015c0c94c5073ae308f867e7878.ctex"]
+source_file="res://art/rig_body3.webp"
+dest_files=["res://.godot/imported/rig_body3.webp-e1e99846b4f1da0ff4de15d60046190a.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

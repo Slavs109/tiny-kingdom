@@ -101,6 +101,8 @@ func thumbs(c):
 	await finger(1,pad*w.ACT,false)
 	await finger(0,pad*w.STICK,false)
 	await create_timer(2.6).timeout
+	await create_timer(1.2).timeout
+	expect(w.book.owed[2]==0 and w.book.stats[2].text==str(c.town.wood),"The logs reached the counter: %s of %d"%[w.book.stats[2].text,c.town.wood])
 	expect(c.player.gathered==had+1 and w.stick==Vector2.ZERO and not w.active_stick,"Chopped, and both thumbs let go")
 	var wild: Array=[]
 	for t in w.stage.town.trees:

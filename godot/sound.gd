@@ -47,7 +47,7 @@ func _process(dt):
 		if side!=i and v.volume_linear<0.001 and v.playing:
 			v.stop()
 
-func cue(key:String):
+func cue(key:String, loud:=1.0, pitch:=1.0):
 	if DisplayServer.get_name()=="headless":
 		return
 	if not key or levels.Effects<=0:
@@ -55,8 +55,8 @@ func cue(key:String):
 	var v:=pool[next]
 	next=(next+1)%pool.size()
 	v.stream=sample(("sting_" if key in ["victory","defeat"] else "sfx_")+key)
-	v.volume_linear=levels.Effects
-	v.pitch_scale=randf_range(0.96,1.04)
+	v.volume_linear=levels.Effects*loud
+	v.pitch_scale=pitch*(randf_range(0.88,1.13) if key.begins_with("step") else randf_range(0.96,1.04))
 	v.play()
 
 func shutdown():

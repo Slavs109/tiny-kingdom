@@ -24,6 +24,7 @@ var number:=""
 var abundant:=false
 var slot:=0
 var stats:=[]
+var owed:=[0,0,0,0]
 var clock:Control
 var badge:Label
 var joystick:Panel
@@ -405,6 +406,7 @@ func compact(n:int):
 	return str(n) if n<10000 else ("%.1fk"%(n/1000.0) if n<1000000 else "%.1fm"%(n/1000000.0))
 
 func hud():
+	owed=[0,0,0,0]
 	if c.battle.active:
 		meters.clear()
 		var card:=Panel.new()
@@ -463,6 +465,46 @@ func hud():
 	if c.world.place!=0:
 		bar("Explore",show_page.bind("Explore"),1060,168 if game.stage.inside else 100,196,60,7,TEAL)
 	hud_update()
+
+## What you just earned flies up to its counter, and the counter only counts it once it arrives.
+func fly(which:int, from:Vector2, amount:int):
+	if page!="" or which<0 or which>=stats.size() or c.battle.active:
+		return
+	var goal: Control=stats[which]
+	var start: Vector2=transform.affine_inverse()*(from+game.stage.position)
+	var n:=clampi(amount,1,6)
+	var share:=amount
+	for i in n:
+		var part:=ceili(float(share)/(n-i))
+		share-=part
+		owed[which]+=part
+		var pic: TextureRect=picture(ui,art.icon(which),0)
+		fixed(pic,start.x-27,start.y-27,54,54)
+		pic.pivot_offset=Vector2(27,27)
+		pic.scale=Vector2.ZERO
+		var burst:=start+Vector2.from_angle(randf()*TAU)*randf_range(26,62)
+		var end:=goal.position+Vector2(34,goal.size.y/2)
+		var bow:=burst.lerp(end,0.45)+Vector2(randf_range(-150,150),randf_range(-20,90))
+		var t:=pic.create_tween()
+		t.tween_interval(i*0.055)
+		t.tween_property(pic,"scale",Vector2.ONE,0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.parallel().tween_property(pic,"position",burst-Vector2(27,27),0.16).set_ease(Tween.EASE_OUT)
+		t.tween_method(func(k:float):
+			pic.position=burst.lerp(bow,k).lerp(bow.lerp(end,k),k)-Vector2(27,27)
+			pic.scale=Vector2.ONE*(1.0-0.3*k),0.0,1.0,0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_callback(func():
+			owed[which]=maxi(0,owed[which]-part)
+			game.sound.cue("pop",0.5,1.0+0.07*i)
+			game.buzz(9,0.2)
+			bump(goal)
+			pic.queue_free())
+
+func bump(goal:Control):
+	if not is_instance_valid(goal): return
+	goal.pivot_offset=goal.size/2
+	var t:=goal.create_tween()
+	t.tween_property(goal,"scale",Vector2(1.12,1.12),0.05)
+	t.tween_property(goal,"scale",Vector2.ONE,0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func round_(at:Vector2, r:float, color:Color, edge:Color, width:int) -> Panel:
 	var p:=Panel.new()
@@ -545,7 +587,7 @@ func hud_update():
 		for part in [act_ring,act_icon,act_word]:
 			part.modulate.a=1.0 if n else 0.5
 	for i in stats.size():
-		stats[i].text=compact(c.town.get(["gold","food","wood","stone"][i]))
+		stats[i].text=compact(maxi(0,c.town.get(["gold","food","wood","stone"][i])-owed[i]))
 	clock.text="%s   %d   •   %02d:00    %dx"%[c.town.season,c.town.day+1,c.town.hour,game.speed]
 	badge.text="%s   •   %s"%[c.world.regions[c.world.place].title,c.town.weather]
 	if c.town.bare:
@@ -637,6 +679,11 @@ func preferences():
 	button(options,"Joystick • "+("On" if game.joystick else "Off"),func():
 		game.joystick=not game.joystick
 		game.settings(true)
+		refresh(),TEAL)
+	button(options,"Vibration • "+("On" if game.vibration else "Off"),func():
+		game.vibration=not game.vibration
+		game.settings(true)
+		game.buzz(40,0.7)
 		refresh(),TEAL)
 	button(options,"Tips • "+("On" if game.tutorial else "Off"),func():
 		game.tutorial=not game.tutorial

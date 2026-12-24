@@ -16,6 +16,9 @@ var last_input:=0.0
 var pending:=""
 var foot:=0.0
 var joystick:=false
+var vibration:=true
+var buzzed:=0
+var stepped:=0
 var stick:=Vector2.ZERO
 var active_stick:=false
 var tutorial:=true
@@ -70,6 +73,7 @@ func settings(write:bool):
 		cfg.set_value("audio","mix",sound.levels)
 		cfg.set_value("play","low",stage.low)
 		cfg.set_value("play","stick",joystick)
+		cfg.set_value("play","buzz",vibration)
 		cfg.set_value("play","tips",tutorial)
 		if not testing:
 			cfg.save("user://settings.cfg")
@@ -81,8 +85,17 @@ func settings(write:bool):
 					sound.levels[key]=clampf(mix[key],0,1)
 		stage.low=cfg.get_value("play","low",false)==true
 		joystick=cfg.get_value("play","stick",false)==true
+		vibration=cfg.get_value("play","buzz",true)==true
 		tutorial=cfg.get_value("play","tips",true)==true
 	Engine.max_fps=30 if stage.low else 60
+
+## A touch of vibration, never a rattle: at most one every 60 milliseconds.
+func buzz(ms:int, strength:float):
+	var t:=Time.get_ticks_msec()
+	if not vibration or t-buzzed<60:
+		return
+	buzzed=t
+	Input.vibrate_handheld(ms,strength)
 
 func read_settings():
 	settings(false)
@@ -191,9 +204,7 @@ func _process(delta):
 	if c and not frozen:
 		autosave+=delta
 		if c.battle.active:
-			if stage.hold>0:          # a heavy blow stops everything for a blink
-				stage.hold-=delta
-			else:
+			if stage.hold<=0:          # a heavy blow stops everything for a blink
 				tick_bank+=minf(delta,0.25)
 			while tick_bank>=1.0/30:
 				c.battle.step(c,1.0/30)
@@ -228,11 +239,14 @@ func _process(delta):
 			if look_wait<=0:
 				look_wait=0.12
 				near=nearby()
-			if stage.going:
-				foot-=delta
-				if foot<=0:
-					foot=0.31
-					sound.cue("step")
+			if stage.going:            # heard exactly when a foot comes down
+				var beat:=floori(stage.puppet.state.get("ruler",{}).get("beat",0.0)/PI)
+				if c.player.mount:
+					beat=floori(stage.puppet.state.get("mount",{}).get("beat",0.0)/PI*2.0)
+				if beat!=stepped:
+					stepped=beat
+					sound.cue(stage.surface(c.player.pos),0.55)
+					stage.tread()
 		if autosave>45:
 			store_game()
 		book.hud_update()
@@ -442,6 +456,7 @@ func finish_work():
 		for i in 12:
 			stage.bit(at-Vector2(0,30),Vector2(randf_range(-190,190),randf_range(-260,-60)),0.6,"wood",9)
 		sound.cue("crash")
+		buzz(30,0.5)
 		var key:="%d.%d.%d"%[c.world.place,stage.chamber,n]
 		var seen: Array=c.world.get("urns",[])
 		if not key in seen:
@@ -449,12 +464,14 @@ func finish_work():
 			c.world["urns"]=seen
 			c.town.gold+=3
 			stage.rise("+3 gold",at-Vector2(30,60),Color("ffe27a"),30)
+			book.fly(0,at-Vector2(0,30),3)
 			sound.cue("coin")
 		return
 	if what=="fish":
 		what="food"
 	var amount: int=c.gather(what)
 	stage.rise("+%d %s"%[amount,what],spot-Vector2(40,120),Color("fff0b0"),32)
+	book.fly(["gold","food","wood","stone"].find(what),stage.to_screen(spot-Vector2(0,50)) if stage.over() else spot-Vector2(0,50),amount)
 	book.toast("+%d %s   •   +4 XP"%[amount,what])
 	sound.cue({"wood":"wood","stone":"stone","food":"food"}[what])
 	print("TK_GATHER ",what)

@@ -8,7 +8,7 @@ log="$out/session.log"
 apk="$(find dist -name '*.apk' -print -quit)"
 tools="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
 "$tools" dump permissions "$apk" > "$out/permissions.txt"
-if grep -q 'uses-permission:.*android.permission.' "$out/permissions.txt"; then exit 1; fi
+if grep 'uses-permission:.*android.permission.' "$out/permissions.txt" | grep -qv android.permission.VIBRATE; then exit 1; fi
 cleanup() {
   adb logcat -d > "$out/last.log" || true
   adb shell wm size reset

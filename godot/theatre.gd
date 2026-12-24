@@ -240,6 +240,9 @@ func rise(text:String, at:Vector2, color:=PAPER, size:=26):
 	marks.append([text,at,0.0,color,size])
 
 func tick(dt:float, destination:Vector2, frozen:bool):
+	if hold>0:                 # the blow lands: the whole picture catches its breath
+		hold-=dt
+		dt*=0.06
 	elapsed+=dt
 	puppet.tick(dt,elapsed)
 	banner_time=maxf(0,banner_time-dt)
@@ -316,6 +319,26 @@ func around(at:Vector2) -> Vector2:
 	var box:=bounds()
 	return at.clamp(box.position,box.end)
 
+## What is underfoot, by ear.
+func surface(at:Vector2) -> String:
+	if c.world.place:
+		if inside: return "step_stone"
+		var biome: String=c.world.regions[c.world.place].biome
+		return "step_snow" if biome=="Snowlands" else ("step" if biome in ["Desert","Volcano","Blight"] else "step_grass")
+	if town.lift(at)>2.0: return "step_wood"
+	if ((at-Vector2(1280,930))/Vector2(170,86)).length()<1.0 and c.town.buildings.size()>=3: return "step_stone"
+	if c.town.season=="Winter": return "step_snow"
+	return "step" if town.road_near(at,34) else "step_grass"
+
+## A small scuff where the foot came down.
+func tread():
+	if low: return
+	var under:=surface(c.player.pos)
+	if under in ["step_wood","step_stone"]: return
+	var k:=0.62 if over() else 1.0
+	var at: Vector2=c.player.pos+Vector2(-8*facing.get("ruler",1.0),0)*k
+	bit(at,Vector2(-26*facing.get("ruler",1.0),-10)*k,0.32,"dust",(9 if under=="step_grass" else 14)*k)
+
 ## The tool lands: chips fly, the tree shudders.
 func blow():
 	if not game:
@@ -328,6 +351,10 @@ func blow():
 	var at:=target+Vector2(0,-34)
 	for i in 7:
 		bit(at,Vector2(randf_range(-150,150),randf_range(-230,-60)),randf_range(0.35,0.7),kind,randf_range(5,10))
+	if tool in ["axe","pick","hammer"]:
+		hold=0.055
+		shake=maxf(shake,2.2)
+	game.buzz(26 if tool!="basket" else 12,0.55 if tool!="basket" else 0.25)
 	game.sound.cue({"axe":"chop","pick":"pick","basket":"food","hammer":"build"}.get(tool,"wood"))
 
 func companions(dt:float):
@@ -452,7 +479,13 @@ func read_battle():
 				bits.append([at+Vector2(randf_range(-10,10),-46),Vector2.ZERO,0.24,0.24,"flash",74.0 if e[2]<20 else 118.0,randf()*3])
 				for i in 7: bit(at+Vector2(0,-46),Vector2(randf_range(-260,260),randf_range(-230,60)),randf_range(0.2,0.42),"spark",randf_range(4,8))
 				shake=maxf(shake,4.0 if e[2]<20 else 9.0)
-				hold=0.045 if e[2]<20 else 0.09
+				hold=maxf(hold,0.045 if e[2]<20 else 0.13)
+				if e[2]>=20:
+					bits.append([at+Vector2(0,-46),Vector2.ZERO,0.3,0.3,"ring",120.0,0.0])
+				if game:
+					var mine: bool=e[1].distance_to(c.battle.fighters[0].at)<30
+					if e[2]>=20: game.sound.cue("thud",0.8)
+					if mine or e[2]>=20: game.buzz(55 if mine and e[2]>=20 else (38 if e[2]>=20 else 22),0.9 if e[2]>=20 else 0.45)
 			"fall":
 				for i in 12: bit(at+Vector2(randf_range(-22,22),-8),Vector2(randf_range(-130,130),randf_range(-70,-8)),randf_range(0.4,0.9),"dust",randf_range(12,24))
 			"cast":
@@ -1506,7 +1539,11 @@ func strike_mark(at:Vector2, amount:int, _side:int):
 	bits.append([at+Vector2(0,-84),Vector2.ZERO,0.28,0.28,"flash",150.0,1.0])
 	for i in 12: bit(at+Vector2(0,-84),Vector2(randf_range(-320,320),randf_range(-260,80)),randf_range(0.25,0.5),"spark",randf_range(5,9))
 	shake=11
-	if game: game.sound.cue("sword%d"%randi_range(1,3))
+	hold=0.11
+	if game:
+		game.sound.cue("sword%d"%randi_range(1,3))
+		game.sound.cue("thud",0.6)
+		game.buzz(45,0.8)
 
 func weather_fx(weather:String, night:=-1.0):
 	var full:=Rect2(-margin-Vector2(12,12),Vector2(1280,720)+margin*2+Vector2(24,24))

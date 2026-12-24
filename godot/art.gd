@@ -11,8 +11,7 @@ const TITLE=preload("res://fonts/title.ttf")
 const TEXT=preload("res://fonts/bold.ttf")
 const BUILDINGS={"Castle":0,"House":1,"Farm":2,"Mill":3,"Sawmill":4,"Quarry":5,"Forge":6,"Market":7,
 	"Tavern":8,"Church":9,"Mage tower":10,"Barracks":11,"Frame":12,"Mine":13,"Stables":14,"Town hall":15,
-	"Bakery":"bakery","Gate":"gatehouse","School":"school","Library":"library","Wall":"wall",
-	"Watchtower":"watchtower","Port":"fishery","Hospital":"apothecary","Bridge":"bridge","Warehouse":2}
+	"Bakery":16,"Gate":17,"School":18,"Library":19,"Wall":20,"Watchtower":21,"Port":22,"Hospital":23,"Warehouse":24,"Bridge":"bridge"}
 const JOBS={"Baker":4,"Innkeeper":5,"Smith":6,"Healer":7,"Merchant":8,"Scholar":9,"Farmer":10,"Lumberjack":11,
 	"Knight":12,"Wizard":14,"Child":34,"Miner":36,"Builder":37,"Settler":39}
 const COLORS=[Color.WHITE,Color("ffd2cb"),Color("d7f5ff"),Color("edccff")]
@@ -49,10 +48,16 @@ func part(key:String):
 	return cut(key,UI if key in ["logo","panel","ribbon"] else PROPS,Rect2(a[0],a[1],a[2],a[3]))
 
 func frame(code:int):
-	return cut(str(code),[CAST,WILD,FOLK,ITEMS,HOMES][code/16],Rect2(code%4*256+1,(code%16)/4*256+1,254,254))
+	var tile=cut(str(code),[CAST,WILD,FOLK,ITEMS,HOMES][code/16],Rect2(code%4*256+1,(code%16)/4*256+1,254,254))
+	if code<48:
+		tile.set_meta("rig",code)
+		if code in [3,30,31]: tile.set_meta("hop",true)
+	return tile
 
 func house(kind:String):
 	var id=BUILDINGS[kind]
+	if id is int and id>15:
+		return cut(kind,preload("res://art/homes2.webp"),Rect2(id%4*256+1,(id-16)/4*256+1,254,254))
 	if id is int:
 		return frame(64+id)
 	if not cache.has(kind):
@@ -97,7 +102,9 @@ func ruler(c):
 
 func outfit(portrait:int, armor:String):
 	var id: int=["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"].find(armor)+portrait*8
-	return cut("w%d"%id,WEAR,Rect2(id%4*256+1,id/4*256+1,254,254))
+	var tile=cut("w%d"%id,WEAR,Rect2(id%4*256+1,id/4*256+1,254,254))
+	tile.set_meta("rig",48+id)
+	return tile
 
 func room(kind:String):
 	if not cache.has("room"+kind):

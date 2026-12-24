@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1vkc64w41adf"
-path="res://.godot/imported/watchtower.webp-98384ba6e603855d40b643c9208b3ebd.ctex"
+uid="uid://b1u62x4lw1tm6"
+path="res://.godot/imported/rig_body2.webp-b69a1a8606be46b1bc6b8125740b2c8c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/watchtower.webp"
-dest_files=["res://.godot/imported/watchtower.webp-98384ba6e603855d40b643c9208b3ebd.ctex"]
+source_file="res://art/rig_body2.webp"
+dest_files=["res://.godot/imported/rig_body2.webp-b69a1a8606be46b1bc6b8125740b2c8c.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

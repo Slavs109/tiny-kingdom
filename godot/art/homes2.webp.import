@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de2lqga5r476c"
-path="res://.godot/imported/wall.webp-b86e4eb0fea3e192eb60b44495d4e206.ctex"
+uid="uid://byegx0llx8dfk"
+path="res://.godot/imported/homes2.webp-ff8c55e42056ca48acb8c47ab9f69dd2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wall.webp"
-dest_files=["res://.godot/imported/wall.webp-b86e4eb0fea3e192eb60b44495d4e206.ctex"]
+source_file="res://art/homes2.webp"
+dest_files=["res://.godot/imported/homes2.webp-ff8c55e42056ca48acb8c47ab9f69dd2.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

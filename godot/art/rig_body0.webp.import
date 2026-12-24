@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7j2wvq7xhvc1"
-path="res://.godot/imported/gatehouse.webp-4618b9edc514fe6ee01d62202d8f5010.ctex"
+uid="uid://b7q2vsbkkqmmf"
+path="res://.godot/imported/rig_body0.webp-60228ca3e9834c2d3295436c948d322d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/gatehouse.webp"
-dest_files=["res://.godot/imported/gatehouse.webp-4618b9edc514fe6ee01d62202d8f5010.ctex"]
+source_file="res://art/rig_body0.webp"
+dest_files=["res://.godot/imported/rig_body0.webp-60228ca3e9834c2d3295436c948d322d.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.87
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

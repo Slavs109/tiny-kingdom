@@ -19,7 +19,7 @@ def peel(a,depth=70):
     edge=(keep==0); b[edge,:3]=(58,34,38); b[...,3]=np.where(keep>0,np.minimum(al,b[...,3]),b[...,3]*(soft>40))
     return b.astype(np.uint8)
 def save(a,n): Image.fromarray(a,'RGBA').save(A+n,quality=93,method=6,exact=True)
-for n in ['cast.webp','wild.webp','folk.webp','dante.webp','trees.webp','homes.webp']+[k+'.webp' for k in 'apothecary bakery bridge fishery gatehouse library school wall watchtower'.split()]:
+for n in ['cast.webp','wild.webp','folk.webp','dante.webp','trees.webp']:   # buildings: homes.py
     save(peel(orig(n)),n)
 sheets={k:np.asarray(Image.open(A+n).convert('RGBA')) for k,n in enumerate(['cast.webp','wild.webp','folk.webp'])}
 def cell(code):
@@ -30,7 +30,9 @@ def dusk(a,boxes,hair=False):
     skin=(r>196)&(g>128)&(bl>84)&(r-bl>26)&(r-g>14)&(r-g<92)&(a[...,3]>0)
     box=np.zeros(skin.shape,bool)
     for x0,y0,x1,y1 in boxes: box[y0:y1,x0:x1]=True
-    m=(skin&box).astype(np.uint8); m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8)); m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((2,2),np.uint8))
+    flat=cv2.morphologyEx(skin.astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8)); n,lab=cv2.connectedComponents(flat,connectivity=4)
+    whole=np.isin(lab,[i for i in range(1,n) if (box&(lab==i)).sum()>0.35*(lab==i).sum()])
+    m=((skin&box)|whole).astype(np.uint8); m=cv2.morphologyEx(m,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8)); m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((2,2),np.uint8))
     dark=f.sum(-1)<300; k=cv2.GaussianBlur((m.astype(bool)&~dark).astype(np.float32),(3,3),0)[...,None]
     b=a.copy(); b[...,:3]=np.clip(f*(1-k)+f*np.array([.68,.55,.47])*k,0,255).astype(np.uint8)
     if hair:
@@ -40,7 +42,7 @@ def dusk(a,boxes,hair=False):
     return b
 boy=[34,23,40,12,43,32,0]                      # shirt, cloak, mail, plate, dragon, mantle, robes
 wear=np.zeros((1024,1024,4),np.uint8)
-girl=[dusk(cell(4),[(119,60,172,112),(98,150,132,170)]),cell(7),dusk(cell(40),[(70,56,186,122),(60,138,120,156)],True),cell(12),dusk(cell(43),[(118,60,182,108)]),dusk(cell(32),[(58,58,172,128),(66,172,170,206)],True),cell(1)]
+girl=[dusk(cell(4),[(119,60,172,112),(98,150,132,170)]),cell(7),dusk(cell(40),[(70,56,186,122),(60,138,120,156)],True),cell(12),dusk(cell(43),[(118,60,182,108)]),dusk(cell(32),[(58,58,172,128),(66,172,200,206)],True),cell(1)]
 for i in range(7):
     for g,im in enumerate([cell(boy[i]),girl[i]]):
         k=i+g*8; wear[k//4*256:k//4*256+256,k%4*256:k%4*256+256]=im

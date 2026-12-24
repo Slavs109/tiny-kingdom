@@ -138,6 +138,17 @@ func _initialize():
 	while c.town.people.size()>3: c.town.people.pop_back()
 	map.tick(0.1,c,1,-1,Vector2.ZERO)
 	check(map.folk.size()==3,"The departed are gone")
+	# every grown figure steps on its own legs, and everybody who holds a weapon can swing it
+	var rig: Dictionary=preload("res://rig.gd").FIGURES
+	var art=preload("res://art.gd").new()
+	for code in art.JOBS.values()+[0,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,32,38,41,42,43,44,45,46,47]:
+		check(rig.has(code) and rig[code].legs.size()>=2 and art.frame(code).get_meta("rig")==code,"Figure %d has legs"%code)
+	for code in [0,6,11,12,13,14,15,17,18,20,21,23,36,37,38,40,41,42,44,45,46]:
+		check(rig[code].arm.size()>=11 and absf(rig[code].arm[8]-rig[code].arm[9])>10,"Figure %d can strike"%code)
+	for who in 2:
+		for outfit in ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"]:
+			check(rig.has(art.outfit(who,outfit).get_meta("rig")),"%s moves"%outfit)
+	for kind in art.BUILDINGS: check(art.house(kind)!=null,"%s is painted"%kind)
 	# a save from before any of this
 	var old=Campaign.new()
 	old.start(5,"Kingdom","Ada",1)
