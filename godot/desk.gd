@@ -110,8 +110,12 @@ static func settings(b):
 		game.apply_graphics())
 	switch(b,g,"Art style","home","Paper craft" if game.Paper.on else "Painted","Cut-outs with thick outlines." if game.Paper.on else "The storybook paintings.",func():
 		game.dress_world(not game.Paper.on))
-	switch(b,g,"Motion","speed","120" if game.fluid else "60","As smooth as the screen allows." if game.fluid else "Easier on the battery.",func():
-		game.fluid=not game.fluid)
+	switch(b,g,"Frame limit","speed",str(game.frame_limit) if game.frame_limit else "Auto","Low graphics caps play at 30 FPS." if game.graphics==2 else "Auto adapts to screen and load.",func():
+		game.frame_limit={0:30,30:60,60:120,120:0}[game.frame_limit]
+		game.auto_limit=0
+		game.clock_.clear())
+	switch(b,g,"Reduce motion","star","On" if game.reduced_motion else "Off","Disable camera jolts, battle zoom and impact flashes.",func():
+		game.reduced_motion=not game.reduced_motion)
 	switch(b,g,"Speed readout","time","On" if game.gauge else "Off","Shows pictures per second in the corner.",func():
 		game.gauge=not game.gauge)
 	switch(b,g,"Joystick","pin","On" if game.joystick else "Off","Walk with a stick, or by tapping.",func():

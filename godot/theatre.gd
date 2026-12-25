@@ -21,6 +21,7 @@ var center:=Vector2(640,360)
 var facing:={}
 var going:=false
 var dog_run:=false
+var reduced_motion:=false
 var low:=false
 var action_time:=0.0
 var action:=""
@@ -351,7 +352,7 @@ func follow_fight(dt:float):
 	gaze=gaze.lerp(to,1-exp(-3.2*dt))
 
 func view_from(z:float, at:Vector2):
-	var near:=zoomed+kick
+	var near:=1.0 if reduced_motion else zoomed+kick
 	var eye:=center
 	if near>1.0005:
 		eye=((center-gaze*near)/(1.0-near)).clamp(-margin,center*2+margin)
@@ -976,7 +977,7 @@ func _draw():
 	sky.queue.clear()
 	sky.queue_redraw()
 	ambient=Color.WHITE
-	var jolt:=Vector2(sin(elapsed*91),cos(elapsed*73))*shake
+	var jolt:=Vector2.ZERO if reduced_motion else Vector2(sin(elapsed*91),cos(elapsed*73))*shake
 	draw_set_transform(Vector2.ZERO)
 	if not c:
 		draw_title()
@@ -1316,7 +1317,8 @@ func draw_marks():
 		match b[4]:
 			"heart": sprite(art.icon(12),at,Vector2.ONE*s*(0.6+0.4*k),sin(elapsed*4+b[6])*0.2,Color(1,1,1,minf(1,k*2)))
 			"star": sprite(art.tool("star"),at,Vector2.ONE*s*k*1.6,elapsed*4+b[6],Color(1,1,1,k))
-			"flash": sprite(art.part("boom"),at+Vector2(0,s*0.5),Vector2.ONE*s*(1.35-0.6*k),b[6]*0.1,Color(1,1,1,minf(1,k*1.8)))
+			"flash":
+				if not reduced_motion: sprite(art.part("boom"),at+Vector2(0,s*0.5),Vector2.ONE*s*(1.35-0.6*k),b[6]*0.1,Color(1,1,1,minf(1,k*1.8)))
 			"wave":          # runs out over the ground
 				draw_set_transform(at,0,Vector2(1,0.42))
 				draw_arc(Vector2.ZERO,s*(1.05-k*0.9),0,TAU,48,Color(1,0.93,0.74,k*0.85),16*k+2,true)

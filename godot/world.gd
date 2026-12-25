@@ -18,7 +18,8 @@ var foot:=0.0
 var joystick:=false
 var vibration:=true
 var opening:=false          # tests ask for the opening scene themselves
-var fluid:=false            # up to 120 pictures a second on screens that can show them
+var reduced_motion:=false
+var frame_limit:=0            # up to 120 pictures a second on screens that can show them
 var buzzed:=0
 var stepped:=0
 var stick:=Vector2.ZERO
@@ -85,9 +86,28 @@ var graphics:=0
 var gauge:=false             # show how fast it runs
 var tired:=false             # it was too slow for a while: the light version, until the next start
 var clock_:=[]               # how long the last pictures took
+var auto_limit:=0
+
+static func screen_limit(hz:float) -> int:
+	if hz>=119: return 120
+	if hz>0 and hz<55: return 30
+	return 60
+
+static func sustainable(limit:int, fps:float) -> int:
+	if fps<43: return 30
+	if limit==120 and fps<90: return 60
+	return limit
+
+func active_limit() -> int:
+	if graphics==2: return 30
+	if frame_limit: return frame_limit
+	if not auto_limit: auto_limit=screen_limit(DisplayServer.screen_get_refresh_rate())
+	return auto_limit
+
 func apply_graphics():
+	stage.reduced_motion=reduced_motion
 	stage.low=graphics==2 or (graphics==0 and tired)
-	Engine.max_fps=30 if graphics==2 else (120 if fluid else 60)
+	Engine.max_fps=active_limit()
 
 ## Two ways to draw the same world: as painted, or with the paper-craft pack.
 const Paper=preload("res://papercraft.gd")
@@ -106,9 +126,12 @@ func measure(dt:float):
 	watch+=dt
 	if watch<5.0 or clock_.size()<90: return
 	watch=0.0
-	if graphics==0 and not tired and Engine.max_fps!=30 and not OS.has_feature("editor") and not testing and rate()<43:
-		tired=true
-		apply_graphics()
+	if testing or last_input>60 or graphics==2: return
+	var fps:=rate()
+	if graphics==0 and fps<43: tired=true
+	if frame_limit==0: auto_limit=sustainable(active_limit(),fps)
+	apply_graphics()
+	clock_.clear()
 
 func rate() -> float:
 	var sum:=0.0
@@ -124,7 +147,8 @@ func settings(write:bool):
 		cfg.set_value("play","style","paper" if Paper.on else "painted")
 		cfg.set_value("play","stick",joystick)
 		cfg.set_value("play","buzz",vibration)
-		cfg.set_value("play","fluid",fluid)
+		cfg.set_value("play","fps",frame_limit)
+		cfg.set_value("play","reduce_motion",reduced_motion)
 		cfg.set_value("play","tips",tutorial)
 		if not testing:
 			cfg.save("user://settings.cfg")
@@ -139,7 +163,9 @@ func settings(write:bool):
 		dress_world(not (cfg.get_value("play","style","paper") is String and cfg.get_value("play","style","paper")=="painted"))       # the owner's paper craft, unless somebody chose otherwise
 		joystick=cfg.get_value("play","stick",false)==true
 		vibration=cfg.get_value("play","buzz",true)==true
-		fluid=cfg.get_value("play","fluid",false)==true
+		var cap=cfg.get_value("play","fps",120 if cfg.get_value("play","fluid",false)==true else 0)
+		frame_limit=cap if cap in [30,60,120] else 0
+		reduced_motion=cfg.get_value("play","reduce_motion",false)==true
 		tutorial=cfg.get_value("play","tips",true)==true
 	else: dress_world(true)
 	apply_graphics()
@@ -888,8 +914,9 @@ func _input(event):
 	if not loaded:
 		return
 	if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
+		if last_input>60: clock_.clear()
 		last_input=0
-		Engine.max_fps=30 if graphics==2 else (120 if fluid else 60)
+		Engine.max_fps=active_limit()
 	if event.is_action_pressed("ui_cancel"):
 		if not stage.parlor.is_empty() and book.page=="": leave_room()
 		else: book.back()
