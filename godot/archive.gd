@@ -83,7 +83,7 @@ func valid(d) -> bool:
 		if not h is Dictionary or not structure(h,{"name":"","class":"","hp":0,"mana":0,"skills":[],"party":true,"wounds":0,"bond":0,"fate":"","bio":"","level":1,"xp":0,"weapon":"","points":0}) or h.level<1 or not h["class"] in fresh.heroes.CLASSES:
 			return false
 		for skill in h.skills:
-			if not skill in fresh.heroes.CLASSES[h["class"]]:
+			if not fresh.heroes.recognized(skill):
 				return false
 		if not h.get("trait","") is String or not h.get("tier",0) is int or not h.get("durability",100) is int:
 			return false

@@ -1,6 +1,16 @@
 extends RefCounted
 const CLASSES = {"Warrior":["Cleave","Rally","Whirlwind"],"Paladin":["Heal","Valor","Radiance"],"Necromancer":["Raise","Drain","Blight"],"Berserker":["Fury","Cleave","Rampage"],"Knight":["Guard","Shield Bash","Valor"],"Mage":["Firebolt","Frost Ward","Arcane Surge"],"Rogue":["Stealth","Poison Blade","Ambush"],"Ranger":["Marksmanship","Beast Bond","Tracking"],"Cleric":["Heal","Purify","Radiance"],"Alchemist":["Brew","Antidote","Mutagen"],"Druid":["Roots","Wild Shape","Spirit Call"],"Bard":["Inspire","Illusion","Charm"],"Summoner":["Familiar","Binding","Conjure"]}
 const SPECIALIZATIONS = {"Warrior":["Duelist","Champion"],"Paladin":["Templar","Guardian"],"Necromancer":["Lich","Seer"],"Berserker":["Raider","Slayer"],"Knight":["Berserker","Duelist"],"Mage":["Elementalist","Necromancer"],"Rogue":["Assassin","Spy"],"Ranger":["Beastmaster","Marksman"],"Cleric":["Paladin","Oracle"],"Alchemist":["Artificer","Mutagenist"],"Druid":["Shaman","Shapeshifter"],"Bard":["Diplomat","Enchanter"],"Summoner":["Spirit Binder","Conjurer"]}
+const PARTY_LIMIT=5 # plus the ruler
+
+func party_size() -> int:
+	return roster.filter(func(h):return h.party and h.fate=="Active").size()
+
+static func recognized(skill) -> bool:
+	for tree in CLASSES.values():
+		if skill in tree: return true
+	return false
+
 var roster: Array[Dictionary] = []
 func recruit(kind: String,town) -> bool:
 	if not CLASSES.has(kind) or town.gold<30 or active_count()>=12:
@@ -13,7 +23,7 @@ func recruit(kind: String,town) -> bool:
 			title+=" "+str(roster.size()+1)
 			break
 	roster.append({"name":title,"bio":["A miller's child searching for a missing sister.","Left the watch after the bridge fell.","Swore a vow to protect the last oak.","A fugitive from the Ember court.","A healer who grew up on the road.","Lost a farm to the dragon fire."][n],
-		"bond":10,"wounds":0,"party":active_count()<3,"fate":"Active","trait":town.TRAITS[n],"class":kind,"level":1,"xp":0,"points":1,"skills":[],"hp":100,"mana":50,"weapon":"Training weapon"})
+		"bond":10,"wounds":0,"party":party_size()<PARTY_LIMIT,"fate":"Active","trait":town.TRAITS[n],"class":kind,"level":1,"xp":0,"points":1,"skills":[],"hp":100,"mana":50,"weapon":"Training weapon"})
 	town.record(title+" joined the royal company.")
 	return true
 func train(i: int,town) -> bool:
@@ -27,11 +37,13 @@ func train(i: int,town) -> bool:
 		h.level+=1
 		h.points+=1
 	return true
-func learn(i: int,skill: String) -> bool:
+func learn(i: int,skill: String,school:String="") -> bool:
 	if i<0 or i>=roster.size():
 		return false
 	var h := roster[i]
-	var tree: Array = CLASSES[h["class"]]
+	if school=="": school=h["class"]
+	if not CLASSES.has(school) or h.fate!="Active": return false
+	var tree: Array = CLASSES[school]
 	if skill in SPECIALIZATIONS[h["class"]]:
 		if h.level<3 or h.points<1 or h.has("specialization"):
 			return false

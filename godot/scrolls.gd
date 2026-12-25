@@ -566,7 +566,7 @@ static func heroes(b):
 	var c=b.c
 	var cast: Array=[]
 	for h in c.heroes.roster:
-		if h.party: cast.append([b.art.frame(HERO.get(h["class"],HERO.Knight)[0]),0.38+cast.size()*0.14,0.84])
+		if h.party: cast.append([b.art.frame(HERO.get(h["class"],HERO.Knight)[0]),0.34+cast.size()*0.10,0.84])
 	cast.append([b.art.ruler(c),0.24,0.80])
 	cast.append([pic(b,"dcampfire"),0.84,0.3,0])
 	opening(b,"Magic woods",cast,"Heroes at your side" if cast.size()>2 else "Wanted: heroes",pick(cast.size(),["","","Must own a sword. Must not hum.","Two is company.","A proper trio. Somebody should paint this.","Three heroes, one tent. Pray for the tent."]),0.55)
@@ -576,6 +576,7 @@ static func heroes(b):
 			var h: Dictionary=c.heroes.roster[i]
 			var k:=tile(b,g,h.name,b.art.frame(HERO.get(h["class"],HERO.Knight)[0]),"%s, level %d\n%s"%[h.trait,h.level,"Walks with you" if h.party else ("Waits at the inn" if h.fate=="Active" else h.fate)],func():
 				b.index=i
+				b.school=h["class"]
 				b.show_page("Hero"),Vector2(300,122),MOSS if h.party else CREAM)
 			if h.fate=="Active": Pages.put(b,Pages.bar(b,k,"heart",h.hp/100.0,Pages.health(h.hp/100.0),130,14),108,88,180,26)
 	b.heading("Looking for work   •   30 gold each")
@@ -598,7 +599,7 @@ static func hero(b):
 	Pages.bar(b,r,"star",float(h.xp)/(h.level*100),Color("eba63a"),250,20)
 	strip(b,"mtalk","%s. %s"%[h.trait,me[1]])
 	var g:=Pages.grid(b,3)
-	deed(b,g,"Leave party" if h.party else "Join party","mspeed" if h.party else "mpaw","Back to the inn, with full pay." if h.party else "Walk with you. Three at most.",b.toggle_party.bind(h),"Party changed","Three already walk with you",Vector2(300,108),MOSS if h.party else CREAM)
+	deed(b,g,"Leave party" if h.party else "Join party","mspeed" if h.party else "mpaw","Back to the inn, with full pay." if h.party else "Walk with you. Five at most.",b.toggle_party.bind(h),"Party changed","Five already walk with you",Vector2(300,108),MOSS if h.party else CREAM)
 	deed(b,g,"Train","mlearn","10 gold. Hits a straw man called Gerald.",c.heroes.train.bind(b.index,c.town),"Gained 25 XP","You need 10 gold",Vector2(300,108))
 	deed(b,g,"Rest","sbed","5 food, one bed, no visitors.",c.combat.rest.bind(b.index,c.heroes,c.town),"Rested","You need 5 food",Vector2(300,108))
 	if h.party:
@@ -613,11 +614,16 @@ static func hero(b):
 	deed(b,g,"Upgrade","mup","Sharper, shinier, slightly smug. 30 gold and metal.",c.heroes.upgrade.bind(b.index,c.town),"Weapon enhanced","Need a forged weapon, 30 gold and 3 metal per tier",Vector2(300,108))
 	deed(b,g,"Repair","mhammer","10 gold. Bang bang, good as new.",c.heroes.repair.bind(b.index,c.town),"Repaired","Nothing to mend, or no 10 gold",Vector2(300,108))
 	b.heading("Skills, learned in order")
+	var schools:Array=c.heroes.CLASSES.keys()
+	if not b.school in schools: b.school=h["class"]
+	b.button(b.rows,"Study "+b.school+"   •   Change school",func():
+		b.school=schools[(schools.find(b.school)+1)%schools.size()]
+		b.refresh())
 	g=Pages.grid(b,3)
 	var last:=true
-	for skill in c.heroes.CLASSES[h["class"]]:
+	for skill in c.heroes.CLASSES[b.school]:
 		var known: bool=skill in h.skills
-		var k:=deed(b,g,skill,SKILL_PIC.get(skill,"mstar"),SKILL_SAY.get(skill,""),c.heroes.learn.bind(b.index,skill),"Mastered "+skill,"Learn the one before it, and have a point to spend",Vector2(300,108),MOSS if known else (CREAM if last else Color("d9ccae")),("✓ " if known else "")+skill)
+		var k:=deed(b,g,skill,SKILL_PIC.get(skill,"mstar"),SKILL_SAY.get(skill,""),c.heroes.learn.bind(b.index,skill,b.school),"Mastered "+skill,"Learn the one before it, and have a point to spend",Vector2(300,108),MOSS if known else (CREAM if last else Color("d9ccae")),("✓ " if known else "")+skill)
 		k.disabled=k.disabled or known
 		last=known
 	b.heading("A calling, from level three. Only one.")

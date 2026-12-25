@@ -1936,12 +1936,10 @@ func enlist(unit):
 		print("TK_RECRUIT ",c.realms.army)
 	return ok
 
+var school:=""
+
 func toggle_party(h):
-	var count:=0
-	for other in c.heroes.roster:
-		if other.party:
-			count+=1
-	if not h.party and count>=3:
+	if h.fate!="Active" or (not h.party and c.heroes.party_size()>=c.heroes.PARTY_LIMIT):
 		return false
 	h.party=not h.party
 	if not h.party and c.world.commander==h.name:

@@ -202,7 +202,7 @@ static func befriend(c, fate:String):
 	var s:=st(c)
 	s.fate=fate
 	if fate=="friend":
-		var room: bool=c.heroes.roster.filter(func(h):return h.party and h.fate=="Active").size()<3
+		var room: bool=c.heroes.party_size()<c.heroes.PARTY_LIMIT
 		var h: Dictionary={"name":FOE,"class":"Rogue","hp":100,"mana":50,"skills":["Stealth"],"party":room,"wounds":0,"bond":30,"fate":"Active","bio":"Collected tolls for a queen. Stayed for the cornbread.","trait":"Sarcastic","level":5,"xp":0,"weapon":"Forged blade","tier":2,"durability":100,"points":1}
 		c.heroes.roster.append(h)
 		c.town.record("Corvin Vale laid his sword on the table, and asked what was for supper.")
