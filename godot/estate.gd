@@ -106,7 +106,8 @@ static func mood(c, good:String) -> float:
 
 static func price(c, good:String) -> int:
 	var s:=st(c)
-	return maxi(1,roundi(worth(good)*float(s.demand.get(good,1.0))*(1.0+0.02*stat(c,"charm")+0.002*s.rep.trade)))
+	var regional:=1.25 if good==c.PROVINCES[c.world.place%5][1] else 1.0
+	return maxi(1,roundi(worth(good)*regional*float(s.demand.get(good,1.0))*(1.0+0.02*stat(c,"charm")+0.002*s.rep.trade)))
 
 static func sell(c, good:String, n:int=1) -> int:
 	n=mini(n,has(c,good))

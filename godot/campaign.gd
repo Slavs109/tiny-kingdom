@@ -242,13 +242,34 @@ func diplomacy(i: int, action: String) -> bool:
 func nearby(i: int) -> bool:
 	return absi(i%5-world.place%5)+absi(i/5-world.place/5)==1
 
-func travel(i: int) -> bool:
+# The five columns are stable across old and new maps. A district has four sites.
+const PROVINCES=[
+	["Clover Vale","wool","Shepherds at the ford trade fleece by lantern light."],
+	["The Salt Roads","flour","The salt pans feed a hundred hungry bakers."],
+	["Copper March","linen","Miners pay well for fresh work shirts."],
+	["Thornwood","cheese","No cheese cart has ever left the forest full."],
+	["Ember Coast","oil","The beacon keepers buy oil by the barrel."]]
+
+func route_to(i:int) -> String:
+	if i<=0 or i>=20 or i==world.place or not world.regions[i].seen: return ""
+	if town.level("Port") and (i%5==4 or world.regions[i].biome=="Islands") and town.gold>=6: return "Ship"
+	if town.level("Stables") and world.regions[i].cleared and town.food>=6: return "Caravan"
+	if town.level("Mage tower") and town.stock.mana>=12: return "Portal"
+	return ""
+
+func travel(i: int, route:String="") -> bool:
 	if i<0 or i>=20 or battle.active or combat.active:
 		return false
 	var price:=2 if town.level("Bridge") or world.mode=="Adventure" else 4
-	if i!=0 and (not nearby(i) or town.food<price):
-		return false
-	if i!=0:
+	if route!="":
+		if route!=route_to(i) or world.mode=="Observer": return false
+		match route:
+			"Ship": town.gold-=6
+			"Caravan": town.food-=6
+			"Portal": town.stock.mana-=12
+		town.record("%s to %s."%[route,world.regions[i].title])
+	elif i!=0:
+		if not nearby(i) or town.food<price: return false
 		town.food-=price
 	world.place=i
 	var place: Dictionary=world.regions[i]

@@ -1999,8 +1999,8 @@ func atlas():
 				chart.draw_dashed_line(pins[c.world.place],pins[i],INK,5,9))
 	button(rows,"Explore this land",show_page.bind("Explore"),RED,7)
 
-func journey(i):
-	if i!=c.world.place and not c.travel(i):
+func journey(i,route:String=""):
+	if i!=c.world.place and not c.travel(i,route):
 		toast("Need food and a neighboring land.")
 		return
 	# c.travel has already moved us; the old view is hidden before anything is drawn again.

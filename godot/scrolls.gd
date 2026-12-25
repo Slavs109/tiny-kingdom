@@ -817,6 +817,19 @@ static func atlas(b):
 			l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 			l.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 
+	var province:Array=c.PROVINCES[c.world.place%5]
+	b.heading(province[0])
+	b.prose(province[2]+"  "+c.Estate.title(province[1])+" sells for 25% more.")
+	b.heading("Express travel")
+	b.prose("Return to known sites by ship from a port, by caravan from the stables or through a mage tower.")
+	var routes:=Pages.grid(b,2)
+	for i in 20:
+		var route:String=c.route_to(i)
+		if route=="": continue
+		var fare:String={"Ship":"6 gold","Caravan":"6 food","Portal":"12 mana"}[route]
+		var site:Dictionary=c.world.regions[i]
+		tile(b,routes,route+" to "+site.title,"i7",c.PROVINCES[i%5][0]+" • "+fare,b.journey.bind(i,route),Vector2(456,108)).disabled=c.world.mode=="Observer"
+
 ## ---- the market
 
 const WARES={"food":["i1","Five meals. Gone by Thursday."],"grain":["mwheat","Bread that has not happened yet."],"flour":["mflour","Gets everywhere. Everywhere."],"ore":["sore","A rock with prospects."],"metal":["sanvil","Ore, after a talking-to."],"tools":["i5","Borrowed often. Returned rarely."],
