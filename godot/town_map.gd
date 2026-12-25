@@ -45,6 +45,8 @@ var pairs: Array=[]         # who just talked, and how it went: read by the stag
 var rng:=RandomNumberGenerator.new()
 var time:=0.0
 
+var original_plots:={}
+
 func _init():
 	var d: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://map.json"))
 	for k in d.nodes:
@@ -56,6 +58,7 @@ func _init():
 			graph.connect_points(ids[road[i]],ids[road[i+1]])
 	for k in d.plots:
 		plots[k]=[Vector2(d.plots[k][0],d.plots[k][1]),d.plots[k][2]]
+	original_plots=plots.duplicate(true)
 	for h in d.homes:
 		homes.append([Vector2(h[0],h[1]),h[2]])
 	plant()
@@ -107,6 +110,13 @@ func settle(c):
 	cleared.clear()
 	for w in works: solid.append([w[2]+Vector2(0,-w[3]*0.10),Vector2(w[3]*(0.40 if w[0]!="Great wall" else 0.5),w[3]*(0.10 if w[0]!="Great wall" else 0.06)),false])
 	for t in trees:
+		for kind in up+c.town.buildings.keys():
+			if not plots.has(kind) or plots[kind][0]==original_plots[kind][0]: continue
+			var delta:Vector2=t[0]-plots[kind][0]
+			if absf(delta.x)<house_size(kind,8)*0.5 and absf(delta.y)<110:
+				cleared[t[0]]=true
+				break
+		if cleared.has(t[0]): continue
 		if not works.is_empty() and Wonders.covers(c,t[0]):
 			cleared[t[0]]=true
 			continue
@@ -311,7 +321,46 @@ func crowded(p:Vector2, gap:float) -> bool:
 			return true
 	return false
 
+## Fixed infrastructure must meet the bridge, riverbank or city wall.
+func movable(kind:String) -> bool:
+	return plots.has(kind) and kind not in ["Bridge","Gate","Wall","Port","Watchtower"]
+
+func fits_site(kind:String, at:Vector2) -> bool:
+	if not movable(kind) or not at.is_finite(): return false
+	if at==original_plots[kind][0]: return true
+	var half:=house_size(kind,8)*0.42
+	if at.y<300 or at.y>1570 or at.x<half+26 or at.x+half>river_x(at.y)-130: return false
+	if at.x-half<410 and at.y>1010: return false
+	for k in plots:
+		if k==kind: continue
+		for other in [plots[k][0],original_plots[k][0]]:
+			if absf(at.x-other.x)<half+house_size(k,8)*0.42 and absf(at.y-other.y)<152: return false
+	for home_ in homes:
+		if absf(at.x-home_[0].x)<half+96 and absf(at.y-home_[0].y)<150: return false
+	for site in Wonders.PLACE.values():
+		if absf(at.x-site[0].x)<half+site[1]*0.46 and absf(at.y-site[0].y)<160: return false
+	for spot in GATHER.values()+[BOARD,CART,FIRE]:
+		if absf(at.x-spot.x)<half+60 and absf(at.y-spot.y)<110: return false
+	for dx in range(-int(half),int(half)+1,24):
+		for dy in [-80,-44,-8]:
+			var probe:=at+Vector2(dx,dy)
+			if wet(probe) or road_near(probe,24): return false
+	return true
+
+func relocate(c, kind:String, at:Vector2) -> bool:
+	if c.world.mode=="Observer" or c.world.place!=0 or c.battle.active or not fits_site(kind,at): return false
+	if c.town.projects.any(func(q):return q.kind==kind): return false
+	if not c.world.get("sites") is Dictionary: c.world["sites"]={}
+	c.world.sites[kind]=at
+	reset(c)
+	return true
+
 func reset(c):
+	plots=original_plots.duplicate(true)
+	if c.world.get("sites") is Dictionary:
+		for k in c.world.sites:
+			var at=c.world.sites[k]
+			if k is String and at is Vector2 and fits_site(k,at): plots[k][0]=at
 	folk.clear()
 	beasts.clear()
 	talks.clear()

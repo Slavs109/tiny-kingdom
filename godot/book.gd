@@ -298,6 +298,7 @@ func refresh():
 		scroll.set_deferred("scroll_vertical",pos)
 
 func show_page(to:String, redraw:=false):
+	if to!="": placing=""
 	if is_instance_valid(ui):
 		# The button that asked for this page is still handling its press, so it leaves at the end of the frame.
 		ui.hide()
@@ -690,8 +691,29 @@ func create():
 func compact(n:int):
 	return str(n) if n<10000 else ("%.1fk"%(n/1000.0) if n<1000000 else "%.1fm"%(n/1000000.0))
 
+var placing:=""
+
+func relocate(at:Vector2):
+	var town=game.stage.town
+	if not town.relocate(c,placing,at):
+		toast("Choose open land away from roads, water and other plots.")
+		return
+	c.player.pos=town.opening(c.player.pos)
+	c.player.dog=town.opening(c.player.dog)
+	game.destination=c.player.pos
+	game.trail.clear()
+	game.pending=""
+	game.stage.fly_to(at)
+	show_page("Site")
+	toast("Plot moved. Construction costs are unchanged.")
+
 func hud():
 	owed=[0,0,0,0]
+	if placing!="":
+		bar("Cancel",show_page.bind("Site"),30,22,165,66)
+		bar("Original plot",relocate.bind(game.stage.town.original_plots[placing][0]),1020,22,225,66)
+		typography(fixed(label(ui,"Tap open land for the "+placing,26,PAPER,true),356,22,650,66),26,true,PAPER,5)
+		return
 	if c.battle.active:
 		meters.clear()
 		var card:=Panel.new()
@@ -1115,7 +1137,7 @@ func thumbs():
 			part.modulate.a=1.0 if n else 0.5
 
 func hud_update():
-	if page!="" or not c:
+	if page!="" or not c or placing!="":
 		return
 	if c.battle.active:
 		var turn: Dictionary=c.battle.turn()
@@ -1581,6 +1603,11 @@ func site_page():
 		button(rows,"Go inside",func():
 			show_page("")
 			game.enter_room(kind),TEAL,art.mark("enter"))
+	if not job and c.world.mode!="Observer" and game.stage.over() and game.stage.town.movable(kind):
+		button(rows,"Move plot",func():
+			placing=kind
+			show_page("")
+			game.stage.desired=game.stage.fit())
 	link("All buildings","Build",5)
 
 func mount():

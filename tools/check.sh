@@ -20,6 +20,7 @@ run -s tests/pack.gd
 run -s tests/passage.gd
 run -s tests/hybrid.gd
 run -s tests/routes.gd
+run -s tests/plots.gd
 run --fixed-fps 30 -s tests/practice.gd
 run -s tests/regression.gd
 run -s tests/systems.gd

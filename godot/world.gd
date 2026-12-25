@@ -347,7 +347,7 @@ func _process(delta):
 	book.gauge()
 	if last_input>60 and Engine.max_fps!=30:
 		Engine.max_fps=30
-	var frozen: bool=book.page!=""
+	var frozen: bool=book.page!="" or book.placing!=""
 	if OS.get_name()=="Android" and c:
 		if frozen:
 			sample_begin=0
@@ -1070,7 +1070,7 @@ func spell_anchor() -> float:
 	return PADS.strike[0].x+aside()
 
 func on_pad(at:Vector2) -> String:
-	if not c or book.page!="" or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
+	if not c or book.page!="" or book.placing!="" or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
 		return ""
 	var p: Vector2=book.transform.affine_inverse()*at
 	if c.battle.active:
@@ -1123,6 +1123,9 @@ func _unhandled_input(event):
 			stage.desired=clampf(stage.desired+(0.1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -0.1),stage.fit(),2.4)
 
 func choose(point:Vector2):
+	if book.placing!="":
+		book.relocate(stage.ground(point))
+		return
 	if c.battle.active:
 		if not c.battle.choosing(): return
 		for f in c.battle.fighters:       # a tap on an enemy: that one
@@ -1394,6 +1397,7 @@ func hold_on(dt:float):
 	if held>0.38 and under[1] in ["person","task"]: take_hold(press-stage.position)
 
 func take_hold(point:Vector2) -> bool:
+	if book.placing!="": return false
 	if under.is_empty() or c.world.mode=="Observer" or fingers.size()>1: return false
 	var g:={}
 	match under[1]:
