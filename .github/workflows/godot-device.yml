@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   security:
-    if: github.ref == 'refs/heads/godot-rebuild' && !contains(github.event.head_commit.message, '[preview-no-emulator]')
+    if: github.ref == 'refs/heads/godot-rebuild' && !contains(github.event.head_commit.message, '[preview-no-emulator]') && !contains(github.event.head_commit.message, '[publish-tested-preview]')
     uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
   android:
     needs: security
