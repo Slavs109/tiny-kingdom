@@ -125,6 +125,7 @@ func _init():
 				for f in c.battle.fighters:
 					if not f.at.is_finite() or f.at.x<40 or f.at.x>1230 or f.at.y<c.battle.TOP-1 or f.at.y>c.battle.LOW+1: inside=false
 			check(not c.battle.active and inside,"%s at %d"%[mission,place])
-	for file in DirAccess.get_files_at("user://battle_test"): DirAccess.remove_absolute("user://battle_test/"+file)
+	for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 	print("Battle checks: ",total," failed: ",bad)
 	quit(1 if bad else 0)
