@@ -734,7 +734,7 @@ func read_battle():
 		var at: Vector2=e[1]
 		match e[0]:
 			"hit":
-				if e[4]: spell("explosion",at+Vector2(0,-46),150.0,0.30)
+				if e[4]: spell("explosion",at+Vector2(0,-62),92.0,0.24)
 				var mine: bool=e[6]==me.id
 				var big: bool=e[4]
 				var way: Vector2=e[5] if e[5]!=Vector2.ZERO else Vector2(1 if e[3] else -1,0)

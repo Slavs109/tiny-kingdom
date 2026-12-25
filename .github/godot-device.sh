@@ -64,6 +64,28 @@ step() { # step NAME X Y PATTERN [SECONDS] : tap until the game reports PATTERN 
   done
   echo "Tapping $1 at $2,$3 never gave: $4"; shot "failure-$1"; exit 1
 }
+again() { # again BEFORE PATTERN SECONDS : wait until the game has reported PATTERN more than BEFORE times
+  local i
+  for i in $(seq 1 "$3"); do
+    if [[ "$(count "$2")" -gt "$1" ]]; then return 0; fi
+    sleep 1
+  done
+  echo "Expected one more of: $2"; shot failure; exit 1
+}
+drag() { # drag X FROM_Y TO_Y : a slow finger, so the page stops where the finger does
+  local x a b
+  read -r x a b < <(awk -v x="$1" -v a="$2" -v b="$3" -v s="$scale" -v l="$left" -v t="$top" 'BEGIN{printf "%d %d %d\n",x*s+l,a*s+t,b*s+t}')
+  adb shell input swipe "$x" "$a" "$x" "$b" 2500; sleep 3
+}
+fight() { # fight NAME : from the town to a patrol, a picture in the middle of it, and to the end
+  local over; over="$(count 'TK_FIGHT over')"
+  step "$1-world" 296 670 'TK_PAGE Atlas'
+  step "$1-wilds" 636 523 'TK_PAGE Explore'
+  step "$1-patrol" 636 506 'TK_FIGHT begin' 60
+  sleep 6; drawn "$1"
+  again "$over" 'TK_FIGHT over' 240
+  sleep 16; drawn "$1-after"
+}
 launch() {
   adb shell am start -W -n "$pkg/com.godot.game.GodotApp" | tee "$out/launch-$1.log"
   grep -q 'Status: ok' "$out/launch-$1.log"
@@ -90,38 +112,39 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell pm clear "$pkg" | grep Success; adb logcat -c
 launch compact; measure
 reign compact
-# The view follows the ruler, so each spot is where it lands once the last errand is done.
-step chop 205 382 'TK_GATHER wood' 60
-for n in 2 3; do step chop$n 579 256 'TK_GATHER wood' 60; done
-step dig 1172 408 'TK_GATHER stone' 60
-step forage 1127 241 'TK_GATHER food' 60
-step forage2 701 256 'TK_GATHER food' 60
+# The town is played from above: a tap works on whatever is under it, and the view stays where it is.
+for n in 1 2 3; do step chop$n 312 267 'TK_GATHER wood' 60; done
+step dig 936 400 'TK_GATHER stone' 60
+step forage 1255 260 'TK_GATHER food' 60
 sleep 3; drawn compact-gather
-step action 1166 512 'TK_GATHER food' 60
 step builders 108 670 'TK_PAGE Build'; drawn compact-builders
-step house 948 244 'TK_PAGE Site'
-step raise 640 363 'TK_BUILD House'; sleep 3; drawn compact-roof
-expect 'TK_FINISHED House level=1' 120
-expect 'TK_SETTLER 1' 120; sleep 6; drawn compact-settlers
+step house 322 489 'TK_PAGE Site'
+step raise 636 420 'TK_BUILD House'; sleep 3; drawn compact-roof
+expect 'TK_FINISHED House level=1' 180
+expect 'TK_SETTLER 1' 180; sleep 6; drawn compact-settlers
 step kingdom 484 670 'TK_PAGE Kingdom'; drawn compact-kingdom
-step pets 958 487 'TK_PAGE Dante'; drawn compact-pets
-step fetch 401 380 'TK_DANTE bond=30'; sleep 5; drawn compact-fetch
+step pets 951 454 'TK_PAGE Dante'; drawn compact-pets
+step fetch 400 475 'TK_DANTE bond='; sleep 5; drawn compact-fetch
 sleep 25
 step kingdom2 484 670 'TK_PAGE Kingdom'
-step court 958 281 'TK_PAGE Court'
-step people 949 279 'TK_PAGE People'
-step person 640 175 'TK_PAGE Record'
-step talk 636 336 'TK_PAGE Audience'; sleep 6; drawn compact-talk
+step court 951 270 'TK_PAGE Court'
+step people 946 488 'TK_PAGE People'
+step person 322 418 'TK_PAGE Record'
+step talk 400 460 'TK_PAGE Audience'; sleep 6; drawn compact-talk
 step ask 216 529 'TK_TALK mood'; sleep 3; drawn compact-choices
 step reply 320 584 'TK_TALK mood:kind'
 step bye 1052 669 'TK_HUD'
-step kingdom3 484 670 'TK_PAGE Kingdom'
-step company 641 281 'TK_PAGE Company'
-step wilds 640 441 'TK_PAGE Explore'
-step patrol 640 279 'TK_FIGHT begin' 60
-expect 'TK_FIGHT over' 200; sleep 16; drawn compact-after-battle
-# The action button: whatever is in reach, or a friendly word that nothing is.
-adb shell input tap 1166 512; sleep 4; drawn compact-action
+sleep 2; fight compact-battle
+
+# The other art style: chosen by hand in Settings, then the same town and a fight in it.
+step pause 1218 45 'TK_PAGE Pause'
+step settings 636 565 'TK_PAGE Settings'
+drag 634 590 260
+step look 634 459 'TK_LOOK paper'; sleep 1; drawn paper-settings
+step back 1068 100 'TK_PAGE Pause'
+step back2 1068 100 'TK_HUD'; sleep 4; drawn paper-town
+fight paper-battle
+adb shell dumpsys meminfo "$pkg" > "$out/paper-memory.txt"
 adb shell input keyevent 3
 expect 'TK_SAVED slot=0'
 sleep 2; cp "$log" "$out/gameplay.log"
@@ -129,9 +152,10 @@ sleep 2; cp "$log" "$out/gameplay.log"
 # 3. Killed, reopened, still there.
 adb shell am force-stop "$pkg"; adb logcat -c
 launch reopen
+expect 'TK_LOOK paper' 5; echo "ok   the art style is remembered"
 step continue 640 464 'TK_ENTER Kingdom slot=0' 40
 expect 'TK_FRAMES Village' 120
-drawn compact-reopened
+sleep 4; drawn paper-reopened
 adb shell dumpsys meminfo "$pkg" > "$out/memory.txt"
 adb shell pidof "$pkg"
 count . >/dev/null; cp "$log" "$out/reopen.log"

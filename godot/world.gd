@@ -96,6 +96,7 @@ func dress_world(paper:bool):
 	Paper.on=paper
 	if not paper: Paper.forget()
 	stage.puppet.tape.clear()
+	print("TK_LOOK ","paper" if paper else "painted")
 
 ## Every picture is timed. Auto gives up some extras when the phone cannot keep up.
 var watch:=0.0
