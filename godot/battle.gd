@@ -457,7 +457,6 @@ func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
 			events.append(["parry",f.at+Vector2(26*f.get("face",1.0),0)])
 			rouse(f,25)
 			if f.art==43: f.hp=mini(f.max,f.hp+6)          # a paladin takes heart
-			sound="anvil"
 			if by is Dictionary and by.get("reach",0)<=100 and by.role!="keep":
 				by["stun"]=1.3 if by.role!="boss" else 0.6
 				by["knock"]=-way*180.0
@@ -468,7 +467,6 @@ func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
 		rouse(f,5)
 		f["knock"]=f.get("knock",Vector2.ZERO)+way*(170.0 if heavy else 80.0)
 		f.hp=maxi(0,f.hp-amount)
-		sound="anvil"
 		if f.hp>0:
 			return true
 		f.hp=1
@@ -763,7 +761,7 @@ func swing_out(c, f:Dictionary):
 	f.delay=0.3
 	f["vel"]=way*Vector2(1,0.7)*clampf((best-(46.0 if pick and pick.art!=46 else 80.0))/0.12 if pick else 150.0,60.0,560.0) if not far else Vector2.ZERO
 	f["blow"]=["bolt" if far else "arc",maxi(1,roundi(might(c,f)*hit[0]))]
-	sound="arrow"
+	sound="swish"
 
 ## What the ruler's arm is worth right now.
 func might(c, f:Dictionary) -> int:

@@ -104,9 +104,21 @@ func above(c):
 	await create_timer(2.4).timeout
 	expect(w.stage.parlor.get("kind","")=="Bakery" and not w.stage.over(),"Inside the bakery")
 	await tap(330/12.8,420/7.2)
+	await create_timer(1.8).timeout
+	expect(absf(w.stage.parlor.me.at.x-272)<12,"The ruler walks to the oven: %s"%w.stage.parlor.me.at)
 	expect(w.stage.parlor.heat.get(0,0.0)>0.5 and E.has(c,"cornbread")>=2,"A touch on the oven bakes: "+str(s.store))
 	await press("Mend")
 	expect(E.wear(c,"Bakery")==0,"Mended")
+	w.active_stick=true
+	w.stick=Vector2(1,0)
+	await create_timer(1.2).timeout
+	w.active_stick=false
+	w.stick=Vector2.ZERO
+	expect(w.stage.parlor.me.at.x>400,"The stick walks indoors too")
+	w.stage.parlor.me.at=Vector2(1010,540)
+	w.stage.parlor.me.to=w.stage.parlor.me.at
+	await create_timer(0.3).timeout
+	expect(w.near.get("kind","") in ["station","person"],"Something to do by the shelf")
 	await press("Outside")
 	await create_timer(2.4).timeout
 	expect(w.stage.over() and w.book.page=="","Out again")
@@ -426,7 +438,11 @@ func start():
 	await create_timer(7).timeout
 	expect(c.player.gathered==had_+1,"Gather wood")
 	await tap(8,92)
-	await tap(74,36)
+	for title in w.book.menu_buttons.keys():
+		if title.begins_with("Upgrade  "):
+			await create_timer(0.3).timeout
+			await press(title)
+			break
 	expect(w.book.page=="Site" and w.book.kind=="Farm","Upgrade card")
 	await tap(50,58)
 	for i in 3:

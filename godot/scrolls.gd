@@ -847,7 +847,8 @@ static func market(b):
 
 ## ---- how to play
 
-const LESSONS=[["The town","hHouse","You see it from above. Drag to look around, pinch to zoom, tap anything to see what you can do with it. Trees, rocks and the river can be gathered."],
+const LESSONS=[["Inside","soven","Tap a building and choose Enter. Walk with the stick or by tapping. The round button works at whatever you stand beside."],["Chests and potions","schest","Clear all three chambers of a dungeon and its warden leaves a chest. Brew potions in your satchel, and use them from the round buttons in a fight."],
+	["Great works","hCastle","Five enormous things under Kingdom. They swallow wood and stone by the cartload, one part a day, and pay the town back for good."],["Special days","mstar","Every season has a festival, and couples marry in the square. A red button at the top takes you there."],["The town","hHouse","You see it from above. Drag to look around, pinch to zoom, tap anything to see what you can do with it. Trees, rocks and the river can be gathered."],
 	["Jobs","mtime","Round pictures are jobs, and the ring is the time left. Tap fires and foxes. Hammer what is broken. Hold crates and lost animals to carry them."],
 	["People","f34","Hold someone to lift them, and drop them on a building to give them work. They remember what you decide, for days."],
 	["Buildings","mhammer","Tap one and choose Enter to look inside. Touch the stars in there to help. Tap again to upgrade."],

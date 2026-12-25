@@ -42,7 +42,7 @@ static func has(kind:String) -> bool:
 	return ROOMS.has(kind)
 
 static func enter(c, kind:String) -> Dictionary:
-	var r:={"kind":kind,"t":0.0,"look":0.0,"folk":[],"heat":{},"helped":{},"made":0,"bit":0.0,"hammer":0.0,"rng":RandomNumberGenerator.new()}
+	var r:={"kind":kind,"t":0.0,"look":0.0,"folk":[],"heat":{},"helped":{},"made":0,"bit":0.0,"hammer":0.0,"rng":RandomNumberGenerator.new(),"me":{"at":DOOR+Vector2(44,66),"to":DOOR+Vector2(190,80),"face":1.0,"go":[],"busy":0.0,"act":"","pace":0.0},"pup":DOOR+Vector2(0,74)}
 	r.rng.seed=hash([kind,c.town.day,c.town.hour])
 	muster(r,c,true)
 	return r
@@ -91,6 +91,56 @@ static func muster(r:Dictionary, c, at_once:=false):
 		r.folk.append(here)
 		n+=1
 
+## The ruler walks about in here too, by stick or by tap, and Dante comes along.
+const FLOOR_:=Rect2(104,514,1092,92)
+static func steer(r:Dictionary, dt:float, stage):
+	var me: Dictionary=r.me
+	var game=stage.get("game")
+	me.busy=maxf(0,me.busy-dt)
+	var push:=Vector2.ZERO
+	if game and game.active_stick and game.book.page=="": push=game.stick
+	if me.busy>0: me.pace=0.0
+	else:
+		if push.length()>0.15:
+			me.go=[]
+			me.to=(me.at+push*Vector2(60,36)).clamp(FLOOR_.position,FLOOR_.end)
+		var gap: Vector2=me.to-me.at
+		var top:=236.0*(push.length() if push.length()>0.15 else 1.0)
+		me.pace=lerpf(me.pace,top if gap.length()>5 else 0.0,1.0-exp(-dt*11.0))
+		if gap.length()>5:
+			if absf(gap.x)>4: me.face=signf(gap.x)
+			me.at=me.at.move_toward(me.to,me.pace*dt)
+		elif me.go:
+			var go: Array=me.go
+			me.go=[]
+			if game: game.room_do(go)
+	var heel: Vector2=me.at+Vector2(-84*me.face,10)
+	var far: float=r.pup.distance_to(heel)
+	r["trot"]=far>26 if r.get("trot",false) else far>74
+	if r.trot: r.pup=r.pup.move_toward(heel,dt*clampf(far*3.4,90,290))
+
+## What the round button would do here: the nearest station, person or the door.
+static func near(r:Dictionary, c) -> Dictionary:
+	if not r.has("me") or r.me.busy>0: return {}
+	var best:={}
+	var least:=1.0
+	var at: Vector2=r.me.at
+	for k in ROOMS[r.kind][1].size():
+		var f: Array=ROOMS[r.kind][1][k]
+		var d: float=absf(at.x-f[1])/(f[2]*0.62)
+		if d<least:
+			least=d
+			best={"kind":"station","id":k,"at":Vector2(f[1],BACK),"say":WORDS.get(f[3],"Help"),"icon":5}
+	for a in r.folk:
+		var d: float=at.distance_to(a.at)/104.0-0.1
+		if d<least and a.pose!="Sleeping":
+			least=d
+			best={"kind":"person","id":a.i,"at":a.at,"say":"Talk","icon":10}
+	var door:=at.distance_to(DOOR+Vector2(20,56))/110.0
+	if door<least: best={"kind":"out","id":0,"at":DOOR,"say":"Leave","icon":9}
+	return best
+const WORDS={"bake":"Bake","knead":"Knead","stock":"Stack","pour":"Pour","stir":"Stir","grind":"Grind","haul":"Haul","churn":"Churn","feed":"Feed","sleep":"Tuck in","tidy":"Tidy","heat":"Stoke","hammer":"Hammer","polish":"Polish","saw":"Saw","mine":"Dig","pray":"Pray","nurse":"Nurse","read":"Read","write":"Write","count":"Count","guard":"Inspect","train":"Train","weave":"Weave","gaze":"Gaze"}
+
 static func seat(r:Dictionary, a:Dictionary) -> Vector2:
 	var spots: Array=ROOMS[r.kind][2].filter(func(f):return f[0] in ["table","stool","desk"])
 	if spots.is_empty(): return Vector2(r.rng.randf_range(300,1000),584)
@@ -101,6 +151,7 @@ static func tick(r:Dictionary, dt:float, c, stage):
 	r.t+=dt
 	r.look-=dt
 	r.hammer=maxf(0,r.hammer-dt)
+	if r.has("me") and c.world.mode!="Observer": steer(r,dt,stage)
 	if r.look<=0:
 		r.look=1.6
 		muster(r,c)
@@ -302,6 +353,9 @@ static func draw(r:Dictionary, c, s):
 	for n in r.folk.size(): line.append([r.folk[n].at.y+0.5,n,"folk"])
 	for k in room[2].size(): line.append([FRONT-26,k,"front"])
 	if kind=="Stables" and c.town.level("Stables")>0: line.append([BACK+6,0,"horse"])
+	if r.has("me") and c.world.mode!="Observer":
+		line.append([r.me.at.y+0.7,0,"me"])
+		if not c.Kennel.away(c,"Dante"): line.append([r.pup.y+0.6,0,"pup"])
 	line.sort_custom(func(a,b):return a[0]<b[0] or (a[0]==b[0] and a[1]<b[1]))
 	var shelved:=0
 	for item in line:
@@ -352,6 +406,17 @@ static func draw(r:Dictionary, c, s):
 				s.facing["stabled"]=1.0
 				s.actor(s.art.frame(24),Vector2(510,BACK+40),200,"stabled","Idle" if fmod(s.elapsed,8)<5 else "Eating")
 			"folk": person(r,r.folk[item[1]],c,s)
+			"me":
+				var me: Dictionary=r.me
+				var act: Array=ACTS.get(me.act,["Idle","",1.0]) if me.busy>0 else ["Idle","",1.0]
+				var pose: String=act[0] if me.busy>0 else ("Running" if me.pace>150 else ("Walking" if me.pace>20 else "Idle"))
+				if s.selected>=0: pose="Listening"
+				s.facing["ruler"]=me.face
+				s.actor(s.art.ruler(c),me.at,172,"ruler",pose,s.art.COLORS[c.player.color],fmod(s.elapsed*1.3,1.0) if me.busy>0 and pose=="Working" else 0.0,0,0,act[1] if me.busy>0 else "")
+			"pup":
+				if absf(r.me.at.x-r.pup.x)>8: s.facing["dog"]=signf(r.me.at.x-r.pup.x)
+				s.dante(r.pup,96,"Running" if r.get("trot",false) else "Idle")
+				s.hits.append([Rect2(r.pup-Vector2(46,86),Vector2(92,92)),"dog",0])
 	if night>0.15 or room[0]=="stone":
 		for x in [470,860]:
 			s.sprite(s.art.good("lantern"),Vector2(x,112),Vector2.ONE*56,0.05*sin(s.elapsed+x))

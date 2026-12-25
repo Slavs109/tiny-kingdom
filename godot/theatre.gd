@@ -747,13 +747,15 @@ func read_battle():
 				shake=maxf(shake,11.0 if big and (mine or e[3]==1) else (6.0 if mine else 3.0))
 				hold=maxf(hold,0.10 if big else 0.04)
 				if game:
-					if big: game.sound.cue("thud",0.9)
+					game.sound.cue("hitbig" if big else "hit",0.55 if big else 0.42)
 					if mine or big: game.buzz(60 if mine and big else (38 if big else 24),0.95 if big else 0.45)
 			"block":
 				for i in 9: bit(at+Vector2(0,-50),Vector2(randf_range(-240,240),randf_range(-240,20)),randf_range(0.15,0.32),"spark",randf_range(4,7))
 				rise("Blocked",at+Vector2(-34,-108),Color("cfe6ff"),24)
 				shake=maxf(shake,4)
-				if game: game.buzz(26,0.5)
+				if game:
+					game.buzz(26,0.5)
+					game.sound.cue("block",0.7)
 			"parry":
 				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.42,0.42,"ring",190.0,0.0])
 				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.18,0.18,"flash",112.0,1.0])
@@ -763,7 +765,9 @@ func read_battle():
 				slow=maxf(slow,0.34)
 				kick=maxf(kick,0.06)
 				shake=maxf(shake,7)
-				if game: game.buzz(70,1.0)
+				if game:
+					game.buzz(70,1.0)
+					game.sound.cue("parry",0.8)
 			"miss":
 				rise("Missed",at+Vector2(-30,-104),Color(1,0.95,0.84,0.9),23)
 			"quake":
@@ -803,17 +807,21 @@ func read_battle():
 			"cast":
 				for i in 14: bit(at+Vector2(randf_range(-30,30),0),Vector2(randf_range(-20,20),randf_range(-210,-90)),randf_range(0.5,0.9),"star",randf_range(8,15))
 			"heal":
+				if game: game.sound.cue("heal",0.6)
 				for i in 12: bit(at+Vector2(randf_range(-32,32),-30),Vector2(randf_range(-20,20),randf_range(-120,-50)),randf_range(0.7,1.2),"heart",randf_range(12,18))
 			"dust","push":
 				for i in 8: bit(at+Vector2(randf_range(-20,20),-4),Vector2(randf_range(-150,60),randf_range(-40,-5)),randf_range(0.35,0.7),"dust",randf_range(10,20))
 			"fire":
+				if game: game.sound.cue("fire",0.55)
 				for i in 16: bit(at+Vector2(randf_range(-26,26),-10),Vector2(randf_range(-30,30),randf_range(-190,-60)),randf_range(0.4,0.9),"ember",randf_range(8,17))
 			"frost":
 				for i in 16: bit(at+Vector2(randf_range(-30,30),randf_range(-80,0)),Vector2(randf_range(-60,60),randf_range(-90,20)),randf_range(0.4,0.9),"star",randf_range(6,12))
 				bits.append([at-Vector2(0,40),Vector2.ZERO,0.4,0.4,"ring",120.0,0.0])
+				if game: game.sound.cue("frost",0.8)
 				rise("Frozen",at+Vector2(-34,-110),Color("a8ecff"),28)
 			"bolt":
 				bolts.append([at,elapsed])
+				if game: game.sound.cue("bolt",0.6)
 				bits.append([at-Vector2(0,30),Vector2.ZERO,0.22,0.22,"flash",150.0,1.0])
 				shake=maxf(shake,8)
 			"burst":
@@ -919,6 +927,7 @@ func held(key:String, size:float, turn:float):
 
 ## How high off the ground the next figure is. Its shadow stays below.
 var hover:=0.0
+var crowd:=false             # many small people at once: draw them the cheaper way
 func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swing:=0.0, hurt:=0.0, baby:=0.0, with:=""):
 	var turn: float=facing.get(key,1.0)
 	shade(at,size*0.34*clampf(1.0-hover/size*0.6,0.4,1.0),0.42*tint.a)
@@ -928,7 +937,15 @@ func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swi
 		paint=Color(1.9,1.35,1.25)
 	puppet.manner=with
 	if c and key is String and key in ["dog","friend"]: puppet.wear=c.Kennel.worn(c,"Dante" if key=="dog" else friend())
-	puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
+	if crowd and key is String and key.begins_with("p"):
+		if (puppet.beat_+key.hash())%puppet.period==0 or not puppet.replay(self,key,at):
+			puppet.reel=[]
+			puppet.thrift=true
+			puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
+			puppet.thrift=false
+			puppet.tape[key]=[at,puppet.beat_,puppet.reel,puppet.hand,puppet.near_hand,puppet.arm,puppet.tex_id]
+			puppet.reel=null
+	else: puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
 	puppet.wear=[]
 	if with!="":
 		held(with,size,turn)
@@ -1342,10 +1359,14 @@ func draw_town():
 		var t: Array=town.trees[i]
 		if near.has_point(t[0]) and grows(t):
 			line.append([t[0].y,i,"tree"])
+	crowd=magnify<1.7 and selected<0
+	puppet.period=3 if magnify<0.95 or low else 2
 	var n:=1000
 	for kind in town.plots:
 		var working: bool=c.town.projects.any(func(q):return q.kind==kind)
-		if (c.town.level(kind)>0 or working) and near.grow(120).has_point(town.plots[kind][0]):
+		var foot: Vector2=town.plots[kind][0]
+		var wide_: float=town.house_size(kind,c.town.level(kind))
+		if (c.town.level(kind)>0 or working) and view.intersects(Rect2(foot-Vector2(wide_*0.72,wide_*1.15),Vector2(wide_*1.44,wide_*1.3))):
 			line.append([town.DECK.x-20 if kind=="Bridge" else town.plots[kind][0].y,n,"house",kind])
 			n+=1
 	for i in mini(town.homes.size(),c.town.level("House")-1):
@@ -1371,9 +1392,10 @@ func draw_town():
 	if grown>=0.6:
 		line.append([958.0,n+1,"well"])
 	n+=2
+	var folk_in:=view.grow_individual(50,20,50,90)
 	for i in town.folk.size():
 		var f: Dictionary=town.folk[i]
-		if not f.inside and near.has_point(f.at):
+		if not f.inside and folk_in.has_point(f.at):
 			line.append([f.at.y,n,"person",i])
 		n+=1
 	for i in town.beasts.size():
@@ -1411,6 +1433,7 @@ func draw_town():
 			"task": task(m,Tasks.find(c,item[3]))
 			"dog": pup(stands(m,p.dog),dog_size()*magnify)
 			"friend": buddy(stands(m,second),magnify)
+	crowd=false
 	draw_set_transform_matrix(m)
 	if not low:
 		clouds_below(view)

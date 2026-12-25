@@ -122,7 +122,7 @@ func _process(dt):
 func toast(text:String):
 	note.text=text
 	note_time=2.9
-	note.position.y=(130 if c and c.battle.active else 84) if page=="" else 104
+	note.position.y=(130 if c and c.battle.active else (84 if game.stage.parlor.is_empty() else 146)) if page=="" else 104
 	note.modulate.a=1
 
 func typography(control:Control, size:int, title:=false, color:=INK, outline:=0):
@@ -326,7 +326,7 @@ func show_page(to:String, redraw:=false):
 		talk_screen(redraw)
 		print("TK_PAGE Audience")
 		return
-	game.update_audio()
+	game.update_audio.call_deferred()
 	if to=="Tale":
 		tale_screen()
 		return
@@ -698,6 +698,7 @@ func hud():
 		return
 	if not game.stage.parlor.is_empty():
 		Pages.room_hud(self)
+		if c.world.mode!="Observer": thumb_pads(true)
 		return
 	strip=Panel.new()
 	strip.add_theme_stylebox_override("panel",leather(DARK,GOLD,20))
@@ -714,15 +715,7 @@ func hud():
 	tabs()
 	joystick=null
 	act_ring=null
-	if joystick_enabled():
-		joystick=round_(game.STICK,78,Color(0.20,0.13,0.24,0.50),PAPER,4)
-		knob=round_(game.STICK,38,Color("f6d58c"),INK,4)
-	if c.world.mode!="Observer" and not game.stage.over():
-		act_ring=round_(game.ACT,66,RED,GOLD,5)
-		act_icon=picture(ui,art.icon(6),0)
-		fixed(act_icon,game.ACT.x-31,game.ACT.y-50,62,62)
-		act_word=fixed(label(ui,"Action",25,PAPER,true),game.ACT.x-66,game.ACT.y+8,132,38)
-		typography(act_word,25,true,PAPER,6)
+	thumb_pads(not game.stage.over())
 	badge=Panel.new()
 	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel",leather(Color(0.22,0.14,0.24,0.86),GOLD,20,2))
@@ -739,6 +732,18 @@ func hud():
 	if c.world.place!=0:
 		bar("Explore",show_page.bind("Explore"),1060,160 if game.stage.inside else 92,196,60,7,TEAL)
 	hud_update()
+
+## The stick on the left and, where there is something to do, the round button on the right.
+func thumb_pads(act:bool):
+	if joystick_enabled():
+		joystick=round_(game.STICK,78,Color(0.20,0.13,0.24,0.50),PAPER,4)
+		knob=round_(game.STICK,38,Color("f6d58c"),INK,4)
+	if c.world.mode!="Observer" and act:
+		act_ring=round_(game.ACT,66,RED,GOLD,5)
+		act_icon=picture(ui,art.icon(6),0)
+		fixed(act_icon,game.ACT.x-31,game.ACT.y-50,62,62)
+		act_word=fixed(label(ui,"Action",25,PAPER,true),game.ACT.x-66,game.ACT.y+8,132,38)
+		typography(act_word,25,true,PAPER,6)
 
 ## ---- a fight: the left thumb walks, the right one strikes, guards and slips away
 var pads:={}
@@ -1055,6 +1060,37 @@ func order(command:String):
 	if not c.battle.active:
 		game.after_battle()
 
+## Pictures per second and the slowest of the last ninety, for anybody who asked to see it.
+var dial: Label
+var rim: Control
+func gauge():
+	if not game.gauge:
+		if is_instance_valid(rim): rim.queue_free()
+		return
+	if not is_instance_valid(dial):
+		rim=Control.new()
+		rim.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		rim.z_index=50
+		add_child(rim)
+		dial=label(rim,"",20,Color("d7ffe6"),true)
+		typography(dial,20,true,Color("d7ffe6"),7)
+		dial.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		fixed(dial,24,78,420,30)
+	rim.visible=page==""
+	var worst:=0.0
+	for q in game.clock_: worst=maxf(worst,q)
+	if Engine.get_process_frames()%12==0: dial.text="%d per second   •   slowest %d ms%s"%[roundi(game.rate()),roundi(worst*1000),"   •   light" if game.stage.low else ""]
+
+func thumbs():
+	if is_instance_valid(joystick) and is_instance_valid(knob):
+		knob.position=game.STICK-knob.size/2+game.stick*44
+	if is_instance_valid(act_ring):
+		var n: Dictionary=game.near
+		act_word.text=n.get("say","Action")
+		act_icon.texture=art.icon(n.icon) if n and n.icon!=10 else art.frame(10) if n else art.icon(6)
+		for part in [act_ring,act_icon,act_word]:
+			part.modulate.a=1.0 if n else 0.5
+
 func hud_update():
 	if page!="" or not c:
 		return
@@ -1078,15 +1114,9 @@ func hud_update():
 	place_ring()
 	if not game.stage.parlor.is_empty():
 		Pages.room_update(self)
+		thumbs()
 		return
-	if is_instance_valid(joystick) and is_instance_valid(knob):
-		knob.position=game.STICK-knob.size/2+game.stick*44
-	if is_instance_valid(act_ring):
-		var n: Dictionary=game.near
-		act_word.text=n.get("say","Action")
-		act_icon.texture=art.icon(n.icon) if n and n.icon!=10 else art.frame(10) if n else art.icon(6)
-		for part in [act_ring,act_icon,act_word]:
-			part.modulate.a=1.0 if n else 0.5
+	thumbs()
 	count_strip()
 	tabs()
 	for i in stats.size():
@@ -1267,6 +1297,7 @@ func goal() -> Dictionary:
 
 const Scrolls=preload("res://scrolls.gd")
 const Vault=preload("res://vault.gd")
+const Desk=preload("res://desk.gd")
 const Loot=preload("res://loot.gd")
 const Wonders=preload("res://wonders.gd")
 const Champion=preload("res://champion.gd")
@@ -1296,7 +1327,7 @@ func populate():
 					show_page("Start")
 				else:
 					toast("Save to a free slot first."),RED)
-		"Settings": preferences()
+		"Settings": Desk.settings(self)
 		"Saves": saves()
 		"Replace":
 			prose("Keep the current save and its backup in a dated archive, then free slot %d for a new reign?"%(slot+1))
@@ -1309,55 +1340,12 @@ func populate():
 			prose("Tiny Kingdom  •  built with Godot 4.5.1")
 			prose("Original art and music for Tiny Kingdom. Illustrated paper cast and scenery created with OpenAI ImageGen.")
 			prose("Music uses FluidR3 GM samples by Frank Wen via Benjamin Gleitzman’s midi-js-soundfonts, under CC BY 3.0 US. Samples arranged and mixed for the game. creativecommons.org/licenses/by/3.0/us/")
+			prose("The tunes of the seasons, the night, the feast, the deep places and the rooms, and most noises, are computed by tools/band.py. No recordings are used in them.")
 			prose("Lilita One by Juan Montoreano and Baloo 2 by Ek Type. SIL Open Font License 1.1")
 			for file in ["Baloo-2-OFL.txt","Lilita-One-OFL.txt"]:
 				prose(FileAccess.get_file_as_string("res://licenses/"+file))
 			prose(Engine.get_license_text())
 		_: play_pages()
-
-func preferences():
-	for key in game.sound.levels:
-		var r=line()
-		label(r,"%s  %d%%"%[key,roundi(100*game.sound.levels[key])],25,INK,true)
-		for amount in [-0.1,0.1]:
-			button(r,"−" if amount<0 else "+",func():
-				game.sound.levels[key]=clampf(game.sound.levels[key]+amount,0,1)
-				game.settings(true)
-				refresh())
-	var options=line()
-	button(options,"Graphics • "+("Low" if game.stage.low else "High"),func():
-		game.stage.low=not game.stage.low
-		game.settings(true)
-		refresh(),TEAL)
-	if not game.stage.low:
-		button(options,"Motion • "+("120" if game.fluid else "60"),func():
-			game.fluid=not game.fluid
-			game.settings(true)
-			refresh(),TEAL)
-	button(options,"Joystick • "+("On" if game.joystick else "Off"),func():
-		game.joystick=not game.joystick
-		game.settings(true)
-		refresh(),TEAL)
-	button(options,"Vibration • "+("On" if game.vibration else "Off"),func():
-		game.vibration=not game.vibration
-		game.settings(true)
-		game.buzz(40,0.7)
-		refresh(),TEAL)
-	button(options,"Tips • "+("On" if game.tutorial else "Off"),func():
-		game.tutorial=not game.tutorial
-		if c:
-			c.world.tutor=game.tutorial
-		game.settings(true)
-		refresh(),TEAL)
-	if c and not c.battle.active:
-		heading("Fights")
-		var hard=line()
-		for i in 3:
-			button(hard,TRIALS[i][0],func():
-				c.world["trial"]=i
-				refresh(),RED if c.world.get("trial",1)==i else TEAL)
-		prose(TRIALS[c.world.get("trial",1)][1])
-	link("Credits and licenses","Credits",8)
 
 func saves():
 	for i in 3:
@@ -1446,41 +1434,12 @@ func play_pages():
 	var t=c.town
 	match page:
 		"Kingdom": halls()
-		"Build":
-			if Wonders.open(c): Scrolls.door(self,rows,"Great works","Works",art.wonder("Cathedral",3),"Five things far too big for this town. Bring wood, stone and gold by the cartload.",Vector2(924,112))
-			prose("Three crews   •   %d busy      %d wood     %d stone     %d beds"%[t.projects.size(),t.wood,t.stone,t.beds()])
-			for plan in (t.FIRST+t.PLANS.keys().filter(func(k):return k not in t.FIRST) if t.bare else t.PLANS.keys()):
-				var r=line()
-				picture(r,art.stage_of(plan,maxi(1,t.level(plan))),94)
-				var lvl: int=t.level(plan)
-				var price: Array=t.price(plan)
-				var desc: String=t.BENEFIT[plan]
-				var title: String=plan+("  •  Lv %d"%lvl if lvl else "")
-				var info=label(r,title+"\n"+desc,23,INK,false,true)
-				info.size_flags_stretch_ratio=1.65
-				var btn=button(r,("Upgrade" if lvl else "Build")+("  •  %d gold"%price[2] if price[2] else "  •  %dw %ds"%[price[0],price[1]]),open_site.bind(plan),TEAL,5,270)
-				if goal().get("build","")==plan and c.world.tutor: wanted=btn
-				for job in t.projects:
-					if job.kind==plan:
-						btn.text="%dh left"%job.remaining
+		"Build": Desk.build(self)
 		"Herd","Fields","Goods","Board","Crop","Deeds","Animal","Caravan","Stats": Pages.open(self,page)
 		"Site": site_page()
 		"Romance": romance_page()
 		"Dante": Hearth.pets(self)
-		"Record":
-			var person: Dictionary=t.people[index]
-			var r=line()
-			portrait(r,person,150,true,true)
-			var quote: String=Talk.tidy(Voices.say(person,c,chat),c)
-			label(r,"%s   •   %s, %d\n“%s”\n%s   •   %s   •   Trust %d"%[person.name,person.job if person.age>=16 else Estate.rank(person),person.age,quote,person.trait,person.activity,person.trust],25,INK,false,true)
-			if c.world.place==0:
-				button(rows,"Go and talk",func():game.meet(index),RED)
-			decision(rows,"Give a gift   •   10 gold",t.gift.bind(index),"A gesture remembered.",0)
-			Pages.person(self,person)
-			prose("Wants to %s.   Faith of the %s."%[person.ambition.to_lower(),person.belief])
-			if person.memories: heading("What they remember")
-			for memory in person.memories:
-				prose("•  "+person.name.split(" ")[0]+" "+memory)
+		"Record": Desk.citizen(self)
 
 ## Everything about one building.
 func site_page():

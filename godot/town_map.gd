@@ -552,6 +552,7 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 	time+=dt
 	settle(c)
 	var people: Array=c.town.people
+	var special: String=c.Moments.kind(c)
 	# The list follows the town: somebody died or moved, somebody new is on the road.
 	for i in range(folk.size()-1,-1,-1):
 		if i>=people.size() or folk[i].name!=people[i].name:
@@ -576,7 +577,7 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 			f.tool=f.tool if f.tool in ["mug","book","flowers","apples","purse","bread"] else ""
 			f.hold=f.tool
 			continue
-		var about: String=p.activity+c.Moments.kind(c)
+		var about: String=p.activity+special
 		if f.key!=about:
 			f.key=about
 			f.wait=minf(f.wait,rng.randf()*1.6)
@@ -633,8 +634,9 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 		folk[held].wait=1.2
 		folk[held].pose="Celebrating"
 		folk[held].inside=false
-	greetings(c,talking,ruler)
-	elbow_room(dt,talking,ruler)
+	turn_+=1
+	if turn_%8==0: greetings(c,talking,ruler)
+	elbow_room(minf(dt*3.0,maxf(dt,0.1)),talking,ruler)
 	animals(dt,c,ruler)
 	chatter(dt,c,talking,speed)
 
@@ -663,15 +665,22 @@ func greetings(c, talking:int, ruler:Vector2):
 				break
 
 ## Nobody stands inside anybody else, and people step aside for the ruler.
+## A third of them at a time, each with three times the push.
+var turn_:=0
 func elbow_room(dt:float, talking:int, ruler:Vector2):
-	for i in folk.size():
+	var spots:=PackedVector2Array()
+	spots.resize(folk.size())
+	for i in folk.size(): spots[i]=folk[i].at if not folk[i].inside else Vector2(-99999,i*500.0)
+	for i in range(turn_%3,folk.size(),3):
 		var f: Dictionary=folk[i]
 		if f.inside or i==talking:
 			continue
 		var push:=Vector2.ZERO
-		for j in folk.size():
-			if j!=i and not folk[j].inside:
-				push+=away(f.at-folk[j].at,34.0 if not (f.pose in ["Embrace","Sitting"] and folk[j].pose==f.pose) else 18.0,i-j)
+		var here:=spots[i]
+		for j in spots.size():
+			var gap:=here-spots[j]
+			if j!=i and absf(gap.x)<34.0 and absf(gap.y)<34.0:
+				push+=away(gap,34.0 if not (f.pose in ["Embrace","Sitting"] and folk[j].pose==f.pose) else 18.0,i-j)
 		push+=away(f.at-ruler,36.0,1)*1.6
 		if push!=Vector2.ZERO:
 			var to: Vector2=f.at+push.limit_length(1.5)*dt*46

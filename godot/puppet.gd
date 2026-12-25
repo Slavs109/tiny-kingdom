@@ -45,18 +45,59 @@ var step_dt:=0.016
 var hand:=Vector2.ZERO
 var arm:=0.0
 
+## Small figures far below need fewer folds than a hero in close-up.
+var fine: Array=[]
+var plain: Array=[]
 func _init():
-	for r in ROWS+1:
-		for k in COLS+1:
-			us.append(float(k)/COLS-0.5)
-			vs.append(1.0-float(r)/ROWS)
-	for r in ROWS:
-		for k in COLS:
-			var a:=r*(COLS+1)+k
-			indices.append_array([a,a+1,a+COLS+1,a+1,a+COLS+2,a+COLS+1])
+	fine=weave(COLS,ROWS)
+	plain=weave(2,3)
+	us=fine[0]
+	vs=fine[1]
+	indices=fine[2]
+
+static func weave(cols:int, rows:int) -> Array:
+	var u:=PackedFloat32Array()
+	var v:=PackedFloat32Array()
+	var ids:=PackedInt32Array()
+	for r in rows+1:
+		for k in cols+1:
+			u.append(float(k)/cols-0.5)
+			v.append(1.0-float(r)/rows)
+	for r in rows:
+		for k in cols:
+			var a:=r*(cols+1)+k
+			ids.append_array([a,a+1,a+cols+1,a+1,a+cols+2,a+cols+1])
+	return [u,v,ids]
+
+## In a crowd every small figure is worked out on every second picture and only carried along in between.
+var tape:={}
+var reel=null
+var thrift:=false
+var beat_:=0
+var period:=2
+func replay(canvas:CanvasItem, key, at:Vector2) -> bool:
+	var was=tape.get(key)
+	if was==null or was[1]<=beat_-period: return false
+	var by: Vector2=at-was[0]
+	var on:=canvas.get_canvas_item()
+	RenderingServer.canvas_item_add_set_transform(on,Transform2D(0.0,by))
+	for q in was[2]: RenderingServer.canvas_item_add_triangle_array(on,q[0],q[1],q[2],q[3],NO_BONES,NO_WEIGHTS,q[4])
+	RenderingServer.canvas_item_add_set_transform(on,Transform2D.IDENTITY)
+	hand=was[3]+by
+	near_hand=was[4]+by
+	arm=was[5]
+	tex_id=was[6]
+	return true
+static var NO_BONES:=PackedInt32Array()
+static var NO_WEIGHTS:=PackedFloat32Array()
+
+func paint(on:RID, ids:PackedInt32Array, pts:PackedVector2Array, tint:PackedColorArray, uvs:PackedVector2Array, sheet:RID):
+	RenderingServer.canvas_item_add_triangle_array(on,ids,pts,tint,uvs,NO_BONES,NO_WEIGHTS,sheet)
+	if reel!=null: reel.append([ids,pts,tint,uvs,sheet])
 
 func tick(dt:float, time:float):
 	step_dt=dt
+	beat_+=1
 	now=time
 
 func forget():
@@ -188,6 +229,10 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 	var sa:=sin(tilt)
 	var sn:=sin(s.beat)
 	var cs:=cos(s.beat)
+	var weave_: Array=plain if thrift and own else fine
+	us=weave_[0]
+	vs=weave_[1]
+	indices=weave_[2]
 	var pts:=PackedVector2Array()
 	pts.resize(us.size())
 	var uvs:=PackedVector2Array()
@@ -258,7 +303,7 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 		var px:=x*turn*size
 		var py:=-y*size
 		pts[i]=at+Vector2(px*ca-py*sa,px*sa+py*ca-lift)
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,pts,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),sheet.get_rid())
+	paint(canvas.get_canvas_item(),indices,pts,PackedColorArray([tint]),uvs,sheet.get_rid())
 	hand=at+Vector2((0.19+reach*0.42+lean*0.11)*turn*size,-0.30*squash*size-lift)
 	arm=(blow*1.55-0.25*absf(minf(blow,0.0))+p[6]*wave*2.4+lean*0.5)*signf(turn)
 	if rig.is_empty():
@@ -396,8 +441,8 @@ func place(q:Vector2, still:bool) -> Vector2:
 	var py: float=-y*bend[5]
 	return bend[6]+Vector2(px*bend[7]-py*bend[8],px*bend[8]+py*bend[7]-bend[9])
 
-const FLAT:=[0,1,2,0,2,3]
-const JOINTED:=[0,1,2,0,2,3,3,2,4,3,4,5]
+const FLAT:PackedInt32Array=[0,1,2,0,2,3]
+const JOINTED:PackedInt32Array=[0,1,2,0,2,3,3,2,4,3,4,5]
 ## One cut-out piece turned about its joint. Legs bend with the body, and at the knee; the rest keeps its own shape.
 func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, stiff:=false, knee:=0.0):
 	var pivot:=Vector2(l[6],l[7])
@@ -408,7 +453,7 @@ func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, st
 	var whole:=leaf.get_size()
 	var o:=Vector2(l[0],l[1])/whole
 	var e:=(Vector2(l[0]+l[2],l[1]+l[3]) if l.size()!=10 else Vector2(l[0]+l[8],l[1]+l[9]))/whole
-	var order: Array=FLAT
+	var order:=FLAT
 	if stiff:
 		var unit: float=bend[5]/254.0
 		var young: float=bend[10]
@@ -435,7 +480,7 @@ func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, st
 			pts.append(place(bent+Vector2(d.x*ck-d.y*sk,d.x*sk+d.y*ck),true))
 		var half:=lerpf(o.y,e.y,0.52)
 		uvs=PackedVector2Array([o,Vector2(e.x,o.y),Vector2(e.x,half),Vector2(o.x,half),e,Vector2(o.x,e.y)])
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),PackedInt32Array(order),pts,PackedColorArray([tint]),uvs,PackedInt32Array(),PackedFloat32Array(),leaf.get_rid())
+	paint(canvas.get_canvas_item(),order,pts,PackedColorArray([tint]),uvs,leaf.get_rid())
 
 ## A plain picture whose top sways and whose foot stays put. For trees, banners and grass.
 func sway(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:Vector2, bend:float, tint:=Color.WHITE, flip:=1.0):

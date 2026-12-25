@@ -4,6 +4,7 @@ const Puppet=preload("res://puppet.gd")
 const Looks=preload("res://looks.gd")
 var person:={}
 var ruler                     # a painted figure instead of a citizen
+var bare:=false               # no frame, no wall behind
 var whole:=false              # head to toe, or head and shoulders
 var alive:=false
 var puppet=Puppet.new()
@@ -18,7 +19,7 @@ func _process(dt):
 	puppet.tick(dt,time)
 	queue_redraw()
 func _draw():
-	draw_style_box(card(true),Rect2(Vector2.ZERO,size))
+	if not bare: draw_style_box(card(true),Rect2(Vector2.ZERO,size))
 	if not alive: puppet.tick(1.0,1.0)
 	puppet.manner=""
 	var tex=ruler if ruler else Looks.of(person)
@@ -27,7 +28,7 @@ func _draw():
 	elif ruler: puppet.draw(self,tex,Vector2(size.x*0.49,size.y*1.62),size.y*1.55,"me","Idle",1.0)
 	else: puppet.draw(self,tex,Vector2(size.x*0.50,size.y*(1.47 if small==1.0 else 1.55)),size.y*(1.34 if small==1.0 else 1.44),"me","Idle",1.0)      # room for a tall hat
 	draw_set_transform(Vector2.ZERO)
-	draw_style_box(card(false),Rect2(Vector2.ZERO,size))
+	if not bare: draw_style_box(card(false),Rect2(Vector2.ZERO,size))
 
 static var cards:={}
 static func card(full:bool) -> StyleBoxFlat:

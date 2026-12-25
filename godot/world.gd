@@ -80,11 +80,38 @@ func arrange():
 	stage.base=stage.margin
 	stage.position=stage.margin
 
+## 0 decides for itself, 1 everything, 2 the light version.
+var graphics:=0
+var gauge:=false             # show how fast it runs
+var tired:=false             # it was too slow for a while: the light version, until the next start
+var clock_:=[]               # how long the last pictures took
+func apply_graphics():
+	stage.low=graphics==2 or (graphics==0 and tired)
+	Engine.max_fps=30 if graphics==2 else (120 if fluid else 60)
+
+## Every picture is timed. Auto gives up some extras when the phone cannot keep up.
+var watch:=0.0
+func measure(dt:float):
+	clock_.append(dt)
+	if clock_.size()>90: clock_.pop_front()
+	watch+=dt
+	if watch<5.0 or clock_.size()<90: return
+	watch=0.0
+	if graphics==0 and not tired and Engine.max_fps!=30 and not OS.has_feature("editor") and not testing and rate()<43:
+		tired=true
+		apply_graphics()
+
+func rate() -> float:
+	var sum:=0.0
+	for q in clock_: sum+=q
+	return clock_.size()/maxf(0.001,sum)
+
 func settings(write:bool):
 	var cfg:=ConfigFile.new()
 	if write:
 		cfg.set_value("audio","mix",sound.levels)
-		cfg.set_value("play","low",stage.low)
+		cfg.set_value("play","graphics",graphics)
+		cfg.set_value("play","gauge",gauge)
 		cfg.set_value("play","stick",joystick)
 		cfg.set_value("play","buzz",vibration)
 		cfg.set_value("play","fluid",fluid)
@@ -97,12 +124,13 @@ func settings(write:bool):
 			for key in sound.levels:
 				if mix.get(key) is float:
 					sound.levels[key]=clampf(mix[key],0,1)
-		stage.low=cfg.get_value("play","low",false)==true
+		graphics=clampi(int(cfg.get_value("play","graphics",2 if cfg.get_value("play","low",false)==true else 0)),0,2)
+		gauge=cfg.get_value("play","gauge",false)==true
 		joystick=cfg.get_value("play","stick",false)==true
 		vibration=cfg.get_value("play","buzz",true)==true
 		fluid=cfg.get_value("play","fluid",false)==true
 		tutorial=cfg.get_value("play","tips",true)==true
-	Engine.max_fps=30 if stage.low else (120 if fluid else 60)
+	apply_graphics()
 
 ## A touch of vibration, never a rattle: at most one every 60 milliseconds.
 func buzz(ms:int, strength:float):
@@ -215,21 +243,33 @@ func update_audio():
 	var song:="menu"
 	var ambient:="day"
 	if c:
-		song="kingdom"
-		if c.town.hour<6 or c.town.hour>=20:
-			ambient="night"
+		var here: Dictionary=c.world.regions[c.world.place]
+		var late: bool=c.town.hour<6 or c.town.hour>=21
+		var special: String=book.Moments.kind(c) if c.world.place==0 else ""
+		# Every season has its tune, and every other day the old one comes back.
+		song={"Spring":"spring","Summer":"summer","Autumn":"autumn","Winter":"winter"}[c.town.season] if c.town.day%3!=2 else "kingdom"
+		if late: song="night"
+		ambient="night" if c.town.hour<6 or c.town.hour>=20 else ("town" if c.world.place==0 and c.town.people.size()>=5 else "day")
 		if c.world.place:
-			song="road"
-		if c.town.season=="Winter":
-			song="winter"
-		if c.world.regions[c.world.place].biome=="Blight":
-			song="ink"
+			song="wild" if here.biome in ["Forest","Swamp","Magic woods","Mountains"] else "road"
+			if here.biome=="Snowlands": song="winter"
+			if here.biome=="Blight": song="ink"
+			if stage.inside:
+				song="deep"
+				ambient="cave"
+		if special in ["festival","wedding"]: song="feast"
+		if special in ["storm","siege"]: song="storm"
+		if not stage.parlor.is_empty():
+			song="cozy"
+			ambient="hearth"
 		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale","Date","Romance","Scene","Saga"]:
 			song="story"
-		if c.battle.active or c.combat.active:
+		if book.page=="Revel": song="feast" if book.party[0]!="lights" else "night"
+		if c.battle.active:
 			song="battle" if not c.battle.kind in ["Boss","Ember","Nemesis","Tale","Raid"] else "boss"
-		if c.town.weather in ["Rain","Thunder"]:
+		if c.town.weather in ["Rain","Thunder"] and ambient!="cave":
 			ambient="rain"
+		if special=="storm" and stage.parlor.is_empty(): ambient="storm"
 	sound.scene(song,ambient)
 
 func frame_sample():
@@ -257,6 +297,8 @@ func _process(delta):
 	if not loaded:
 		return
 	last_input+=delta
+	measure(delta)
+	book.gauge()
 	if last_input>60 and Engine.max_fps!=30:
 		Engine.max_fps=30
 	var frozen: bool=book.page!=""
@@ -288,6 +330,7 @@ func _process(delta):
 				c.advance()
 				update_audio()
 				notice()
+				herald()
 				if c.town.weather=="Thunder" and c.town.hour%3==0:
 					sound.cue("thunder")
 				if c.town.hour==0:
@@ -406,7 +449,8 @@ func labor(what:String, at:Vector2):
 
 ## The nearest thing worth a press: {kind, id, at, tall, say, icon}.
 func nearby() -> Dictionary:
-	if stage.over() or not stage.parlor.is_empty(): return {}
+	if not stage.parlor.is_empty(): return Rooms.near(stage.parlor,c) if c.world.mode!="Observer" and stage.passing.is_empty() else {}
+	if stage.over(): return {}
 	if c.battle.active or stage.linger or c.world.mode=="Observer" or not stage.passing.is_empty():
 		return {}
 	var me: Vector2=c.player.pos
@@ -461,6 +505,38 @@ func nearby() -> Dictionary:
 				best={"kind":a[0],"id":a[1],"at":a[2],"tall":a[4],"say":a[5],"icon":a[6],"score":score}
 	return best
 
+## The ruler has reached what he was sent to, or stands beside it.
+func room_do(go:Array):
+	var r: Dictionary=stage.parlor
+	if r.is_empty(): return
+	match go[0]:
+		"out": leave_room()
+		"mend":
+			r.me.act="hammer"
+			r.me.busy=0.8
+			mend(r.kind)
+		"person":
+			for a in r.folk:
+				if a.i==go[1]: r.me.face=1.0 if a.at.x>r.me.at.x else -1.0
+			meet(go[1])
+		"station":
+			var f: Array=Rooms.ROOMS[r.kind][1][go[1]]
+			if absf(f[1]-r.me.at.x)>8: r.me.face=signf(f[1]-r.me.at.x)
+			r.me.act=f[3]
+			r.me.busy=1.0
+			match Rooms.help(r,go[1],c,stage):
+				"made": sound.cue("achievement",0.5)
+				"done": sound.cue({"hammer":"anvil","mine":"stone","saw":"wood","read":"open","write":"open","gaze":"spell","pray":"chime"}.get(f[3],"build"),0.6)
+				"short": book.toast("The stores have nothing to make here.")
+			buzz(14,0.3)
+
+## Send him over there.
+func room_go(go:Array, at:Vector2):
+	var me: Dictionary=stage.parlor.me
+	me.to=at.clamp(Rooms.FLOOR_.position,Rooms.FLOOR_.end)
+	me.go=go
+	if me.at.distance_to(me.to)<8: me.to=me.at
+
 ## The action button.
 func act():
 	if not c or book.page!="" or c.battle.active or not stage.passing.is_empty() or doing!="" or stage.action_time>0:
@@ -471,6 +547,9 @@ func act():
 		stage.perform("Celebrating","",0.3,c.player.pos)
 		return
 	print("TK_ACT ",near.kind," ",near.say)
+	if not stage.parlor.is_empty():
+		room_do([near.kind,near.id])
+		return
 	trail.clear()
 	active_stick=false
 	stick=Vector2.ZERO
@@ -667,8 +746,19 @@ func raised(kind:String):
 	stage.cheer(at,40)
 	stage.shout(kind if book.Wonders.done(c,kind) else kind+": "+book.Wonders.PARTS[book.Wonders.stage(c,kind)-1].to_lower())
 	sound.cue("achievement")
+	if book.Wonders.done(c,kind): sound.cue("cheer",0.8)
 	buzz(60,0.7)
 	store_game()
+
+## The bell at noon, and the first sound of a special day.
+var heard:=""
+func herald():
+	if c.world.place!=0 or book.page!="": return
+	var kind: String=book.Moments.kind(c)
+	if kind!=heard:
+		heard=kind
+		if kind!="": sound.cue({"festival":"cheer","wedding":"bell","siege":"warhorn","storm":"thunder"}[kind],0.7)
+	elif c.town.hour==12 and c.town.level("Church")>0: sound.cue("bell",0.45 if c.Wonders.done(c,"Cathedral") else 0.22)
 
 ## Over to where it is happening, with what can be done about it.
 func to_moment(fly:=true):
@@ -700,6 +790,7 @@ func moment_act(what:String):
 			var say: String=M.played(c,score)
 			book.show_page("")
 			stage.cheer(M.spot(c),20+int(score*40))
+			if score>0.5: sound.cue("cheer",0.7)
 			book.toast(say)
 			store_game())
 		return
@@ -722,7 +813,7 @@ func shovel(house:String):
 	var at: Vector2=stage.town.plots[house][0]
 	var clear: bool=book.Moments.shovel(c,house)
 	stage.shakes["drift"+house]=stage.elapsed
-	sound.cue("step_snow",1.0,0.8)
+	sound.cue("shovel")
 	buzz(20,0.4)
 	for i in 12: stage.bit(at+Vector2(randf_range(-60,60),randf_range(-70,-10)),Vector2(randf_range(-160,160),randf_range(-200,-40)),randf_range(0.4,0.9),"smoke",randf_range(10,22))
 	if clear:
@@ -786,7 +877,7 @@ func _input(event):
 		return
 	if event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
 		last_input=0
-		Engine.max_fps=30 if stage.low else (120 if fluid else 60)
+		Engine.max_fps=30 if graphics==2 else (120 if fluid else 60)
 	if event.is_action_pressed("ui_cancel"):
 		if not stage.parlor.is_empty() and book.page=="": leave_room()
 		else: book.back()
@@ -912,9 +1003,9 @@ func on_pad(at:Vector2) -> String:
 		for what in PADS:
 			if p.distance_to(pad_at(what))<PADS[what][1]+6: return what
 		return ""
-	if joystick and stage.parlor.is_empty() and p.distance_to(STICK)<92:
+	if joystick and p.distance_to(STICK)<92:
 		return "stick"
-	if stage.over() or not stage.parlor.is_empty(): return ""
+	if stage.over(): return ""
 	return "act" if p.distance_to(ACT)<78 else ""
 
 func _unhandled_input(event):
@@ -998,6 +1089,9 @@ func choose(point:Vector2):
 		if not ringed and c.world.mode!="Observer" and stage.town.wet(at) and at.y>110:
 			strike_at("fish",at)
 		elif not ringed: stage.bits.append([stage.ground(point),Vector2.ZERO,0.3,0.3,"ring",26.0,0.0])
+	elif not stage.parlor.is_empty() and c.world.mode!="Observer":
+		room_go([],stage.ground(point) if stage.over() else point)
+		stage.bits.append([stage.parlor.me.to,Vector2.ZERO,0.3,0.3,"ring",40.0,0.0])
 	elif stage.parlor.is_empty() and c.world.mode!="Observer":
 		go(stage.ground(point),"")
 
@@ -1049,17 +1143,17 @@ func touch(hit:Array):
 		"task":
 			if not watching: task_touch(Tasks.find(c,hit[2]))
 		# inside
-		"out": leave_room()
+		"out":
+			if watching: leave_room()
+			else: room_go(["out",0],Rooms.DOOR+Vector2(20,60))
 		"station":
 			if watching: return
-			match Rooms.help(stage.parlor,hit[2],c,stage):
-				"made": sound.cue("achievement",0.5)
-				"done": sound.cue("build",0.6)
-				"short": book.toast("The stores have nothing to make here.")
-			buzz(14,0.3)
+			var f: Array=Rooms.ROOMS[stage.parlor.kind][1][hit[2]]
+			var beside: float=f[1]+(-58.0 if stage.parlor.me.at.x<f[1] else 58.0)
+			room_go(["station",hit[2]],Vector2(beside,540))
 		"mend":
 			if watching: return
-			mend(stage.parlor.kind)
+			room_go(["mend",0],Vector2([480,860,720][hit[2]],524))
 
 func strike_at(what:String, at:Vector2):
 	if doing!="" or stage.action_time>0: return
@@ -1129,6 +1223,7 @@ func enter_room(kind:String):
 	stage.passage(func():
 		stage.iris=Vector2.INF
 		stage.parlor=Rooms.enter(c,kind)
+		update_audio()
 		stage.bits.clear()
 		stage.marks.clear()
 		stage.prizes.clear()
@@ -1141,6 +1236,7 @@ func leave_room():
 	sound.cue("close")
 	stage.passage(func():
 		stage.parlor={}
+		update_audio()
 		stage.bits.clear()
 		stage.marks.clear()
 		stage.prizes.clear()

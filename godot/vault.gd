@@ -90,7 +90,7 @@ static func great(b, kind:String):
 			return
 		b.refresh()
 		b.toast("The builders thank you." if what==1 else "You have nothing they need right now.")
-		b.game.sound.cue("hammer" if what==1 else "error"),RED,-1,214,64)
+		b.game.sound.cue("build" if what==1 else "error"),RED,-1,214,64)
 	btn.text="Start" if n==0 and gave==[0,0,0] else "Give materials"
 	btn.add_theme_font_size_override("font_size",23)
 	b.fixed(btn,694,150,216,64)
@@ -161,7 +161,7 @@ static func chest(b):
 		cover.disabled=true
 		hint.hide()
 		sway.kill()
-		b.game.sound.cue("open")
+		b.game.sound.cue("chest")
 		b.game.buzz(60,0.9)
 		var t:=box.create_tween()
 		t.tween_property(box,"scale",Vector2(1.16,0.78),0.12)
