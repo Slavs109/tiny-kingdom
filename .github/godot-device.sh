@@ -95,6 +95,7 @@ fight() { # fight NAME : from the town to a patrol, a picture in the middle of i
   step "$1-wilds" 636 523 'TK_PAGE Explore'
   step "$1-patrol" 636 506 'TK_FIGHT begin' 60
   sleep 6; drawn "$1"
+  step "$1-auto" 103 663 "TK_AUTO true" 60
   again "$over" 'TK_FIGHT over' 240
   sleep 16; drawn "$1-after"
 }

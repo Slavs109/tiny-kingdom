@@ -1065,6 +1065,8 @@ func change_speed():
 func order(command:String):
 	if not c.battle.command(c,command):
 		toast("Check mana, supplies and cooldown.")
+	elif command=="Auto":
+		print("TK_AUTO ",c.battle.turn().auto)
 	if not c.battle.active:
 		game.after_battle()
 
