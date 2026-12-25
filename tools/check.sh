@@ -14,6 +14,7 @@ for file in *.gd tests/*.gd; do run --check-only -s "$file"; done
 run -s tests/smoke.gd
 run -s tests/display.gd
 run -s tests/backup.gd
+run -s tests/sandbox.gd
 run -s tests/regression.gd
 run -s tests/systems.gd
 run -s tests/beginning.gd

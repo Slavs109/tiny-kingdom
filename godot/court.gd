@@ -1,10 +1,10 @@
 extends RefCounted
 var state := {"name":"Bram","portrait":0,"house":"Alder","trait":"Bold","line":[],"claims":[],"generation":1,"age":25,"spouse":"","heirs":[],"tax":1,"law":"Balanced","faith":"Old Gods","legitimacy":70,"last_day":-1,"factions":{"Nobles":50,"Merchants":50,"Clergy":50,"Workers":50},"crimes":0}
-func advance(town):
+func advance(town, double_tax:=false):
 	if state.last_day==town.day:
 		return
 	state.last_day=town.day
-	town.gold+=state.tax*(3+town.people.size()/4)
+	town.gold+=state.tax*(3+town.people.size()/4)*(2 if double_tax else 1)
 	state.legitimacy=clampi(state.legitimacy+town.level("Castle")-state.crimes/3,0,100)
 	if town.food<10 or state.tax==3:
 		for person in town.people:
@@ -21,11 +21,12 @@ func advance(town):
 	factions.Merchants=clampi(factions.Merchants+1-state.tax,0,100)
 	if town.food<10 or factions.Workers<25:
 		state.crimes+=1
+	if not town.aging: return
 	for heir in state.heirs:
 		if town.day>0 and (heir.age<16 or town.day%4==0): heir.age+=1
 	if town.day>0 and town.day%4==0:
 		state.age+=1
-		if state.age>=70:
+		if town.mortality and state.age>=70:
 			succeed(town)
 func succeed(town):
 	state.line.append({"name":state.name,"spouse":state.spouse,"day":town.day,"children":state.heirs.duplicate(true),"house":state.house})

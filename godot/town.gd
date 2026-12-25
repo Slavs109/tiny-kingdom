@@ -315,6 +315,9 @@ func related(p: Dictionary, other: Dictionary) -> bool:
 			return true
 	return false
 
+var aging:=true
+var mortality:=true
+
 func dawn():
 	season=["Spring","Summer","Autumn","Winter"][(day/3)%4]
 	weather=["Clear","Clear","Fog","Thunder","Snow" if season=="Winter" else "Rain"][rng.randi_range(0,4)]
@@ -330,11 +333,12 @@ func dawn():
 	stock.gems+=level("Mine")
 	stock.tools+=level("Warehouse")
 	for p in people:             # children shoot up, grown people take their time
-		if p.age<16 or day%4==0: p.age+=1
+		if aging and (p.age<16 or day%4==0): p.age+=1
 		if p.age==12 and not p.has("trade"): apprentice(p)
 	for i in range(people.size()-1,-1,-1):
 		var p := people[i]
-		if (p.health<=0 or p.age>=82 or p.loyalty<=0) and people.size()>1:
+		if not mortality: p.health=maxi(1,p.health)
+		if ((mortality and (p.health<=0 or p.age>=82)) or p.loyalty<=0) and people.size()>1:
 			var line: String = p.name+(" emigrated." if p.loyalty<=0 and p.health>0 else " died aged %d."%p.age)
 			record(line)
 			departed.append(line)

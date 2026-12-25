@@ -31,6 +31,7 @@ var mode:=0
 var royal:="Bram"
 var number:=""
 var abundant:=false
+var rules:={"aging":true,"mortality":true,"events":true,"double_tax":false}
 var slot:=0
 var stats:=[]
 var owed:=[0,0,0,0]
@@ -453,10 +454,11 @@ func start_new():
 	var fresh=game.Campaign.new()
 	fresh.start(number.to_int(),fresh.MODES[mode],royal,profile,abundant,mode==0)
 	fresh.world.tutor=game.tutorial
+	fresh.world["trial"]=trial
+	if mode==1: fresh.world["rules"]=rules.duplicate()
 	if not game.archive.save(fresh,slot):
 		toast(game.archive.message)
 		return
-	fresh.world["trial"]=trial
 	game.enter(fresh)
 	if mode==0 and (not game.testing or game.opening):
 		game.begin_tale()
@@ -670,6 +672,11 @@ func create():
 		button(rows,"Unlimited resources   "+("On" if abundant else "Off"),func():
 			abundant=not abundant
 			refresh(),DARK)
+		var names:={"aging":"Citizen and dynasty aging","mortality":"Citizen death and royal succession","events":"Storyteller events","double_tax":"Double tax income"}
+		for key in names:
+			button(rows,names[key]+"   "+("On" if rules[key] else "Off"),func():
+				rules[key]=not rules[key]
+				refresh(),DARK)
 	var seeds=line()
 	label(seeds,"World number",26,INK,true).size_flags_stretch_ratio=0.5
 	field(seeds,number,"Seed",12,func(s):number=s)

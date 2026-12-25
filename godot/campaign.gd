@@ -297,6 +297,11 @@ func settle_in():
 		Pets.meet(self,"Marmalade")
 
 func advance():
+	var rules:Dictionary={}
+	if world.mode=="Sandbox" and world.get("rules") is Dictionary:
+		rules=world.rules
+	town.aging=rules.get("aging",true)!=false
+	town.mortality=rules.get("mortality",true)!=false
 	town.advance()
 	Estate.hour(self)
 	Moments.hour(self)
@@ -325,9 +330,9 @@ func advance():
 	player.dante="Sleeping" if town.hour>=22 or town.hour<6 else "Following"
 	if not town.bare:
 		realms.advance(town)
-		court.advance(town)
+		court.advance(town,rules.get("double_tax")==true)
 		Romance.dawn(self)
-		director.advance(town,court,player)
+		if rules.get("events",true)!=false: director.advance(town,court,player)
 		quests.advance(town,court)
 	refill()
 
