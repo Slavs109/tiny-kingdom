@@ -435,7 +435,10 @@ func start():
 			await press(title)
 			break
 	expect(w.book.page=="Site" and w.book.kind=="Farm","Upgrade card")
-	await tap(50,58)
+	await press("Back")
+	expect(w.book.page=="Build","Return from the building detail")
+	await press("Back")
+	expect(w.book.page=="","Back to the village")
 	for i in 3:
 		await press("Clock")
 	expect(w.speed==10,"Time runs faster")
@@ -504,8 +507,17 @@ func start():
 	await press("Kingdom")
 	await press("Journal")
 	await press("Quests")
-	await press("Deliver 10 stone   •   Earn 15 gold")
-	expect(c.quests.quests[0].status=="Completed","Petition")
+	var active: int=-1
+	for i in c.quests.quests.size():
+		if c.quests.quests[i].status=="Open" and c.quests.quests[i].deadline>=c.town.day:
+			active=i
+			break
+	expect(active>=0,"A current village petition")
+	if active>=0:
+		var q: Dictionary=c.quests.quests[active]
+		c.town.set(q.resource,maxi(c.town.get(q.resource),q.amount))
+		await press("Deliver %d %s   •   Earn %d gold"%[q.amount,q.resource,q.reward])
+		expect(q.status=="Completed","Petition fulfilled for its actual resource")
 	await thumbs(c)
 	await treasure(c)
 	await festival(c)

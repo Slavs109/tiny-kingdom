@@ -1171,6 +1171,14 @@ func choose(point:Vector2):
 		go(stage.ground(point),"")
 
 func hit_at(point:Vector2) -> Array:
+	# A quarrel's two figures and balloon are actionable even when a passer-by
+	# overlaps them. Otherwise the ordinary citizen wheel hides the choice.
+	if stage.over():
+		for i in range(stage.hits.size()-1,-1,-1):
+			var event: Array=stage.hits[i]
+			if event[1]=="task" and event[0].has_point(point):
+				var task_: Dictionary=Tasks.find(c,event[2])
+				if task_.get("type","")=="quarrel": return event
 	for i in range(stage.hits.size()-1,-1,-1):
 		if stage.hits[i][0].has_point(point): return stage.hits[i]
 	return []
