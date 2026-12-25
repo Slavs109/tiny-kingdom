@@ -219,7 +219,7 @@ func _initialize():
 					if p.name in [q.who,q.other] and Talk.PAST.has(q.type+":"+q.how) and p.age>=16:
 						check(Talk.hub(p,g).any(func(o):return o[1]=="past"),"%s wants to talk about it"%p.name)
 						var said:=Talk.node("past",p,g,1)
-						check(said.say.length()>8 and not "%s" in said.say and said.options.size()==3,"And has something to say")
+						check(said.say.length()>8 and not "%s" in said.say and said.options.size()==2,"And has two focused responses")
 						Talk.effect("past:kind",p,g)
 						check(Talk.past(p,g).is_empty(),"Once")
 			for i in 5:
