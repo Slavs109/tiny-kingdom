@@ -77,6 +77,18 @@ drag() { # drag X FROM_Y TO_Y : a slow finger, so the page stops where the finge
   read -r x a b < <(awk -v x="$1" -v a="$2" -v b="$3" -v s="$scale" -v l="$left" -v t="$top" 'BEGIN{printf "%d %d %d\n",x*s+l,a*s+t,b*s+t}')
   adb shell input swipe "$x" "$a" "$x" "$b" 2500; sleep 3
 }
+seek() { # seek NAME X PATTERN Y... : how far a page glides depends on the frame rate, so try these heights from the top down
+  local name="$1" x="$2" want="$3" before y i; shift 3
+  before="$(count "$want")"
+  for y in "$@"; do
+    tap "$x" "$y"
+    for i in 1 2 3 4 5 6; do
+      sleep 1
+      if [[ "$(count "$want")" -gt "$before" ]]; then echo "ok   $name (at $y)"; return 0; fi
+    done
+  done
+  echo "No $name in column $x gave: $want"; shot "failure-$name"; exit 1
+}
 fight() { # fight NAME : from the town to a patrol, a picture in the middle of it, and to the end
   local over; over="$(count 'TK_FIGHT over')"
   step "$1-world" 296 670 'TK_PAGE Atlas'
@@ -139,8 +151,9 @@ sleep 2; fight compact-battle
 # The other art style: chosen by hand in Settings, then the same town and a fight in it.
 step pause 1218 45 'TK_PAGE Pause'
 step settings 636 565 'TK_PAGE Settings'
-drag 634 590 260
-step look 634 459 'TK_LOOK paper'; sleep 1; drawn paper-settings
+drag 634 590 340
+# Above this card the column holds only the sound bars, which do not answer a tap.
+seek look 634 'TK_LOOK paper' 200 285 370 455 540 600; sleep 1; drawn paper-settings
 step back 1068 100 'TK_PAGE Pause'
 step back2 1068 100 'TK_HUD'; sleep 4; drawn paper-town
 fight paper-battle
