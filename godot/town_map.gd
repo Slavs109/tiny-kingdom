@@ -24,6 +24,8 @@ var grid:=AStarGrid2D.new()
 var lanes:={}
 var buckets:={}
 var signature:=""
+var cleared:={}               # trees that had to go for a great work
+const Wonders=preload("res://wonders.gd")
 var bridge:=false
 var wide:=false             # the second paddock is fenced
 var plots:={}
@@ -78,7 +80,8 @@ func house_size(kind:String, rank:int) -> float:
 
 ## Called often; only does work when something was built.
 func settle(c):
-	var now: String=str(c.town.buildings)+str(c.town.projects.map(func(q):return q.kind))
+	var works: Array=Wonders.pieces(c)
+	var now: String=str(c.town.buildings)+str(c.town.projects.map(func(q):return q.kind))+str(works.size())
 	if now==signature:
 		return
 	signature=now
@@ -101,7 +104,12 @@ func settle(c):
 			solid.append([at+Vector2(0,-w*0.13),Vector2(w*0.39,w*0.13),false])
 	for i in mini(homes.size(),c.town.level("House")-1):
 		solid.append([homes[i][0]+Vector2(0,-30),Vector2(90,30),false])
+	cleared.clear()
+	for w in works: solid.append([w[2]+Vector2(0,-w[3]*0.10),Vector2(w[3]*(0.40 if w[0]!="Great wall" else 0.5),w[3]*(0.10 if w[0]!="Great wall" else 0.06)),false])
 	for t in trees:
+		if not works.is_empty() and Wonders.covers(c,t[0]):
+			cleared[t[0]]=true
+			continue
 		if t[3]!="" and (c.town.buildings.has(t[3]) or t[3] in up):
 			continue
 		match t[1]:
@@ -308,6 +316,7 @@ func reset(c):
 	beasts.clear()
 	talks.clear()
 	time=0
+	pack=""              # or the same herd, opened twice, would never be let out again
 	signature=""
 	settle(c)
 	rng.seed=c.world.seed+c.town.day
@@ -358,6 +367,14 @@ func errand(i:int, p:Dictionary, c) -> Dictionary:
 			out.time=rng.randf_range(6,12)
 			out.tool=["bread","mug","bread","apples"][(i+int(time/40))%4]
 		"Socializing":
+			var sights: Array=Wonders.pieces(c).filter(func(w):return w[1]==3 and w[0]!="Great wall")
+			if sights and beloved(p,c)<0 and rng.randf()<0.22:        # an evening stroll, to look up at it
+				var sight: Array=sights[rng.randi_range(0,sights.size()-1)]
+				out.to=sight[2]+Vector2(rng.randf_range(-0.42,0.42)*sight[3],rng.randf_range(22,54))
+				out.look=sight[2]-Vector2(0,80)
+				out.pose="Celebrating" if rng.randf()<0.25 else "Idle"
+				out.time=rng.randf_range(5,10)
+				return out
 			var spot:=Vector2(1280,930) if c.town.level("Market")+c.town.level("Town hall")>0 else FIRE
 			if i%3==2 and built("Tavern",c): spot=door("Tavern")+Vector2(0,34)
 			var pair:=i/2

@@ -49,6 +49,12 @@ const WARDENS={"Village":["Big Bertram",46,"brute"],"Cave":["Grumble",18,"brute"
 const BRUTE=[["slam",0.88,1.2,1.9],["rush",0.72,1.1,1.5],["quake",1.05,1.1,2.2]]
 const DUEL=[["cut",0.44,1.0,0.95],["rush",0.42,1.0,1.1],["cleave",0.66,1.4,1.4]]
 const Saga=preload("res://saga.gd")
+const Loot=preload("res://loot.gd")
+const Wonders=preload("res://wonders.gd")
+const Champion=preload("res://champion.gd")
+var sip:=0.0          # until the next potion
+var window:=PARRY     # how long a guard counts as perfect
+var boost:=1.0        # how fast royal fury fills
 var risen:=0          # bones called up during this step
 
 func spawn(side:int, title:String, art:int, hp:int, hit:int, reach:int, speed:int, role:String, index:int=-1):
@@ -88,6 +94,7 @@ func begin(c, mission:String, rival:int=-1):
 	events.clear()
 	pet_wait.clear()
 	ward=0
+	sip=0
 	steer=Vector2.ZERO
 	hands=0
 	pressed=0
@@ -97,8 +104,16 @@ func begin(c, mission:String, rival:int=-1):
 	morale=c.world.morale
 	var region: Dictionary=c.world.regions[c.world.place]
 	terrain=region.biome
+	if mission=="Duel":
+		single(c,rival)
+		return
 	var blade: int=c.GEAR[c.player.gear[0]][0]
 	spawn(0,c.court.state.name,c.court.state.portrait,c.player.hp,13+blade+c.player.level*2+c.Estate.stat(c,"might")*2+(2 if Pets.has(c,"Ash") else 0),78,150,"ruler")
+	if Loot.wears(c,"Stout heart"):
+		fighters[0].max+=30
+		fighters[0].hp+=30
+	if Loot.wears(c,"Little sun"): fighters[0]["fury"]=50.0
+	tune(c)
 	var alone: bool=mission=="Nemesis"          # a duel is a duel; only Dante never listens
 	if c.player.loyalty>=30:
 		var stats:=Pets.fighter(c,"Dante")
@@ -178,6 +193,40 @@ func begin(c, mission:String, rival:int=-1):
 			f.hit=maxi(1,roundi(f.hit*(1.0+(tall-1.0)*0.5)*[0.6,1.0,1.25][trial]))
 	sound="march"
 
+## One hero, one monster. `rival` is the hero; which monster is written on c.combat.enemy.
+func single(c, who:int):
+	enemy_realm=-1
+	var h: Dictionary=c.heroes.roster[who]
+	var form: Array=Champion.FORM.get(h["class"],Champion.FORM.Warrior)
+	var far: bool=form[0]!="blade"
+	h.mana=maxi(30,h.mana)
+	spawn(0,h.name,c.Look.get(h["class"],12),h.hp,Champion.hit(h),260 if far else 78,150,"ruler",who)
+	fighters[0].max=maxi(100,h.hp)
+	if far: fighters[0].type="Magic" if form[0]=="spark" else "Pierce"
+	terrain=Champion.PLACES.get(c.combat.enemy,"Forest")
+	var m: Array=c.combat.MONSTERS[c.combat.enemy]
+	var trial: int=c.world.get("trial",1)
+	var tall:=1.0+0.08*clampi(int(h.level)-1,0,20)
+	var queenly: bool=c.combat.enemy=="Young dragon"
+	var art: int=Champion.ART[c.combat.enemy]
+	spawn(1,c.combat.enemy,art,roundi(m[0]*2.3*tall*[0.75,1.0,1.3][trial]),roundi((5+m[1]*0.8)*(1.0+(tall-1.0)*0.5)*[0.6,1.0,1.25][trial]),245 if queenly else (190 if art==22 else 74),65 if queenly else 104,"boss" if queenly else "foe")
+	fighters.back().at=Vector2(900,520)
+	morale=80
+	tune(c)
+	sound="march"
+
+## What charms, blades and trades change about the rules, looked up once a step.
+func tune(c):
+	window=PARRY
+	boost=1.0
+	var h:=Champion.hero(self,c)
+	if h:
+		window=Champion.form(self,c)[4]
+		if h["class"]=="Bard": boost=2.0
+		return
+	if Loot.wears(c,"Watchful eye"): window=0.36
+	if c.player.gear[0]=="Oathkeeper": boost=2.0
+
 ## Remembered for the next time Corvin comes round.
 func habit(what:String):
 	var h: Dictionary=fighters[0].get("habit",{})
@@ -209,7 +258,7 @@ func command(c, action:String) -> bool:
 		"Retreat":
 			finish(c,false)
 		"Starfall":
-			if cooldown>0 or c.town.stock.mana<star_cost(c):
+			if kind=="Duel" or cooldown>0 or c.town.stock.mana<star_cost(c):
 				return false
 			c.town.stock.mana-=star_cost(c)
 			cooldown=4
@@ -227,7 +276,8 @@ func command(c, action:String) -> bool:
 			var me: Dictionary=fighters[0]
 			if me.get("stun",0.0)>0 or me.hp<=0:
 				return false
-			roll=0.9
+			roll=0.9 if kind!="Duel" else maxf(0.62,Champion.form(self,c)[5])
+			if me.get("swift",0.0)>0: roll=0.66
 			var way:=steer.normalized() if steer.length()>0.25 else Vector2(-me.get("face",1.0),0)
 			me["dash"]=0.24
 			me["way"]=Vector2(way.x,way.y*0.6)
@@ -238,7 +288,7 @@ func command(c, action:String) -> bool:
 		"Strike":
 			pressed=0.28
 			take_hand()
-		"Pet Dante","Pet friend":
+		"Pet Dante","Pet friend" when kind!="Duel":
 			return pet_move(c,Pets.party(c)[0 if action=="Pet Dante" else -1])
 		"Advance","Hold","Charge","Rally":
 			if action=="Rally":
@@ -251,10 +301,13 @@ func command(c, action:String) -> bool:
 			else:
 				order=action
 		_:
+			if action.begins_with("Potion "): return kind!="Duel" and Loot.use(self,c,action.substr(7))
+			if action.begins_with("Skill "): return Champion.perform(self,c,action.substr(6))
 			return false
 	return true
 
 func star_cost(c) -> int:
+	if Loot.wears(c,"Rain drop"): return 3 if Pets.has(c,"Cinder") else 5
 	if c.world.get("saga",{}).get("ending","")=="wear": return 2       # the crown lends a hand
 	return 6 if Pets.has(c,"Cinder") else 10
 
@@ -276,7 +329,7 @@ func pet_move(c, name:String) -> bool:
 		if f.name==name and f.hp>0:
 			me=f
 	var power: float=skill[3]*(1.0+0.3*Pets.stage(c,name))
-	pet_wait[name]=9.0
+	pet_wait[name]=9.0 if not Loot.wears(c,"Dinner bell") else 4.5
 	me["swing"]=SWING
 	me["len"]=SWING
 	me["wind"]=SWING*0.5
@@ -371,9 +424,10 @@ func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
 		return false
 	if guarding and f.get("stun",0.0)<=0:
 		habit("guard")
-		if guard_time<PARRY:
+		if guard_time<window:
 			events.append(["parry",f.at+Vector2(26*f.get("face",1.0),0)])
 			rouse(f,25)
+			if f.art==43: f.hp=mini(f.max,f.hp+6)          # a paladin takes heart
 			sound="anvil"
 			if by is Dictionary and by.get("reach",0)<=100 and by.role!="keep":
 				by["stun"]=1.3 if by.role!="boss" else 0.6
@@ -393,7 +447,7 @@ func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
 	return true
 
 func rouse(f:Dictionary, amount:float):
-	f["fury"]=clampf(f.get("fury",0.0)+amount,0,100)
+	f["fury"]=clampf(f.get("fury",0.0)+amount*boost,0,100)
 
 func step(c, dt:float):
 	if not active:
@@ -402,6 +456,17 @@ func step(c, dt:float):
 	if time<0.8:          # both sides walk on before anybody swings
 		return
 	ward=maxf(0,ward-dt)
+	sip=maxf(0,sip-dt)
+	tune(c)
+	var lead: Dictionary=fighters[0]
+	for key in ["swift","hidden","strong","venom"]:
+		if lead.has(key):
+			lead[key]-=dt
+			if lead[key]<=0: lead.erase(key)
+	if Loot.wears(c,"Green leaf") and kind!="Duel" and lead.hp>0 and fmod(time,3.0)<dt: lead.hp=mini(lead.max,lead.hp+3)
+	if kind=="Duel" and lead.hp>0 and fmod(time,1.0)<dt:
+		var h:=Champion.hero(self,c)
+		if h: h.mana=mini(50,h.mana+2)
 	for name in pet_wait:
 		pet_wait[name]=maxf(0,pet_wait[name]-dt)
 	roll=maxf(0,roll-dt)
@@ -473,7 +538,7 @@ func fly(dt:float):
 						var shooter=null
 						for f in fighters:
 							if f.id==m.get("by",-1): shooter=f
-						var turned:=guarding and guard_time<PARRY and roll<=0.5
+						var turned:=guarding and guard_time<window and roll<=0.5
 						reach_ruler(foe,shooter,m.damage,way,false)
 						if turned and shooter!=null and shooter.hp>0:      # caught in time, it goes back where it came from
 							missiles.append({"from":end,"to":shooter.id,"damage":m.damage,"magic":m.magic,"start":end,"by":foe.id})
@@ -490,7 +555,7 @@ func nearest(f:Dictionary) -> Dictionary:
 	var near:={}
 	var best:=INF
 	for e in fighters:
-		if e.side==f.side or e.hp<=0:
+		if e.side==f.side or e.hp<=0 or e.get("hidden",0.0)>0:
 			continue
 		var d: float=f.at.distance_to(e.at)
 		if e.id==f.get("aim",-1): d-=44          # nobody changes his mind for a step's difference
@@ -622,6 +687,7 @@ func play(c, f:Dictionary, length:float, due:float) -> Vector2:
 		f["face"]=signf(steer.x)
 	var speed:=64.0 if guarding else (90.0 if f.swing>0 else 232.0)
 	if terrain=="Swamp": speed*=0.75
+	if f.get("swift",0.0)>0: speed*=1.4
 	return steer*Vector2(speed,speed*0.68)
 
 func swing_out(c, f:Dictionary):
@@ -652,19 +718,32 @@ func swing_out(c, f:Dictionary):
 		events.append(["whirl",f.at])
 		n=2
 	f["combo"]=n
+	var quick:=1.0
+	var far:=false
+	if kind=="Duel":
+		var form:=Champion.form(self,c)
+		quick=form[1]
+		far=form[0]!="blade" and style!="whirl"
+	else: quick={"Moonblade":0.78,"Thunder hammer":1.12,"Twin axe":1.1}.get(c.player.gear[0],1.0)
+	hit=[hit[0],hit[1]*quick,hit[2]*quick]
 	f["last"]=time+hit[1]
 	f["len"]=hit[1]
 	f["wind"]=hit[2]
 	f["style"]=style
 	f.swing=hit[1]
 	f.delay=0.3
-	f["vel"]=way*Vector2(1,0.7)*clampf((best-(46.0 if pick and pick.art!=46 else 80.0))/0.12 if pick else 150.0,60.0,560.0)
-	f["blow"]=["arc",maxi(1,roundi(might(c,f)*hit[0]))]
+	f["vel"]=way*Vector2(1,0.7)*clampf((best-(46.0 if pick and pick.art!=46 else 80.0))/0.12 if pick else 150.0,60.0,560.0) if not far else Vector2.ZERO
+	f["blow"]=["bolt" if far else "arc",maxi(1,roundi(might(c,f)*hit[0]))]
 	sound="arrow"
 
 ## What the ruler's arm is worth right now.
 func might(c, f:Dictionary) -> int:
 	var power: int=f.hit
+	if kind=="Duel":
+		if f.get("strong",0.0)>0: power=roundi(power*1.5)
+		if f.art==42: power=roundi(power*(1.0+0.5*(1.0-float(f.hp)/f.max)))
+		return power
+	if f.hp<f.max/2 and Loot.wears(c,"Wolf tooth"): power+=8
 	if morale<30: power=maxi(1,power-4)
 	if order=="Charge" or c.world.formation=="Wedge": power+=4
 	if "Royal charge" in c.player.skills: power+=6
@@ -718,12 +797,14 @@ func attack(c, f:Dictionary, near:Dictionary, style:Array, summons:Array):
 		elif f.reach>100:
 			f["wind"]=0.42
 			f["len"]=0.72
-		power-=c.town.level("Wall") if c.world.place==0 else 0
-		if c.world.formation=="Shield" and f.type!="Magic":
+		power-=c.town.level("Wall")+Wonders.guard(c) if c.world.place==0 and kind!="Duel" else 0
+		if c.world.formation=="Shield" and f.type!="Magic" and kind!="Duel":
 			power-=3
 		if order=="Hold":
 			power/=2
-		if near.role=="ruler":
+		if near.role=="ruler" and kind=="Duel":
+			power-=Champion.form(self,c)[3]
+		elif near.role=="ruler":
 			power-=c.GEAR[c.player.gear[1]][1]+c.Estate.stat(c,"guard")
 			if "Riposte" in c.player.skills and (order=="Hold" or guarding):
 				wound(f,5)
@@ -834,6 +915,9 @@ func hero_skill(c, f:Dictionary, near:Dictionary, summons:Array, power:int) -> i
 func land(c, f:Dictionary):
 	var blow: Array=f.blow
 	f.erase("blow")
+	if blow[0] is String and blow[0]=="bolt":
+		Champion.loose(self,c,f,blow[1])
+		return
 	if blow[0] is String:
 		cleave(c,f,blow[1])
 		return
@@ -863,7 +947,9 @@ func land(c, f:Dictionary):
 			else: missiles.append({"from":from,"to":foe.id,"damage":blow[1],"magic":f.type=="Magic","start":from,"by":f.id})
 		elif way==Vector2.ZERO or f.at.distance_to(foe.at)<f.reach+44:      # still there? Then it lands.
 			if foe.role=="ruler": reach_ruler(foe,f,blow[1],way,f.get("style","")=="cleave")
-			else: wound(foe,blow[1],way,f.name in ["Cavalry","Knights"] and int(time*2)%3==0)
+			else:
+				wound(foe,blow[1],way,f.name in ["Cavalry","Knights"] and int(time*2)%3==0)
+				if f.role=="ruler" and kind!="Duel": Loot.strike(self,c,f,foe,f.get("style",""))
 		else:
 			events.append(["miss",foe.at])
 
@@ -871,12 +957,19 @@ func land(c, f:Dictionary):
 func cleave(c, f:Dictionary, power:int):
 	var style: String=f.get("style","down")
 	var caught:=0
+	var arm:=0.0
+	if kind!="Duel": arm={"Long spear":46.0,"Twin axe":24.0,"Thunder hammer":10.0}.get(c.player.gear[0],0.0)
+	var unseen: bool=f.get("hidden",0.0)>0
+	if unseen:
+		f.erase("hidden")
+		power=roundi(power*2.2)
+	var h:=Champion.hero(self,c)
 	for foe in fighters:
 		if foe.side!=1 or foe.hp<=0: continue
 		var gap: Vector2=foe.at-f.at
 		var more:=46.0 if foe.role in ["boss","keep"] else 0.0
 		var ahead: float=gap.x*f.get("face",1.0)
-		var there: bool=(gap*Vector2(1,1.6)).length()<175+more if style=="whirl" else ahead>-24 and ahead<(104.0 if style!="spin" else 126.0)+more and absf(gap.y)<50+more
+		var there: bool=(gap*Vector2(1,1.6)).length()<175+more if style=="whirl" else ahead>-24 and ahead<(104.0 if style!="spin" else 126.0)+more+arm and absf(gap.y)<50+more+(16.0 if arm==24.0 else 0.0)
 		if not there: continue
 		caught+=1
 		if style=="spin":
@@ -885,7 +978,11 @@ func cleave(c, f:Dictionary, power:int):
 				events.append(["block",foe.at])
 				wound(foe,maxi(1,power/3),Vector2(f.get("face",1.0),0))
 				continue
-		wound(foe,power,Vector2(signf(gap.x) if style=="whirl" else f.get("face",1.0),0),style in ["spin","whirl"])
+		wound(foe,power,Vector2(signf(gap.x) if style=="whirl" else f.get("face",1.0),0),style in ["spin","whirl"] or unseen)
+		if h:
+			h.mana=mini(50,h.mana+3)
+			if f.get("venom",0.0)>0: foe.burn=4
+		else: Loot.strike(self,c,f,foe,style)
 		if style!="whirl": rouse(f,7)
 	if caught:
 		f["chain"]=int(f.get("chain",0))+caught if time-f.get("chained",-9.0)<2.2 else caught
@@ -894,8 +991,11 @@ func cleave(c, f:Dictionary, power:int):
 		events.append(["burst",f.at+Vector2(f.get("face",1.0)*70,0)])
 
 func finish(c, won:bool):
+	if kind=="Duel":
+		Champion.finish(self,c,won)
+		return
 	active=false
-	c.player.hp=maxi(20,fighters[0].hp)
+	c.player.hp=clampi(fighters[0].hp,20,120)
 	c.world.morale=clampi(morale+(10 if won else -8),15,100)
 	var losses:=0
 	for f in fighters:
@@ -944,6 +1044,10 @@ func finish(c, won:bool):
 			c.realms.land+=1
 	var prize:=0
 	if won: prize=25 if kind=="Nemesis" else 35+5*(c.world.place/4)
+	if Loot.wears(c,"Lucky ring"): prize=roundi(prize*1.5)
+	if fighters[0].get("lucky",false): prize*=2
+	var found:=""
+	if won and kind in ["Explore","Patrol","Ambush"]: found=Loot.find(c,c.town.rng)
 	if kind in ["Nemesis","Ember"]:
 		Saga.fought(c,kind,won,fighters[0].get("habit",{}))
 	if won:
@@ -969,10 +1073,11 @@ func finish(c, won:bool):
 				r.cleared=true
 				c.town.stock.stardust+=5
 				c.town.gold+=65
+				Loot.fill(c,c.town.rng)
 				var item: String="Dragon coat" if "Sunbreaker" in c.player.items else "Sunbreaker"
 				if not item in c.player.items:
 					c.player.items.append(item)
 				c.world.legends.append(c.court.state.name+" took an ember from "+WARDENS.get(r.site,WARDENS.Dungeon)[0]+" at "+r.title+".")
-	result=("Victory!  +%d gold, +45 XP"%prize if won else "Retreat to safety")+"   •   %d fallen"%losses
+	result=("Victory!  +%d gold, +45 XP"%prize if won else "Retreat to safety")+("   •   %d fallen"%losses if losses or not found else "")+("   •   Found: "+found if found else "")
 	sound="victory" if won else "defeat"
 	c.town.record({"Nemesis":"A duel with "+Saga.FOE,"Ember":"Ember Pass"}.get(kind,kind)+" · "+result)

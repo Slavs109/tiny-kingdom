@@ -13,6 +13,7 @@ const UNITS = {
 const SKILLS = {"Steel":["Riposte","Royal charge"],"Arcana":["Starfall","Wildfire"],"Stewardship":["Forager","Prosperity"]}
 ## attack, guard, how it is come by: "" given, "forge" 25 gold and 3 iron, "smith" needs a Forge building, "legend" from a boss, "rank" earned
 const GEAR = {"Walking stick":[-2,0,""],"Oak blade":[0,0,"carve"],"Iron blade":[6,0,"forge"],"Sunbreaker":[19,0,"legend"],
+	"Briar club":[7,0,"loot"],"Long spear":[8,0,"loot"],"Frostbite":[9,0,"loot"],"Cinderfang":[10,0,"loot"],"Moonblade":[11,0,"loot"],"Twin axe":[13,0,"loot"],"Thunder hammer":[14,0,"loot"],"Oathkeeper":[16,0,"loot"],
 	"Patched shirt":[0,0,""],"Wool cloak":[0,1,"weave"],"Mail":[0,4,"forge"],"Plate":[0,7,"smith"],"Dragon coat":[0,9,"legend"],"Founder's mantle":[0,2,"rank"],"Royal robes":[0,3,"rank"]}
 const ARMOR = ["Patched shirt","Wool cloak","Mail","Plate","Dragon coat","Founder's mantle","Royal robes"]
 const PRICES = {"carve":[0,6,0,0],"weave":[8,0,0,0],"forge":[25,0,3,0],"smith":[60,0,4,3]}
@@ -20,6 +21,9 @@ const Pets = preload("res://pets.gd")
 const Romance=preload("res://romance.gd")
 const Estate=preload("res://estate.gd")
 const Saga=preload("res://saga.gd")
+const Loot=preload("res://loot.gd")
+const Wonders=preload("res://wonders.gd")
+const Look={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":39,"Warrior":40,"Alchemist":7}
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
 var realms = preload("res://realms.gd").new()
@@ -97,7 +101,7 @@ func refill():
 			town.stock[k]=9999
 
 func gain(amount: int):
-	player.xp+=roundi(amount*(1.0+0.06*Estate.stat(self,"wit")))
+	player.xp+=roundi(amount*(1.0+0.06*Estate.stat(self,"wit"))*(1.15 if Wonders.done(self,"Observatory") else 1.0))
 	while player.xp>=player.level*50:
 		player.xp-=player.level*50
 		player.level+=1
@@ -297,6 +301,7 @@ func advance():
 	if town.hour==0:
 		world.year=1+town.day/12
 		world.merchant=town.day%4==1
+		Wonders.dawn(self)
 		world.morale=clampi(world.morale+(3 if town.food>=realms.army/3 else -15),0,100)
 		town.food=maxi(0,town.food-realms.army/3)
 		if "Prosperity" in player.skills:

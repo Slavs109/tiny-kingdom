@@ -625,7 +625,8 @@ static func hero(b):
 		c.town.record(h.name+" retired from the guard.")
 		return true,"Service recorded",-1,"Unavailable",RED)
 
-const BEASTS={"Forest wolf":"Fast, hungry, and not a dog person.","Crypt skeleton":"All bone, no manners. Dislikes holy light.","Cave troll":"Thinks slowly. Swings quickly.","Young dragon":"Only two hundred. Already insufferable. Fire does not help."}
+const Champion=preload("res://champion.gd")
+const BEASTS={"Orc captain":"Shouts first. Then the axe. In that order, always.","Stone gargoyle":"Spits fire from the back row. Block it home again.","Forest wolf":"Fast, hungry, and not a dog person.","Crypt skeleton":"All bone, no manners. Dislikes holy light.","Cave troll":"Thinks slowly. Swings quickly.","Young dragon":"Only two hundred. Already insufferable. Fire does not help."}
 static func hunt(b):
 	var c=b.c
 	var fit: Array=[]
@@ -635,7 +636,7 @@ static func hunt(b):
 	if not who in fit: who=fit[0] if fit else -1
 	var cast: Array=[[pic(b,"dtorch"),0.06,0.5,0,60],[pic(b,"dtorch"),0.94,0.5,0,60],[pic(b,"f18"),0.68,0.98,-1]]
 	if who>=0: cast.append([b.art.frame(HERO.get(c.heroes.roster[who]["class"],HERO.Knight)[0]),0.32,0.80])
-	opening(b,b.art.room("cavern"),cast,"One against one",c.combat.log_line if c.combat.log_line else "Take turns. It is only polite.",0.75)
+	opening(b,b.art.room("cavern"),cast,"One against one",c.combat.log_line if c.combat.log_line else "You are the hero this time. Your thumbs, their moves.",0.75)
 	if who<0:
 		strip(b,"msad","No heroes yet, so nobody to do the duelling.")
 		door(b,b.rows,"Recruit and train","Heroes","f43","Hire somebody brave. Or somebody loud.",Vector2(924,108))
@@ -648,11 +649,13 @@ static func hunt(b):
 			b.set_meta("fighter",i)
 			b.refresh(),Vector2(300,104),MOSS if i==who else CREAM)
 		Pages.put(b,Pages.bar(b,k,"heart",h.hp/100.0,Pages.health(h.hp/100.0),130,14),104,66,180,28)
+	var chosen: Dictionary=c.heroes.roster[who]
+	strip(b,b.art.frame(HERO.get(chosen["class"],HERO.Knight)[0]),"%s  Moves: %s."%[Champion.FORM.get(chosen["class"],Champion.FORM.Warrior)[6],", ".join(Champion.moves(chosen))],MOSS)
 	b.heading("Against what?")
 	g=Pages.grid(b,2)
 	for m in c.combat.MONSTERS:
 		var s: Array=c.combat.MONSTERS[m]
-		var k:=deed(b,g,m,b.art.frame(16+c.combat.MONSTERS.keys().find(m)),BEASTS[m],c.combat.start.bind(m,who,c.heroes),"Duel started","Too tired to fight. Rest first.",Vector2(456,128),ROSE)
+		var k:=deed(b,g,m,b.art.frame(Champion.ART[m]),BEASTS[m],b.duel.bind(m,who),"Here we go","Too tired to fight. Rest first.",Vector2(456,128),ROSE)
 		var x:=112.0
 		for t in [["heart",s[0]],["might",s[1]],["coin",s[2]]]:
 			Pages.put(b,Pages.tag(b,k,t[0],str(t[1]),18),x,94,90,30)
@@ -679,6 +682,7 @@ static func ruler(b):
 	var g:=Pages.grid(b,3)
 	var free: int=b.Estate.points(c)
 	door(b,g,"Your talents","Stats","mup","%d to give. Somebody has been practicing."%free if free>0 else "Might, wit, charm and the rest of you.",Vector2(300,122),ROSE if free>0 else CREAM)
+	door(b,g,"Satchel","Satchel",b.art.loot("heal"),"%d potion%s, %d charm%s. It clinks."%[Loot.st(c).potions.values().reduce(func(a,n):return a+n,0),"" if Loot.st(c).potions.values().reduce(func(a,n):return a+n,0)==1 else "s",Loot.st(c).charms.size(),"" if Loot.st(c).charms.size()==1 else "s"],Vector2(300,122))
 	door(b,g,"Equipment","Gear",b.art.tool(b.art.BLADES[p.gear[0]]),p.gear[0]+" and "+p.gear[1].to_lower()+". Very dashing.",Vector2(300,122))
 	door(b,g,"Skills","Skills","tstar","%d to choose!"%p.points if p.points else "Things you can do and others cannot.",Vector2(300,122),ROSE if p.points else CREAM)
 	door(b,g,"Matters of the heart","Romance","mheart","Letters, glances, and one very long walk.",Vector2(300,122),ROSE)
@@ -706,6 +710,7 @@ static func skills(b):
 			k.disabled=k.disabled or known
 			last=known
 
+const Loot=preload("res://loot.gd")
 const GEAR_SAY={"Walking stick":"Found by the road. Good for wolves and pointing.","Oak blade":"Carved by the fire. Splinters are extra.","Iron blade":"Heavy, honest, and rather loud.","Sunbreaker":"Took it from a queen. It is still warm.",
 	"Patched shirt":"Four patches. One of them is original.","Wool cloak":"Smells of sheep and optimism.","Mail":"Ten thousand little rings. Jingles at weddings.","Plate":"You can stand up in it. Sitting is another matter.","Dragon coat":"Fireproof. The previous owner was not careful enough.","Founder's mantle":"For whoever built it all from nothing.","Royal robes":"Impossible to do the dishes in."}
 static func gear(b):
@@ -722,8 +727,8 @@ static func gear(b):
 			var worn: bool=item in c.player.gear
 			var mine: bool=item in c.player.items
 			var cost: Array=c.cost(item)
-			var how: String={"legend":"Carried by a boss","rank":"Earned by rank"}.get(buff[2],"")
-			var k:=deed(b,g,item,b.art.outfit(s.portrait,item) if armor else b.art.tool(b.art.BLADES[item]),GEAR_SAY[item],c.equip.bind(item),item+(", and it fits" if armor else " in hand"),how if how!="" and not mine else "Need the materials"+(", and a forge" if buff[2]=="smith" else ""),Vector2(456,136),MOSS if worn else (CREAM if mine or how=="" else Color("d9ccae")))
+			var how: String={"legend":"Carried by a boss","rank":"Earned by rank","loot":"In boss chests"}.get(buff[2],"")
+			var k:=deed(b,g,item,b.art.outfit(s.portrait,item) if armor else b.art.tool(b.art.BLADES[item]),GEAR_SAY[item] if GEAR_SAY.has(item) else Loot.WEAPONS[item][2],c.equip.bind(item),item+(", and it fits" if armor else " in hand"),how if how!="" and not mine else "Need the materials"+(", and a forge" if buff[2]=="smith" else ""),Vector2(456,136),MOSS if worn else (CREAM if mine or how=="" else Color("d9ccae")))
 			k.disabled=k.disabled or worn or (not mine and cost.is_empty())
 			Pages.put(b,Pages.tag(b,k,"guard" if armor else "might","%+d"%(buff[1] if armor else buff[0]),20),112,96,80,34)
 			var x:=190.0

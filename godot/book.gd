@@ -264,11 +264,15 @@ func back():
 		"People":"Court","Record":"People","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
 		"Quests":"Journal","Saga":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
 		"Settings":"Pause" if c else "Start","Saves":"Pause" if c else "Start","Create":"Start",
-		"Romance":"Kingdom","Animal":"Herd","Crop":"Fields","Stats":"Ruler","Deeds":"Board","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
+		"Romance":"Kingdom","Animal":"Herd","Crop":"Fields","Stats":"Ruler","Deeds":"Board","Works":"Kingdom","Satchel":"Ruler","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
 	if page=="Tale":
 		game.end_tale()
 		return
 	if page=="Scene": return
+	if page=="Chest":
+		Loot.open(c)
+		show_page("")
+		return
 	if page=="Date":
 		if game.stage.date.has("done"): game.end_date()
 		return
@@ -318,12 +322,6 @@ func show_page(to:String, redraw:=false):
 	game.stage.selected=index if to=="Audience" else -1
 	bubble=null
 	ring=null
-	if to=="Hunt" and c.combat.active:
-		duel_screen()
-		print("TK_PAGE Duel")
-		return
-	if to!="Hunt":
-		game.stage.duel={}
 	if to=="Audience":
 		talk_screen(redraw)
 		print("TK_PAGE Audience")
@@ -337,6 +335,11 @@ func show_page(to:String, redraw:=false):
 		return
 	if to=="Scene":
 		scene_screen()
+		return
+	if to=="Chest":
+		if Loot.st(c).chest.is_empty(): show_page.call_deferred("")
+		else: Vault.chest(self)
+		print("TK_PAGE Chest")
 		return
 	if to=="Start":
 		start_screen()
@@ -362,7 +365,7 @@ func show_page(to:String, redraw:=false):
 	fixed(ribbon,394,10,492,111)
 	var title: String={"Record":"Townfolk","Dante":"Companions","Create":"A new reign","Saves":"The royal archive","Site":kind,
 		"Hero":"Hero record","Realm":"Royal audience","Atlas":"The known world","Hunt":"Hero duels","Gear":"Equipment",
-		"Build":"The builders","Kingdom":"Your kingdom","Ruler":"You","Herd":"The farm","Fields":"The farm","Goods":"The stores","Board":"Notice board","Crop":"Sow a field","Deeds":"What you did","Stats":"Your talents","Import":"Old kingdom","Leave":"Return to title?","Saga":"Your story"}.get(to,to)
+		"Build":"The builders","Kingdom":"Your kingdom","Ruler":"You","Herd":"The farm","Fields":"The farm","Goods":"The stores","Board":"Notice board","Crop":"Sow a field","Deeds":"What you did","Stats":"Your talents","Import":"Old kingdom","Leave":"Return to title?","Saga":"Your story","Works":"Great works","Satchel":"Your satchel"}.get(to,to)
 	var heading_label=label(ui,title,39,PAPER,true)
 	typography(heading_label,39,true,PAPER,5)
 	fixed(heading_label,406,24,468,74)
@@ -649,8 +652,11 @@ func hud():
 		card.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		ui.add_child(card)
 		fixed(card,20,14,500,92)
-		fixed(picture(ui,art.ruler(c),0),24,16,86,86)
-		for i in 3:
+		var solo: bool=c.battle.kind=="Duel"
+		fixed(picture(ui,art.ruler(c) if not solo else art.frame(c.battle.fighters[0].art),0),24 if not solo else 34,16,86 if not solo else 64,86 if not solo else 64)
+		if solo:
+			card.size.y=70
+		for i in (2 if solo else 3):
 			meter(["Health","Mana","Morale"][i],116,24+i*26,384,20,[Color("5fd39a"),Color("58a8ef"),Color("ffc858")][i])
 		battle_hud()
 		bar("II",show_page.bind("Pause"),1175,16,80,65)
@@ -710,9 +716,11 @@ func battle_hud():
 	clock=fixed(label(ui,"",22,PAPER,true),530,18,470,34)
 	typography(clock,22,true,PAPER,6)
 	pads.clear()
+	arts.clear()
+	var solo:=Champion.hero(c.battle,c)
 	joystick=round_(game.stick_at(),78,Color(0.20,0.13,0.24,0.42),PAPER,4)
 	knob=round_(game.stick_at(),38,Color("f6d58c"),INK,4)
-	var looks:={"strike":[art.tool(art.BLADES[c.player.gear[0]]),"Strike",RED],"guard":[art.mark("guard"),"Block",Color("3d6fa8")],"dodge":[art.mark("speed"),"Dodge",TEAL]}
+	var looks:={"strike":[art.tool(art.BLADES[c.player.gear[0]]) if not solo else art.tool({"blade":"iron","arrow":"star","spark":"staff"}[Champion.form(c.battle,c)[0]]),"Strike" if not solo or Champion.form(c.battle,c)[0]=="blade" else "Shoot",RED],"guard":[art.mark("guard"),"Block",Color("3d6fa8")],"dodge":[art.mark("speed"),"Dodge",TEAL]}
 	for what in looks:
 		var r: float=game.PADS[what][1]
 		var at: Vector2=game.pad_at(what)
@@ -729,6 +737,22 @@ func battle_hud():
 		var full: float=c.battle.fighters[0].get("fury",0.0)/100.0
 		fury.draw_arc(Vector2.ZERO,84,-PI/2,PI*1.5,56,Color(0.15,0.08,0.16,0.75),12,true)
 		if full>0.01: fury.draw_arc(Vector2.ZERO,84,-PI/2,-PI/2+TAU*full,56,Color("ffd23f") if full<1 else Color(1,0.62+0.25*sin(game.stage.elapsed*10),0.18),9,true))
+	if solo:
+		skills(solo)
+		return
+	var row:=0
+	for key in Loot.POTIONS:
+		if Loot.held(c,key)<=0 or row>=4: continue
+		var at:=Vector2(game.pad_at("strike").x+8-row*86,206)
+		var b_: Button=bar("Potion "+key,order.bind("Potion "+key),at.x,at.y,78,78,art.loot(key),Color("5b2f4a"))
+		for state in ["normal","pressed","hover","disabled"]: b_.add_theme_stylebox_override(state,leather(Color(0.36,0.19,0.30,0.88) if state!="disabled" else Color(0.25,0.2,0.3,0.6),GOLD,39,3))
+		b_.text=""
+		b_.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b_.add_theme_constant_override("icon_max_width",58)
+		var many: Label=fixed(label(b_,str(Loot.held(c,key)),22,PAPER,true),46,48,34,30)
+		typography(many,22,true,PAPER,6)
+		arts[key]=[b_,many]
+		row+=1
 	var star: Button=bar("Starfall",order.bind("Starfall"),game.pad_at("strike").x-52,316,104,104,art.tool("star"),Color("5a3f92"))
 	for state in ["normal","pressed","hover","disabled"]:
 		star.add_theme_stylebox_override(state,leather(Color("5a3f92") if state!="disabled" else Color(0.25,0.2,0.3,0.7),GOLD,52,4))
@@ -759,6 +783,42 @@ func battle_hud():
 	chain_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	chain_text.pivot_offset=Vector2(60,30)
 
+## What this hero can do, in round buttons over the strike.
+var arts:={}
+func skills(h:Dictionary):
+	var all:=Champion.moves(h)
+	var spots:=[Vector2(-52,316),Vector2(-168,336),Vector2(-52,196),Vector2(-168,216)]
+	for i in mini(4,all.size()):
+		var at: Vector2=Vector2(game.pad_at("strike").x,0)+spots[i]
+		var skill: String=all[i]
+		var b_: Button=bar("Skill "+skill,order.bind("Skill "+skill),at.x,at.y,98,98,Scrolls.pic(self,Scrolls.SKILL_PIC.get(skill,"tstar")),Color("5a3f92"))
+		for state in ["normal","pressed","hover","disabled"]: b_.add_theme_stylebox_override(state,leather(Color("5a3f92") if state!="disabled" else Color(0.25,0.2,0.3,0.7),GOLD,49,4))
+		b_.text=""
+		b_.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b_.add_theme_constant_override("icon_max_width",56)
+		typography(fixed(label(ui,skill,18,PAPER,true),at.x-26,at.y+78,150,28),18,true,PAPER,6)
+		arts[skill]=[b_,null]
+	bar("Retreat",order.bind("Retreat"),1010,16,154,58,-1,Color(0.36,0.17,0.2,0.92)).add_theme_font_size_override("font_size",22)
+	for f in c.battle.fighters:
+		if f.role=="boss": meter(f.name,400,102,560,26,Color("f2604c"))
+	chain_seen=0
+	chain_text=fixed(label(ui,"",44,Color("ffd23f"),true),24,188,420,60)
+	typography(chain_text,44,true,Color("ffd23f"),10)
+	chain_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	chain_text.pivot_offset=Vector2(60,30)
+
+func arts_update():
+	var solo:=Champion.hero(c.battle,c)
+	for key in arts:
+		var btn: Button=arts[key][0]
+		if not is_instance_valid(btn): continue
+		if solo: btn.disabled=c.battle.cooldown>0 or solo.mana<10
+		else:
+			var n:=Loot.held(c,key)
+			btn.disabled=c.battle.sip>0 or n<=0
+			arts[key][1].text=str(n)
+		btn.modulate.a=0.6 if btn.disabled else 1.0
+
 func press_pad(what:String):
 	if pads.has(what) and is_instance_valid(pads[what]):
 		pads[what].scale=Vector2.ONE*0.84
@@ -767,6 +827,7 @@ func press_pad(what:String):
 func battle_update():
 	var b=c.battle
 	var me: Dictionary=b.fighters[0]
+	arts_update()
 	if is_instance_valid(knob): knob.position=game.stick_at()-knob.size/2+game.stick*44
 	if is_instance_valid(fury): fury.queue_redraw()
 	if pads.has("dodge"): pads.dodge.modulate.a=0.45 if b.roll>0 else 1.0
@@ -953,7 +1014,11 @@ func hud_update():
 		battle_update()
 		var me: Dictionary=c.battle.fighters[0]
 		fill("Health",me.hp,me.max)
-		fill("Mana",c.town.stock.mana,100)
+		var solo:=Champion.hero(c.battle,c)
+		fill("Mana",c.town.stock.mana if not solo else solo.mana,100 if not solo else 50)
+		if solo:
+			clock.text=me.name
+			return
 		fill("Morale",c.battle.morale,100)
 		menu_buttons.Starfall.disabled=c.battle.cooldown>0 or c.town.stock.mana<c.battle.star_cost(c)
 		for name in Pets.party(c):
@@ -1152,9 +1217,13 @@ func goal() -> Dictionary:
 	return {"id":"grow","text":"Settlers are on their way","have":t.people.size(),"need":6,"step":true}
 
 const Scrolls=preload("res://scrolls.gd")
+const Vault=preload("res://vault.gd")
+const Loot=preload("res://loot.gd")
+const Wonders=preload("res://wonders.gd")
+const Champion=preload("res://champion.gd")
 
 func populate():
-	if Scrolls.open(self,page):
+	if Scrolls.open(self,page) or Vault.open(self,page):
 		return
 	match page:
 		"Create": create()
@@ -1318,12 +1387,14 @@ func halls():
 			fixed(dot,258,12,28,28)
 
 	link("Matters of the heart","Romance",12,Color("a8325a"))
+	if Wonders.open(c): link("Great works","Works",5,TEAL)
 
 func play_pages():
 	var t=c.town
 	match page:
 		"Kingdom": halls()
 		"Build":
+			if Wonders.open(c): Scrolls.door(self,rows,"Great works","Works",art.wonder("Cathedral",3),"Five things far too big for this town. Bring wood, stone and gold by the cartload.",Vector2(924,112))
 			prose("Three crews   •   %d busy      %d wood     %d stone     %d beds"%[t.projects.size(),t.wood,t.stone,t.beds()])
 			for plan in (t.FIRST+t.PLANS.keys().filter(func(k):return k not in t.FIRST) if t.bare else t.PLANS.keys()):
 				var r=line()
@@ -1851,47 +1922,6 @@ func feel(_person:Dictionary, change:int):
 
 ## ---- one hero against one monster
 
-func duel_screen():
-	var b=c.combat
-	var h: Dictionary=c.heroes.roster[b.hero_index]
-	if game.stage.duel.is_empty():
-		game.stage.start_duel(h,b.enemy)
-	var options:=["Attack","Guard"]
-	for skill in h.skills:
-		if skill not in options:
-			options.append(skill)
-	options.append("Retreat")
-	var w:=minf(230,1236.0/options.size()-10)
-	for i in options.size():
-		var skill: String=options[i]
-		bar(skill,duel_act.bind(skill),640-(w+10)*options.size()/2+i*(w+10),619,w,78,{"Attack":6,"Guard":4,"Retreat":9}.get(skill,13),RED if skill=="Retreat" else DARK)
-	var l=fixed(label(ui,b.log_line,25,PAPER,true),240,552,800,46)
-	typography(l,25,true,PAPER,6)
-
-func duel_act(skill:String):
-	var b=c.combat
-	var stage=game.stage
-	if stage.duel_busy() or not b.active:
-		return
-	var h: Dictionary=c.heroes.roster[b.hero_index]
-	var foe: int=b.hp
-	var me: int=h.hp
-	b.turn(skill,c.heroes,c.town)
-	stage.duel_turn(skill,foe,b.hp,me,h.hp)
-	if skill not in ["Attack","Guard","Retreat"]:
-		game.sound.cue("spell")
-	for btn in menu_buttons.values():
-		btn.disabled=true
-	await get_tree().create_timer(0.3 if skill=="Retreat" else 1.8).timeout
-	if page!="Hunt" or game.c!=c:
-		return
-	if not b.active:
-		game.sound.cue("victory" if b.hp<=0 else "defeat")
-		stage.duel={}
-	show_page("Hunt",true)
-	if not b.active:
-		toast(b.log_line)
-
 func enlist(unit):
 	var ok: bool=c.recruit(unit)
 	if ok:
@@ -1962,10 +1992,22 @@ func journey(i):
 	if not c.battle.active:
 		toast(c.world.regions[i].biome+"   •   "+c.world.regions[i].site)
 
+## A hero goes out alone.
+func duel(monster:String, who:int) -> bool:
+	if not c.combat.ready(who,c.heroes) or c.battle.active: return false
+	c.combat.enemy=monster
+	game.stage.passage(func():
+		c.battle.begin(c,"Duel",who)
+		game.stage.flow=false
+		game.stage.selected=-1
+		show_page("")
+		toast(Champion.form(c.battle,c)[6])
+		note_time=5.0
+		game.update_audio()
+		print("TK_FIGHT begin Duel"),monster)
+	return true
+
 func fight(mission):
-	if c.combat.active:
-		toast("Finish your hero duel first.")
-		return
 	var stage=game.stage
 	var region: Dictionary=c.world.regions[c.world.place]
 	show_page("")

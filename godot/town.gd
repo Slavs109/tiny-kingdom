@@ -6,6 +6,7 @@ const TRAITS = ["Ambitious","Sarcastic","Generous","Paranoid","Greedy","Curious"
 const PETS = ["Tabby","Raven","Hound","Calico","Fox","Owl"]
 var people: Array[Dictionary] = []
 var day: int = 0
+var walled := false          # the great wall is up; set by wonders.gd, not saved here
 var hour: int = 6
 var gold: int = 100
 var wood: int = 80

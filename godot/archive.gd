@@ -106,6 +106,8 @@ func valid(d) -> bool:
 	if d.world.has("pets") and not Campaign.Pets.valid(d.world.pets):
 		return false
 	if d.world.has("saga") and not Campaign.Saga.valid(d.world.saga): return false
+	if d.world.has("loot") and not Campaign.Loot.valid(d.world.loot): return false
+	if d.world.has("wonders") and not Campaign.Wonders.valid(d.world.wonders): return false
 	if d.world.has("trial") and not (d.world.trial is int and d.world.trial in [0,1,2]): return false
 	for child in d.court.state.heirs+d.court.state.claims:
 		if not child is Dictionary or not structure(child,{"name":"","age":0}):
@@ -135,7 +137,7 @@ func valid(d) -> bool:
 	for f in d.battle.fighters:
 		if not f is Dictionary or not structure(f,fresh.battle.fighters[0]) or f.side not in [0,1] or f.max<=0 or f.art not in range(48) or not f.at.is_finite():
 			return false
-		if f.role=="hero" and f.index not in range(d.heroes.roster.size()):
+		if (f.role=="hero" or (f.role=="ruler" and f.index>=0)) and f.index not in range(d.heroes.roster.size()):
 			return false
 	for mark in d.battle.marks:
 		if not mark is Dictionary or not structure(mark,{"at":Vector2.ZERO,"amount":0,"life":0.0}):
@@ -225,8 +227,10 @@ func restore(slot:int, catch_up:=true):
 
 ## Saves from before the town was seen from above.
 func upgrade(c):
+	c.combat.active=false          # the old turn-by-turn duels
 	c.Pets.book(c)
 	c.Estate.mend(c)
+	c.town.walled=c.Wonders.done(c,"Great wall")
 	for kind in c.Estate.st(c).wear:
 		if c.Estate.wear(c,kind)>=97: c.town.shut[kind]=true
 	if c.world.get("overhead",false):

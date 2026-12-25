@@ -19,13 +19,11 @@ func _initialize():
 	town.gold=1000
 	if not heroes.recruit("Mage",town) or not heroes.learn(0,"Firebolt"):
 		failures.append("Hero progression")
-	if not combat.start("Forest wolf",0,heroes):
-		failures.append("Combat start")
-	for i in range(5):
-		if combat.active:
-			combat.turn("Firebolt",heroes,town)
-	if combat.active or combat.hp!=0:
-		failures.append("Combat victory")
+	if not combat.ready(0,heroes):
+		failures.append("Duel readiness")
+	var purse: int=town.gold
+	if combat.reward("Forest wolf",heroes.roster[0],town)[0]!=15 or town.gold!=purse+15 or heroes.roster[0].xp!=20:
+		failures.append("Duel reward")
 	if not realms.recruit(town):
 		failures.append("Army recruitment")
 	if not court.act("Marry",town) or not court.act("Welcome heir",town):

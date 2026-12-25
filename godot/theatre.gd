@@ -81,9 +81,9 @@ var glory:=0.0
 var ambient:=Color.WHITE
 var second:=Vector2.ZERO
 var second_run:=false
-var duel:={}
 var was_fight:=false
 var smashed:={}
+const Champion=preload("res://champion.gd")
 const ROOMS={"Cave":"cavern","Dragon lair":"cavern","Dungeon":"crypt","Old keep":"crypt","Buried vault":"crypt","Ruins":"crypt","Lost temple":"temple","Sunken city":"temple","Fey court":"temple"}
 const LIGHT={"Volcano":Color(1.0,0.80,0.74),"Blight":Color(0.93,0.79,0.96),"Magic woods":Color(0.96,0.87,1.0),"Swamp":Color(0.84,0.94,0.90),"Desert":Color(1.0,0.96,0.86),"Snowlands":Color(0.90,0.96,1.0),"Mountains":Color(0.90,0.96,1.0)}
 const FLOOR=430.0
@@ -165,7 +165,7 @@ func _ready():
 	add_child(sky)
 
 func over() -> bool:
-	return c!=null and not c.battle.active and not linger and c.world.place==0 and duel.is_empty() and date.is_empty() and parlor.is_empty()
+	return c!=null and not c.battle.active and not linger and c.world.place==0 and date.is_empty() and parlor.is_empty()
 
 func ground(at:Vector2) -> Vector2:
 	return (at-center)/magnify+camera
@@ -192,7 +192,6 @@ func reset(world):
 	drift_v=Vector2.ZERO
 	iris=Vector2.INF
 	guide={}
-	duel={}
 	inside=false
 	flow=false
 	linger=false
@@ -450,7 +449,7 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 		ghosts.clear()
 		last_fell=Vector2.INF
 		slow=0
-		shout({"Boss":c.battle.fighters.filter(func(f):return f.side==1)[0].name if c.battle.kind=="Boss" else "","Nemesis":"Corvin Vale","Ember":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
+		shout({"Boss":c.battle.fighters.filter(func(f):return f.side==1)[0].name if c.battle.kind=="Boss" else "","Nemesis":"Corvin Vale","Ember":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!","Duel":c.combat.enemy+"!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
 	was_fight=fight
 	if fight:
 		read_battle()
@@ -727,6 +726,7 @@ func drift(dt:float):
 		if marks[i][2]>1.5:
 			marks.remove_at(i)
 
+var bolts: Array=[]
 func read_battle():
 	var me: Dictionary=c.battle.fighters[0]
 	for e in c.battle.events:
@@ -788,7 +788,7 @@ func read_battle():
 					bits.append([at,Vector2.ZERO,0.28,0.28,"ring",110.0 if e[3] else 72.0,0.0])
 			"whirl":
 				bits.append([at-Vector2(0,40),Vector2.ZERO,0.5,0.5,"wave",210.0,0.0])
-				shout_small("Royal fury!",at)
+				shout_small("Royal fury!" if not b_duel() else "Fury!",at)
 				hold=maxf(hold,0.08)
 				if game:
 					game.sound.cue("spell",0.8)
@@ -808,6 +808,14 @@ func read_battle():
 				for i in 8: bit(at+Vector2(randf_range(-20,20),-4),Vector2(randf_range(-150,60),randf_range(-40,-5)),randf_range(0.35,0.7),"dust",randf_range(10,20))
 			"fire":
 				for i in 16: bit(at+Vector2(randf_range(-26,26),-10),Vector2(randf_range(-30,30),randf_range(-190,-60)),randf_range(0.4,0.9),"ember",randf_range(8,17))
+			"frost":
+				for i in 16: bit(at+Vector2(randf_range(-30,30),randf_range(-80,0)),Vector2(randf_range(-60,60),randf_range(-90,20)),randf_range(0.4,0.9),"star",randf_range(6,12))
+				bits.append([at-Vector2(0,40),Vector2.ZERO,0.4,0.4,"ring",120.0,0.0])
+				rise("Frozen",at+Vector2(-34,-110),Color("a8ecff"),28)
+			"bolt":
+				bolts.append([at,elapsed])
+				bits.append([at-Vector2(0,30),Vector2.ZERO,0.22,0.22,"flash",150.0,1.0])
+				shake=maxf(shake,8)
 			"burst":
 				bits.append([at+Vector2(0,-40),Vector2.ZERO,0.3,0.3,"ring",130.0,0.0])
 			"ward":
@@ -953,8 +961,6 @@ func _draw():
 		draw_date()
 		if not passing.is_empty(): draw_passage()
 		return
-	elif not duel.is_empty():
-		draw_duel(jolt)
 	elif c.battle.active or linger:
 		draw_fight(jolt)
 	elif c.world.place==0:
@@ -1354,6 +1360,10 @@ func draw_town():
 				var b: Vector2=side[0].lerp(side[1],float(i+1)/parts)
 				line.append([maxf(a.y,b.y),n,"rail",a,b])
 				n+=1
+	for w in Wonders.pieces(c):
+		if near.grow(180).has_point(w[2]):
+			line.append([w[2].y,n,"wonder",w])
+			n+=1
 	line.append([town.FIRE.y,n,"fire"])
 	if grown>=0.6:
 		line.append([958.0,n+1,"well"])
@@ -1385,6 +1395,7 @@ func draw_town():
 			"tree": tree(m,item[1],season)
 			"house": house(m,item[3])
 			"cottage": cottage(m,item[3])
+			"wonder": wonder(m,item[3])
 			"gather": source(m,item[3],season)
 			"fire": fire(m)
 			"rail": rail(m,item[3],item[4])
@@ -1510,7 +1521,7 @@ func tree(m:Transform2D, i:int, season:String):
 
 ## Wild growth stands until its plot is built on.
 func grows(t:Array) -> bool:
-	return t[3]=="" or (not c.town.buildings.has(t[3]) and not c.town.projects.any(func(q):return q.kind==t[3]))
+	return not town.cleared.has(t[0]) and (t[3]=="" or (not c.town.buildings.has(t[3]) and not c.town.projects.any(func(q):return q.kind==t[3])))
 
 func shiver(at:Vector2) -> float:
 	var t: float=elapsed-shakes.get(at,-9.0)
@@ -1573,6 +1584,57 @@ func house(m:Transform2D, kind:String):
 		if Estate.wear(c,kind)>=60 and not kind in ["Bridge","Wall","Gate"]: cracks(pt,size)
 		if how=="broken": balloon(pt-Vector2(0,size*0.80),"lock",24*magnify,Color("b43538"))
 	hits.append([Rect2(pt-Vector2(size*0.44,size*0.86),Vector2(size*0.88,size*0.86)),"build",kind])
+
+const Wonders=preload("res://wonders.gd")
+## A great work. Bigger than anything else in the valley, and never quite still.
+func wonder(m:Transform2D, w:Array):
+	var kind: String=w[0]
+	var at: Vector2=w[2]
+	var pt: Vector2=m*at
+	var size: float=w[3]*magnify
+	var pop:=1.0
+	if shakes.has("up"+kind):
+		var t: float=elapsed-shakes["up"+kind]
+		pop=1.0+0.16*exp(-t*4)*sin(t*14)
+	var wall:=kind=="Great wall"
+	if not wall: shade(pt-Vector2(0,size*0.03),size*0.46,0.42)
+	var paint:=ambient if wall else veil(at,w[3]*0.40,w[3]*0.80)
+	draw_set_transform(pt,0,Vector2(2.0-pop,pop))
+	draw_texture_rect(art.wonder(kind,w[1]),Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,paint)
+	draw_set_transform(Vector2.ZERO)
+	if w[1]<3:
+		if not wall: crane(pt+Vector2(-w[3]*0.42,4)*magnify,magnify*1.25,int(at.x))
+		if randf()<0.04 and not low: bit(at+Vector2(randf_range(-80,80),randf_range(-120,-10)),Vector2(0,-14),0.8,"dust",15)
+	else:
+		match kind:
+			"Cathedral":
+				if light>0.1:
+					for x in [-0.28,0.0,0.28]: lamp(pt+Vector2(x*size,-size*0.34),size*0.20,[Color(0.5,0.8,1,light*0.7),Color(1,0.7,0.5,light*0.8),Color(0.5,0.8,1,light*0.7)][int(x*4+1.5)%3])
+				for i in 3:       # doves about the towers
+					var a:=elapsed*(0.5+i*0.07)+i*2.1
+					var d:=pt+Vector2(cos(a)*size*0.40,-size*0.86+sin(a*2.0)*size*0.05+i*9*magnify)
+					var flap:=sin(elapsed*11+i)*4*magnify
+					draw_polyline(PackedVector2Array([d+Vector2(-7*magnify,-flap),d,d+Vector2(7*magnify,-flap)]),Color(1,1,1,0.95)*Color(ambient,1),2.6*magnify,true)
+			"Lighthouse harbor":
+				var top:=pt+Vector2(-size*0.219,-size*0.78)
+				lamp(top,size*(0.12+0.02*sin(elapsed*3)),Color(1,0.86,0.45,0.35+0.6*light))
+				if light>0.05:
+					var turn:=sin(elapsed*0.7)
+					for side in [-1.0,1.0]:
+						var out:=Vector2(side*size*1.5*turn,size*0.10)
+						draw_primitive(PackedVector2Array([top-Vector2(0,5*magnify),top+out-Vector2(0,size*0.14),top+out+Vector2(0,size*0.14),top+Vector2(0,5*magnify)]),PackedColorArray([Color(1,0.94,0.66,0.55*light),Color(1,0.94,0.66,0),Color(1,0.94,0.66,0),Color(1,0.94,0.66,0.55*light)]),PackedVector2Array())
+			"Observatory":
+				if light>0.1:
+					for x in [-0.165,0.165]: lamp(pt+Vector2(x*size,-size*0.12),size*0.15,Color(0.5,0.8,1,light*0.8))
+					if fmod(elapsed,3.4)<0.03 and not low: bits.append([at+Vector2(w[3]*0.30,-w[3]*0.84),Vector2(randf_range(-20,20),-60),1.4,1.4,"star",13.0,randf()*6])
+			"Colossus":
+				var g:=fmod(elapsed,4.2)/0.7
+				if g<1: sprite(art.tool("star"),pt+Vector2(size*(0.12-0.2*g),-size*(0.78-0.5*g)),Vector2.ONE*size*0.13*sin(g*PI),g*3)
+			"Great wall":
+				if light>0.1:
+					for x in [-0.46,0.0]: lamp(pt+Vector2(x*size,-size*0.40),size*0.17,Color(1,0.6,0.25,light*0.7))
+	if not wall: hits.append([Rect2(pt-Vector2(size*0.40,size*0.80),Vector2(size*0.80,size*0.80)),"wonder",kind])
+	elif w[1]>0: hits.append([Rect2(pt-Vector2(size*0.5,size*0.42),Vector2(size,size*0.42)),"wonder",kind])
 
 ## What a building gathers around itself as it grows. [from level, what, across, down, how big, behind?]
 const FINERY=[[2,"bush",-0.47,0.02,0.26,true],[2,"barrel",0.44,0.03,0.17,false],[3,"lamp",-0.40,0.05,0.42,false],[3,"flowers",0.36,0.07,0.20,false],
@@ -2067,7 +2129,7 @@ func draw_gloom():
 		gloom_draw.draw_texture_rect(art.GLOW,Rect2(l[0]-Vector2.ONE*l[1]*1.75,Vector2.ONE*l[1]*3.5),false,Color(hue,clampf(l[2].a*1.6,0,0.95)))
 
 func shade_night():
-	var on: bool=c!=null and light>0.02 and tale.is_empty() and date.is_empty() and not c.battle.active and not linger and c.world.place==0 and duel.is_empty()
+	var on: bool=c!=null and light>0.02 and tale.is_empty() and date.is_empty() and not c.battle.active and not linger and c.world.place==0
 	gloom_rect.visible=on
 	gloom.render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if not on: return
@@ -2170,6 +2232,7 @@ func bubble_box() -> StyleBoxFlat:
 ## ---- side views: wilds, dungeons, fights
 
 func indoors() -> bool:
+	if (c.battle.active or linger) and c.battle.kind=="Duel": return Champion.place(c.battle) in ["crypt","cavern","temple"]
 	if c.world.place==0:
 		return false
 	if c.battle.active or linger:
@@ -2243,8 +2306,9 @@ func set_scene(jolt:Vector2) -> Array:
 	## Paints what is behind the actors and returns what must go in front of them.
 	var r: Dictionary=c.world.regions[c.world.place]
 	var front: Array=[]
+	var duel: bool=c.battle.kind=="Duel" and (c.battle.active or linger)
 	if indoors():
-		var kind: String=ROOMS[r.site]
+		var kind: String=ROOMS[r.site] if not duel else Champion.place(c.battle)
 		room(kind,jolt)
 		ambient={"crypt":Color(0.90,0.84,0.95),"cavern":Color(0.92,0.84,0.90),"temple":Color(0.80,0.96,0.94)}[kind]
 		var tint: Color=ambient*Color(0.86,0.84,0.90)
@@ -2262,20 +2326,21 @@ func set_scene(jolt:Vector2) -> Array:
 			sprite(art.piece("torch"),Vector2(x,300)+jolt,Vector2(92,92),0,tint)
 			flame(Vector2(x,243)+jolt,24)
 			lamp(Vector2(x,FLOOR+40),230,Color(1,0.5,0.2,0.16))
-		if deeper():
+		if deeper() and not duel:
 			# The way on, open and lit.
 			sprite(art.piece("door"),Vector2(1150,FLOOR+8)+jolt,Vector2(176,200),0,tint)
 			lamp(Vector2(1150,FLOOR-70),120+10*sin(elapsed*3),Color(1,0.66,0.28,0.5))
 		if true:
 			sprite(art.piece("door"),Vector2(66-margin.x*0.6,FLOOR+6)+jolt,Vector2(176,196),0,tint)
-		for item in furniture(kind,chamber==2):
+		for item in furniture(kind,chamber==2 and not duel):
 			if item[2]<700: put(item,jolt,tint)
 			else: front.append(item)
 	else:
-		backdrop(r.biome,0,jolt)
-		ambient=LIGHT.get(r.biome,Color.WHITE)
-		living_air(r.biome)
-		for item in scenery(r.biome):
+		var biome: String=r.biome if not duel else Champion.place(c.battle)
+		backdrop(biome,0,jolt)
+		ambient=LIGHT.get(biome,Color.WHITE)
+		living_air(biome)
+		for item in scenery(biome):
 			if item[2]<700: put(item,jolt,ambient*Color(0.93,0.93,0.95))
 			else: front.append(item)
 	return front
@@ -2477,9 +2542,11 @@ func draw_fight(jolt:Vector2):
 		var young:=0.0
 		if f.role=="ruler":
 			size=122*k
-			tex=art.ruler(c)
-			var blade: String=art.BLADES[c.player.gear[0]]
-			if c.player.gear[1] in ["Patched shirt","Founder's mantle"] or blade=="sun": with=blade
+			if b.kind=="Duel": tex=art.frame(f.art)
+			else:
+				tex=art.ruler(c)
+				var blade: String=art.BLADES[c.player.gear[0]]
+				if c.player.gear[1] in ["Patched shirt","Founder's mantle"] or not blade in ["stick","oak","iron"]: with=blade
 			if b.guarding or (b.order=="Hold" and b.hands<=0 and swing<=0): pose="Blocking"
 			if f.has("ending") and f.hp>0 and f.ending>0.35: pose="Celebrating"
 		if f.role=="pet":
@@ -2489,6 +2556,9 @@ func draw_fight(jolt:Vector2):
 		if f.type=="Magic" and swing>0 and swing<0.7: pose="Casting"
 		if f.get("stun",0.0)>0: pose="Staggered"
 		var tint:=Color.WHITE
+		if f.get("hidden",0.0)>0: tint=Color(0.72,0.86,1.0,0.36)
+		if f.get("strong",0.0)>0: size*=1.16
+		if f.get("strong",0.0)>0 or f.get("venom",0.0)>0: lamp(at-Vector2(0,size*0.45),size*0.8,Color(1,0.4,0.2,0.4) if f.has("strong") else Color(0.4,1,0.3,0.4))
 		hover=0.0
 		if swing>0 and f.hp>0:
 			match style:
@@ -2562,6 +2632,15 @@ func draw_fight(jolt:Vector2):
 			health(at-Vector2(0,size*1.04),f,size)
 	for m in b.missiles:
 		missile(m,b,jolt)
+	for i in range(bolts.size()-1,-1,-1):
+		var age: float=(elapsed-bolts[i][1])/0.26
+		if age>=1 or age<0:
+			bolts.remove_at(i)
+			continue
+		var zig:=PackedVector2Array()
+		for s in 8: zig.append(Vector2(bolts[i][0].x+(sin(s*7.3+bolts[i][1]*50)*34 if s<7 else 0.0),lerpf(-margin.y-20,bolts[i][0].y-20,s/7.0)))
+		draw_polyline(zig,Color(1,0.9,0.4,0.6*(1-age)),16*(1-age)+2,true)
+		draw_polyline(zig,Color(1,1,0.92,1-age),6*(1-age)+1,true)
 	in_front(front,jolt)
 	if not indoors() and c.world.regions[c.world.place].biome in ["Grasslands","Forest","Mountains","Islands","Swamp"]:
 		weather_fx(c.town.weather,0.0)
@@ -2611,6 +2690,8 @@ func shield(at:Vector2, size:float, turn:float, since:float):
 	for i in 3:
 		draw_arc(mid,size*(0.50+0.035*i)+7*fresh,a-1.05+i*0.12,a+1.05-i*0.12,22,Color(tone,(0.85-i*0.26)*(0.75+0.25*fresh)),7-i*1.6,true)
 
+func b_duel() -> bool: return c.battle.kind=="Duel"
+
 ## The path a blade just took: a bright crescent that thins as it goes, a different one for every stroke.
 func slash(at:Vector2, size:float, turn:float, style:String, swing:float, f:Dictionary):
 	var t:=(swing-0.40)/0.26
@@ -2622,7 +2703,8 @@ func slash(at:Vector2, size:float, turn:float, style:String, swing:float, f:Dict
 			draw_line(from,to,Color(1,0.96,0.88,0.95*(1-t)),6*(1-t)+1,true)
 		return
 	var tone: Color=Color("ffb59a")
-	if f.role=="ruler": tone={"stick":Color("ffe0a8"),"oak":Color("ffd98a"),"iron":Color("a9dcff"),"sun":Color("ffb52e")}[art.BLADES[c.player.gear[0]]]
+	if f.role=="ruler" and b_duel(): tone=Color("d9ecff")
+	elif f.role=="ruler": tone={"stick":Color("ffe0a8"),"oak":Color("ffd98a"),"iron":Color("a9dcff"),"sun":Color("ffb52e"),"frost":Color("8fe3ff"),"flame":Color("ff8a3c"),"storm":Color("ffe96b"),"moon":Color("cdb8ff"),"royal":Color("ffe28a"),"thorn":Color("a8dd7a")}.get(art.BLADES[c.player.gear[0]],Color("d9ecff"))
 	elif f.side==0: tone=Color("d9ecff")
 	if style=="thrust":
 		if t<=0 or t>=1: return
@@ -2716,76 +2798,6 @@ func missile(m:Dictionary, b, jolt:Vector2):
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-8),Vector2(17,0),Vector2(0,8)]),INK)
 		draw_colored_polygon(PackedVector2Array([Vector2(1,-4),Vector2(12,0),Vector2(1,4)]),Color("dfe7ee"))
 		draw_set_transform(Vector2.ZERO)
-
-## ---- a duel: one hero, one monster, one blow at a time
-
-func start_duel(hero:Dictionary, enemy:String):
-	puppet.forget()
-	duel={"t":9.0,"what":"","enemy":enemy,"hero":hero,"code":16+c.combat.MONSTERS.keys().find(enemy),"hero_hp":float(hero.hp),"foe_hp":float(c.combat.hp),"out":0.0}
-
-func duel_turn(what:String, before:int, after:int, hp_before:int, hp_after:int):
-	if duel.is_empty(): return
-	duel.t=0.0
-	duel.what=what
-	duel.deal=before-after
-	duel.take=hp_before-hp_after
-	duel.done=0
-
-func duel_busy() -> bool:
-	return not duel.is_empty() and duel.t<1.7
-
-func draw_duel(jolt:Vector2):
-	var kind: String={"Forest wolf":"cavern","Crypt skeleton":"crypt","Cave troll":"cavern","Young dragon":"cavern"}[duel.enemy]
-	room(kind,jolt)
-	ambient=Color(0.93,0.86,0.94)
-	for i in range(-1,6):
-		sprite(art.piece("torch"),Vector2(95+i*292,300)+jolt,Vector2(92,92),0,ambient)
-		flame(Vector2(95+i*292,243)+jolt,24)
-	for i in 6:
-		put([["rock","crystal","bones","stal","shroom","skull"][i] if i!=3 else "barrel",60+i*245,FLOOR+6,128],jolt,ambient*Color(0.86,0.84,0.9))
-	var t: float=duel.t
-	duel.t+=get_process_delta_time()
-	var h: Dictionary=duel.hero
-	var magic: bool=duel.what in ["Firebolt","Frost Ward","Arcane Surge","Radiance","Heal","Purify","Brew","Antidote","Roots","Raise","Drain","Blight","Familiar","Binding","Conjure"]
-	var mine:=clampf(t/0.72,0,1) if t<0.72 and duel.what not in ["","Guard","Retreat"] and not magic else 0.0
-	var theirs:=clampf((t-0.86)/0.7,0,1) if t>0.86 and t<1.56 and c.combat.hp>0 else 0.0
-	var near:=sin(mine*PI)*330 if mine>0 else 0.0
-	var close:=sin(theirs*PI)*330 if theirs>0 else 0.0
-	var done: int=duel.get("done",9)
-	if done==0 and t>0.40:
-		duel.done=1
-		if duel.deal>0: strike_mark(Vector2(905,540),duel.deal,1)
-	if done==1 and t>1.24:
-		duel.done=2
-		if duel.take>0: strike_mark(Vector2(370,548),duel.take,0)
-		elif c.combat.hp>0: rise("Blocked",Vector2(330,430),Color("bfe9ff"),30)
-	facing["dh"]=1.0
-	facing["dm"]=-1.0
-	var code: int={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":39,"Warrior":40,"Alchemist":7}.get(h["class"],12)
-	var foe_dead: bool=c.combat.hp<=0 and t>0.55
-	var big:=250.0 if duel.enemy=="Young dragon" else (228.0 if duel.enemy=="Cave troll" else 182.0)
-	actor(art.frame(duel.code),Vector2(915-close,560)+jolt,big,"dm","Fallen" if foe_dead else "Ready",Color(1,1,1,clampf(1.7-t,0,1) if foe_dead else 1.0),theirs,0.16 if done==1 and t<0.6 and duel.deal>0 else 0.0)
-	actor(art.frame(code),Vector2(365+near,566)+jolt,186,"dh","Fallen" if h.hp<=0 and t>1.3 else ("Casting" if magic and t<0.7 else ("Blocking" if duel.what=="Guard" and t<1.6 else "Ready")),Color.WHITE,mine,0.16 if done==2 and t<1.45 and duel.take>0 else 0.0)
-	if magic and t>0.3 and t<0.45:
-		bit(Vector2(420,480),Vector2(900,30),0.5,"ember",18)
-	duel.hero_hp=lerpf(duel.hero_hp,float(h.hp) if t>1.24 else duel.hero_hp,0.12)
-	duel.foe_hp=lerpf(duel.foe_hp,float(c.combat.hp) if t>0.40 else duel.foe_hp,0.12)
-	for side in [[Vector2(150,150),h.name,duel.hero_hp/100.0,Color("5fd39a")],[Vector2(790,150),duel.enemy,duel.foe_hp/c.combat.MONSTERS[duel.enemy][0],Color("f2604c")]]:
-		draw_rect(Rect2(side[0]-Vector2(4,4),Vector2(348,30)),INK)
-		draw_rect(Rect2(side[0],Vector2(340,22)),Color("6b4358"))
-		draw_rect(Rect2(side[0],Vector2(340*clampf(side[2],0,1),22)),side[3])
-		word(side[1],side[0]-Vector2(0,12),28)
-
-func strike_mark(at:Vector2, amount:int, _side:int):
-	rise("-%d"%amount,at+Vector2(-20,-170),Color("fff0b0"),44)
-	bits.append([at+Vector2(0,-84),Vector2.ZERO,0.28,0.28,"flash",150.0,1.0])
-	for i in 12: bit(at+Vector2(0,-84),Vector2(randf_range(-320,320),randf_range(-260,80)),randf_range(0.25,0.5),"spark",randf_range(5,9))
-	shake=11
-	hold=0.11
-	if game:
-		game.sound.cue("sword%d"%randi_range(1,3))
-		game.sound.cue("thud",0.6)
-		game.buzz(45,0.8)
 
 func weather_fx(weather:String, night:=-1.0):
 	var full:=Rect2(-margin-Vector2(12,12),Vector2(1280,720)+margin*2+Vector2(24,24))

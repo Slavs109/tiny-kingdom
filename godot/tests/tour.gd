@@ -164,10 +164,11 @@ func run():
 	await snap("23-volcano",14)
 	c.battle.active=false
 	w.stage.was_fight=false
-	c.combat.start("Cave troll",0,c.heroes)
-	w.book.show_page("Hunt")
+	c.combat.enemy="Cave troll"
+	c.battle.begin(c,"Duel",0)
+	w.book.show_page("")
 	await snap("24-duel",40)
-	w.book.duel_act("Attack")
+	c.battle.command(c,"Strike")
 	await snap("25-duel-hit",26)
 	w.set_process(false)
 	w.sound.shutdown()

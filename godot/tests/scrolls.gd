@@ -1,6 +1,6 @@
 extends SceneTree
 ## Turns every page of a full kingdom, presses nothing, and takes its picture when CAPTURE_DIR is set.
-const PAGES=["Kingdom","Court","Family","Decrees","People","Diplomacy","Realm","Journal","Quests","Chronicle","Company","Army","Heroes","Hero","Hunt","Skills","Gear","Ruler","Explore","Atlas","Market","Guide","Pause","Saga","Create","Settings"]
+const PAGES=["Kingdom","Court","Family","Decrees","People","Diplomacy","Realm","Journal","Quests","Chronicle","Company","Army","Heroes","Hero","Hunt","Skills","Gear","Ruler","Explore","Atlas","Market","Guide","Pause","Saga","Create","Settings","Works","Satchel"]
 var w
 func _init(): start()
 func start():

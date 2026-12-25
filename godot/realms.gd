@@ -50,7 +50,7 @@ func advance(town):
 		if realm.pact=="Trade":
 			town.gold+=5
 		if realm.pact=="War" and realm.army>army+5:
-			var loss: int=mini(town.food,maxi(0,5-town.level("Gate")*2))
+			var loss: int=mini(town.food,maxi(0,5-town.level("Gate")*2) if not town.walled else 0)
 			town.food-=loss
 			town.record(realm.name+" raided the border. Lost "+str(loss)+" food.")
 		if realm.pact=="Alliance":

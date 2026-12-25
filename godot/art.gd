@@ -27,7 +27,7 @@ const FURNITURE=preload("res://art/dungeon.webp")
 const GLOW=preload("res://art/glow.png")
 const TOOLS=["stick","oak","iron","sun","axe","pick","hammer","hoe","basket","ball","bone","staff","wheat","sack","rod","egg","crop0","crop1","crop2","star","broom","net"]
 const PIECES=["pillar","broken","torch","brazier","bones","skull","web","crystal","ember","shroom","barrel","crate","coffin","statue","altar","gold","bars","chain","banner","door","urn","spikes","lily","throne","moss","rock","stal","campfire"]
-const BLADES={"Walking stick":"stick","Oak blade":"oak","Iron blade":"iron","Sunbreaker":"sun"}
+const BLADES={"Walking stick":"stick","Oak blade":"oak","Iron blade":"iron","Sunbreaker":"sun","Briar club":"thorn","Long spear":"spear","Frostbite":"frost","Cinderfang":"flame","Moonblade":"moon","Twin axe":"waraxe","Thunder hammer":"storm","Oathkeeper":"royal"}
 var cache:={}
 
 func cut(key:String, texture:Texture2D, rect:Rect2):
@@ -107,7 +107,17 @@ func dog(pose:String, elapsed:float):
 	tile.set_meta("rig",64+id)
 	return tile
 
+const LOOT=["frost","flame","storm","waraxe","moon","spear","royal","thorn","leaf","sun","eye","heart","tooth","drop","ring","bell","heal","fury","stone","swift","fire","luck","chest","open"]
+func loot(key:String):
+	var id:=LOOT.find(key)
+	return cut("v"+key,preload("res://art/loot.webp"),Rect2(id%8*204,id/8*204,200,200))
+
+func wonder(kind:String, stage:int):
+	var id:=["Cathedral","Lighthouse harbor","Great wall","Observatory","Colossus"].find(kind)
+	return cut("o%d%d"%[id,stage],preload("res://art/wonders.webp"),Rect2(id*516,(stage-1)*516,512,512))
+
 func tool(key:String):
+	if key in LOOT and not key in TOOLS: return loot(key)
 	var id:=TOOLS.find(key)
 	return cut("t"+key,HAND,Rect2(id%5*204,id/5*204,200,200))
 

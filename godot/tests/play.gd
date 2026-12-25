@@ -499,9 +499,58 @@ func start():
 	await press("Deliver 10 stone   •   Earn 15 gold")
 	expect(c.quests.quests[0].status=="Completed","Petition")
 	await thumbs(c)
+	await treasure(c)
 	w.sound.shutdown()
 	for file in DirAccess.get_files_at(root_path):
 		DirAccess.remove_absolute(root_path.path_join(file))
 	DirAccess.remove_absolute(root_path)
 	print("Touch checks: ",total," failed: ",bad)
 	quit(1 if bad else 0)
+
+## A duel from the page to the end, a chest, a potion and a cartload for the builders.
+func treasure(c):
+	w.telling=false
+	w.enter(c)
+	c.world.place=0
+	c.battle.active=false
+	w.stage.linger=false
+	w.stage.home_view()
+	c.heroes.roster[0].hp=100
+	c.player.pos=Vector2(1235,1010)
+	w.book.show_page("Hunt")
+	await create_timer(0.4).timeout
+	await press("Forest wolf")
+	await create_timer(2.6).timeout
+	expect(c.battle.active and c.battle.kind=="Duel" and w.book.menu_buttons.has("Skill Firebolt"),"The mage stands ready")
+	var before: int=c.battle.fighters[1].hp
+	await create_timer(1.0).timeout
+	await press("Skill Firebolt")
+	await create_timer(1.2).timeout
+	expect(not c.battle.active or c.battle.fighters[1].hp<before,"Firebolt lands")
+	if c.battle.active: c.battle.fighters[1].hp=1
+	for i in 40:
+		if not c.battle.active: break
+		if i%3==0: c.battle.command(c,"Strike")
+		await create_timer(0.4).timeout
+	expect(not c.battle.active and c.battle.result.begins_with("Victory"),"The duel is won")
+	await create_timer(3.5).timeout
+	expect(w.book.page=="" and w.stage.over() and not w.stage.linger,"Home from the duel")
+	c.Loot.st(c).chest={"gold":50,"gems":1,"potion":"heal","weapon":"Frostbite","charm":""}
+	w.lid()
+	await create_timer(0.5).timeout
+	expect(w.book.page=="Chest","The chest waits")
+	await press("Open chest")
+	await create_timer(1.6).timeout
+	await press("Take it in hand")
+	expect(c.player.gear[0]=="Frostbite" and w.book.page=="" and c.Loot.st(c).chest.is_empty(),"Frostbite in hand")
+	c.town.buildings["Town hall"]=1
+	c.town.wood=2000; c.town.stone=2000; c.town.gold=900
+	w.book.show_page("Works")
+	await create_timer(0.4).timeout
+	await press("Build Cathedral")
+	await create_timer(0.8).timeout
+	expect(w.book.page=="" and c.Wonders.stage(c,"Cathedral")==1,"The ground is laid")
+	await touch_map(c.Wonders.PLACE.Cathedral[0]-Vector2(0,60))
+	await press("Build on")
+	expect(w.book.page=="Works","From the building to its page")
+	await press("Back")

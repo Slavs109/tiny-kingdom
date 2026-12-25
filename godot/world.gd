@@ -335,7 +335,7 @@ func _process(delta):
 		destination=trail[0]
 		if was.distance_to(destination)<5: trail.clear()
 	var step: Vector2=trail[0] if trail.size()>0 else destination
-	stage.tick(minf(delta,0.08),step,frozen and not book.page in ["Audience","Tale","Date"] and stage.duel.is_empty())
+	stage.tick(minf(delta,0.08),step,frozen and not book.page in ["Audience","Tale","Date"])
 
 	# Leaning on a wall is not walking: give up politely, or use what is within arm's reach.
 	if c and stage.going and not active_stick and stage.passing.is_empty():
@@ -407,7 +407,7 @@ func labor(what:String, at:Vector2):
 ## The nearest thing worth a press: {kind, id, at, tall, say, icon}.
 func nearby() -> Dictionary:
 	if stage.over() or not stage.parlor.is_empty(): return {}
-	if c.battle.active or stage.linger or c.world.mode=="Observer" or not stage.passing.is_empty() or not stage.duel.is_empty():
+	if c.battle.active or stage.linger or c.world.mode=="Observer" or not stage.passing.is_empty():
 		return {}
 	var me: Vector2=c.player.pos
 	var best:={}
@@ -563,7 +563,8 @@ func after_battle():
 	pending=""
 	doing=""
 	stage.flow=false
-	if c.world.place:
+	var duel: bool=c.battle.kind=="Duel"
+	if c.world.place and not duel:
 		var box: Rect2=stage.bounds()
 		for f in c.battle.fighters:
 			if f.role=="ruler":
@@ -586,9 +587,11 @@ func after_battle():
 			stage.linger=false
 			stage.home_view()
 			destination=c.player.pos
-			stage.perform("Celebrating" if won else "Sad","",1.8,c.player.pos))
+			if not duel: stage.perform("Celebrating" if won else "Sad","",1.8,c.player.pos)
+			lid())
 	else:
 		stage.perform("Celebrating" if won else "Sad","",2.0,c.player.pos)
+		if not book.Loot.st(c).chest.is_empty(): get_tree().create_timer(1.5).timeout.connect(lid)
 	notice()
 	store_game()
 
@@ -647,6 +650,32 @@ func enter_place():
 	doing=""
 
 ## Things worth stopping for: a roof finished, a new title, a pet that grew or followed you home.
+## The warden's chest waits until the cheering is over. A chest found in a save opens as well.
+func lid():
+	if c and not c.battle.active and book.page=="" and not book.Loot.st(c).chest.is_empty(): book.show_page("Chest")
+
+## A part of a great work is done: go and look at it.
+func raised(kind:String):
+	book.show_page("")
+	if c.world.place!=0:
+		book.toast(kind+": "+book.Wonders.PARTS[book.Wonders.stage(c,kind)-1])
+		return
+	stage.town.settle(c)
+	var at: Vector2=book.Wonders.PLACE[kind][0]
+	stage.fly_to(at-Vector2(0,90))
+	stage.shakes["up"+kind]=stage.elapsed+0.3
+	stage.cheer(at,40)
+	stage.shout(kind if book.Wonders.done(c,kind) else kind+": "+book.Wonders.PARTS[book.Wonders.stage(c,kind)-1].to_lower())
+	sound.cue("achievement")
+	buzz(60,0.7)
+	store_game()
+
+func wonder_wheel(kind:String):
+	var W=book.Wonders
+	var n: int=W.stage(c,kind)
+	var where: Vector2=W.PLACE[kind][0]
+	book.wheel(kind+("" if n==3 else "   •   part %d of 3"%n),func():return stage.to_screen(where-Vector2(0,W.PLACE[kind][1]*0.6)),[["star" if n==3 else "hammer","Look" if n==3 else "Build on",func():book.show_page("Works")]])
+
 func notice():
 	for kind in c.town.buildings:
 		if int(c.town.buildings[kind])>int(levels.get(kind,0)) and stage.over():
@@ -908,6 +937,7 @@ func touch(hit:Array):
 				hearts(c.player.dog if hit[1]=="dog" else stage.second)
 				sound.cue("bark" if hit[1]=="dog" else "tap")],["up","Stats",func():book.show_page("Dante")]])
 		"build": building_wheel(hit[2])
+		"wonder": wonder_wheel(hit[2])
 		"animal":
 			var a:=Estate.animal(c,hit[2])
 			if a.is_empty(): return
