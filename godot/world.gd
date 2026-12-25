@@ -92,11 +92,11 @@ func apply_graphics():
 ## Two ways to draw the same world: as painted, or with the paper-craft pack.
 const Paper=preload("res://papercraft.gd")
 func dress_world(paper:bool):
+	print("TK_LOOK ","paper" if paper else "painted")
 	if Paper.on==paper: return
 	Paper.on=paper
 	if not paper: Paper.forget()
 	stage.puppet.tape.clear()
-	print("TK_LOOK ","paper" if paper else "painted")
 
 ## Every picture is timed. Auto gives up some extras when the phone cannot keep up.
 var watch:=0.0
@@ -121,7 +121,7 @@ func settings(write:bool):
 		cfg.set_value("audio","mix",sound.levels)
 		cfg.set_value("play","graphics",graphics)
 		cfg.set_value("play","gauge",gauge)
-		cfg.set_value("play","look","paper" if Paper.on else "painted")
+		cfg.set_value("play","style","paper" if Paper.on else "painted")
 		cfg.set_value("play","stick",joystick)
 		cfg.set_value("play","buzz",vibration)
 		cfg.set_value("play","fluid",fluid)
@@ -136,11 +136,12 @@ func settings(write:bool):
 					sound.levels[key]=clampf(mix[key],0,1)
 		graphics=clampi(int(cfg.get_value("play","graphics",2 if cfg.get_value("play","low",false)==true else 0)),0,2)
 		gauge=cfg.get_value("play","gauge",false)==true
-		dress_world(cfg.get_value("play","look","painted") is String and cfg.get_value("play","look","painted")=="paper")
+		dress_world(not (cfg.get_value("play","style","paper") is String and cfg.get_value("play","style","paper")=="painted"))       # the owner's paper craft, unless somebody chose otherwise
 		joystick=cfg.get_value("play","stick",false)==true
 		vibration=cfg.get_value("play","buzz",true)==true
 		fluid=cfg.get_value("play","fluid",false)==true
 		tutorial=cfg.get_value("play","tips",true)==true
+	else: dress_world(true)
 	apply_graphics()
 
 ## A touch of vibration, never a rattle: at most one every 60 milliseconds.

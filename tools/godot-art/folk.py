@@ -204,4 +204,4 @@ got=[lift(4,[(141,130),(141,120),(148,110),(170,105),(202,108),(217,130),(214,14
 for i,p in enumerate(got):
     k=min(120/p.shape[1],120/p.shape[0]); p=np.asarray(Image.fromarray(p).resize((max(1,int(p.shape[1]*k)),max(1,int(p.shape[0]*k))),Image.LANCZOS)); y=(i//8)*128+126-p.shape[0]; x=i%8*128+(128-p.shape[1])//2; G[y:y+p.shape[0],x:x+p.shape[1]]=p
 Image.fromarray(G[:128]).save(A+'goods.webp',quality=94,method=6,exact=True)
-# The people themselves are drawn by people.py.
+# The people themselves are cut out by citizens.py.

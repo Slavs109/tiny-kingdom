@@ -6,15 +6,17 @@ const HEADS_TEX=preload("res://art/folk_heads.webp")
 const BODIES_TEX=preload("res://art/folk_bodies.webp")
 const WOMEN:=["Mara","Ada","Iris","Una","Lark","Tove","Fern","Linn","Elin"]
 const MEN:=["Osric","Bram","Silas","Fenn","Nico","Rowan"]
-const HERS:=["scarf","straw","hood","long","curls","braid","bob","pony","flower"]
-const HIS:=["curly","topknot","beret","shaggy","band","messy","feather","kerchief","fullbeard","cap"]
-const SMALL:=[["scarf","long","curls","straw","braid","pony","flower"],["kerchief","messy","curly","cap","band"]]
-const OLD:=[["granny","granny","scarf","bob","hood"],["bald","bald","fullbeard","shaggy","beret","cap"]]
 const HAIR_FOR:=[[0,1,2,3],[0,1,2],[2,3],[2,3]]
-const TRADE={"Baker":[["dress","apron"],["host","builder"]],"Innkeeper":[["apron","dress"],["host"]],"Smith":[["smith"],["smith"]],"Healer":[["cloak","robe"],["robe","cloak"]],
-	"Merchant":[["trader","cloak"],["trader"]],"Scholar":[["robe"],["robe"]],"Farmer":[["apron","dress"],["vest","woods","builder"]],"Lumberjack":[["woods"],["woods"]],
-	"Miner":[["smith","builder"],["builder","smith"]],"Builder":[["builder"],["builder"]],"Knight":[["tabard"],["tabard"]],"Wizard":[["robe"],["robe"]],
-	"Settler":[["dress","apron","cloak"],["vest","doublet","woods"]],"Child":[["dress","apron"],["vest"]]}
+## Which figure somebody wears, women first. Everybody comes from the owner's paper-craft pack.
+const TRADE={"Baker":[["market"],["villager","farmer"]],"Innkeeper":[["market","lady"],["villager","trader"]],"Smith":[["market","youth"],["ginger"]],"Healer":[["nun"],["youth","archer"]],
+	"Merchant":[["lady","market"],["trader"]],"Scholar":[["lady","nun"],["archer","youth"]],"Farmer":[["market"],["farmer","villager"]],"Lumberjack":[["archer","market"],["archer","ginger"]],
+	"Miner":[["market","villager"],["ginger"]],"Builder":[["villager","market"],["ginger","villager"]],"Knight":[["knight"],["knight"]],"Wizard":[["archer","lady"],["archer","youth"]],
+	"Settler":[["market","lady","archer","youth"],["villager","youth","archer","farmer","ginger"]],"Child":[["market","lady","youth"],["villager","youth"]]}
+const OLD:=[["market","lady","nun"],["farmer","elder","villager"]]
+const HEADS_OF:=[["market","lady","market2","lady","market3","archer","youth"],["villager","youth","villager2","ginger","trader","archer","youth","villager3","archer2"]]
+const YOUNG:=[["market2","lady","market3","youth"],["villager","youth","villager2","villager3"]]
+## These keep the head they were drawn with.
+const SET:=["nun","trader","elder","wizard","knight"]
 static var made:={}
 
 static func genes(p:Dictionary) -> Array:
@@ -55,16 +57,18 @@ static func of(p:Dictionary) -> Dictionary:
 	var side:=0 if g[0]==1 else 1
 	var young: bool=p.age<16
 	var old: bool=p.age>=58
-	var heads: Array=SMALL[side] if young else (OLD[side] if old else (HERS if side==0 else HIS))
-	var head: String=heads[g[3]%heads.size()]
 	var hair: int=4 if old else g[2]
 	var wear: Array=TRADE.get("Child" if young else p.job,TRADE.Settler)[side]
+	if old and (side==0 or p.job in ["Farmer","Settler","Scholar","Wizard","Healer"]): wear=OLD[side]
+	if old and side==1 and p.job in ["Scholar","Wizard"]: wear=["wizard","elder"] if p.job=="Wizard" else ["elder"]
 	var body: String=wear[g[4]%wear.size()]
-	if old and side==0 and p.job in ["Farmer","Settler","Baker"]: body="shawl"
+	var heads: Array=(YOUNG if young else HEADS_OF)[side]
+	var head: String=body if body in SET or body=="farmer" and old else heads[g[3]%heads.size()]
+	if p.job=="Miner" and side==1 and not young: head="ginger"
 	made[k]=build(body,g[4]/2,head,g[1],hair,absi(hash(k)))
 	return made[k]
 
-## The pieces of one person: a body, a head, arms and legs, and whatever hangs behind.
+## The pieces of one person: a body, a head, arms and legs.
 static func build(body:String, cloth:int, head:String, skin:int, hair:int, id:int) -> Dictionary:
 	var b: Dictionary=Folk.BODIES[body]
 	var h: Dictionary=Folk.HEADS[head]
@@ -75,16 +79,16 @@ static func build(body:String, cloth:int, head:String, skin:int, hair:int, id:in
 	if not h.has(tone): tone="%d4"%skin
 	var face: Array=h[tone]
 	var rig:={"own":true,"id":100000+id%8000000,"tex":BODIES_TEX,"crown":HEADS_TEX,"cell":Rect2(v[1][4],v[1][5],v[1][2],v[1][3]),"from":Rect2(v[1][0],v[1][1],v[1][2],v[1][3]),
-		"legs":[],"arm":[],"size":0.95+0.11*((id/13)%10)/9.0,"pace":0.86+0.28*((id/131)%10)/9.0,"swing":0.8+0.5*((id/1313)%10)/9.0}
-	for l in b.legs: rig.legs.append(l.slice(0,9))
-	rig["head"]=part(face[0],Vector2.ZERO,NECK)
-	rig["lid"]=part(face[1],Vector2.ZERO,NECK)
-	if face[2].size()>0: rig["mane"]=part(face[2],Vector2.ZERO,NECK)
-	if v[4].size()>0: rig["cape"]=part(v[4],Vector2.ZERO,[130,118])
-	rig["near"]=part(v[2],Vector2(1,-3),[101,133])+[94.0,183.0]
-	rig.arm=part(v[3],Vector2(-6,-13),[165,133])+[-120.0,-25.0,6.0,171.0,183.0]
+		"legs":[],"arm":[],"size":0.95+0.11*((id/13)%10)/9.0,"pace":0.86+0.28*((id/131)%10)/9.0,"swing":0.8+0.5*((id/1313)%10)/9.0,"body":body,"face":head}
+	for l in v[4]: rig.legs.append(l.duplicate())
+	var neck:=Vector2(b.neck[0]-h.neck[0],b.neck[1]-h.neck[1])
+	rig["head"]=part(face[0],neck,b.neck)
+	if face[1].size()>0: rig["lid"]=part(face[1],neck,b.neck)
+	if b.near.size()>0:
+		rig["near"]=part(v[2],Vector2.ZERO,b.near)+[float(b.near[2]),float(b.near[3])]
+		rig.arm=part(v[3],Vector2.ZERO,b.far)+[-120.0,-25.0,6.0,float(b.far[2]),float(b.far[3])]
+	else: rig["full"]=true         # both hands are busy with what they were painted with
 	return rig
 
-const NECK:=[130,112]
 static func part(e:Array, off:Vector2, joint:Array) -> Array:
 	return [e[0],e[1],e[2],e[3],e[4]+off.x,e[5]+off.y,float(joint[0]),float(joint[1])]

@@ -462,8 +462,8 @@ func dress(canvas:CanvasItem, crown:Array, dip:Vector2, tint:Color):
 		var w: float=seat[4]*({"cape":1.5,"wreath":1.15,"bell2":0.95,"medal":0.8,"bow":0.8}.get(key,1.12))
 		var at:=Vector2(seat[2],seat[3]) if low else Vector2(seat[0],seat[1])
 		if key=="cape": at+=Vector2(-34,2)
-		var box:=[id%5*128,id/5*128,w,w,at.x-w/2,at.y-w*(0.76 if not low else 0.5),crown[6],crown[7],124,124]
-		limb(canvas,box,deg_to_rad((s_nod(low))+(seat[5] if not low else 0)),dip*(0.4 if low else 1.0),tint,true)
+		var box:=[id%5*128,id/5*128,w,w,at.x-w/2,at.y-w*(0.76 if not low else 0.5),crown[6],crown[7]]
+		limb(canvas,box,deg_to_rad((s_nod(low))+(seat[5] if not low else 0)),dip*(0.4 if low else 1.0),tint,true,0.0,Vector2(124,124))
 	leaf=was
 var last_nod:=0.0
 func s_nod(low:bool) -> float: return last_nod*(0.25 if low else 1.0)
@@ -497,7 +497,7 @@ func place(q:Vector2, still:bool) -> Vector2:
 const FLAT:PackedInt32Array=[0,1,2,0,2,3]
 const JOINTED:PackedInt32Array=[0,1,2,0,2,3,3,2,4,3,4,5]
 ## One cut-out piece turned about its joint. Legs bend with the body, and at the knee; the rest keeps its own shape.
-func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, stiff:=false, knee:=0.0):
+func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, stiff:=false, knee:=0.0, from:=Vector2.ZERO):
 	var pivot:=Vector2(l[6],l[7])
 	var c:=cos(angle)
 	var s:=sin(angle)
@@ -505,7 +505,7 @@ func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, st
 	var uvs:=PackedVector2Array()
 	var whole:=leaf.get_size()
 	var o:=Vector2(l[0],l[1])/whole
-	var e:=(Vector2(l[0]+l[2],l[1]+l[3]) if l.size()!=10 else Vector2(l[0]+l[8],l[1]+l[9]))/whole
+	var e:=(Vector2(l[0],l[1])+(from if from!=Vector2.ZERO else Vector2(l[2],l[3])))/whole       # from: a picture that is drawn at another size than its own
 	var order:=FLAT
 	if stiff:
 		var unit: float=bend[5]/254.0

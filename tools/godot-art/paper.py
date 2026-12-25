@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); GAME=os.path.join(HERE,'..','..','godot')
 # who moves, in the game's own numbering (art.frame)
-FIGURES={3:'cat',12:'knight',13:'archer',14:'wizard',16:'wolf',17:'skeleton',19:'dragon',20:'goblin',21:'orc',24:'horse',25:'cow',26:'sheep',27:'hen',38:'healer',40:'adventurer'}
+FIGURES={3:'cat',4:'market_woman',6:'blacksmith',7:'healer',9:'elder',10:'farmer',34:'villager',36:'blacksmith',37:'villager',12:'knight',13:'archer',14:'wizard',16:'wolf',17:'skeleton',19:'dragon',20:'goblin',21:'orc',24:'horse',25:'cow',26:'sheep',27:'hen',38:'healer',40:'adventurer'}
 ALSO=['merchant']                       # asked for by name
 HOUSES={'Castle':'castle','House':'house','Mill':'windmill','Forge':'forge','Tavern':'tavern','Barracks':'barracks','Hospital':'clinic','Mine':'mine'}
 THINGS=['oak','pine','cherry_tree','rocks','statue','fountain','war_tent','crystals','gold_bars','logs','crossed_swords','shield','potion_red','potion_blue','potion_green',

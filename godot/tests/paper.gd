@@ -90,13 +90,14 @@ func start():
 	out=OS.get_environment("CAPTURE_DIR")
 	if out: DirAccess.make_dir_recursive_absolute(out)
 	root.size=Vector2i(1280,720)
-	check(not Paper.on,"the painted look is what everybody starts with")
 	tables()
 	w=load("res://world.tscn").instantiate()
 	w.testing=true
 	w.archive=w.Archive.new("user://paper")
 	root.add_child(w)
 	await process_frame
+	check(Paper.on,"paper craft is what everybody starts with")
+	w.dress_world(false)
 	var c=w.Campaign.new()
 	c.start(421,"Kingdom","Leaf",0,false,false)
 	for k in ["House","Farm","Market","Mill","Forge","Tavern","Barracks","Hospital","Mine","Castle"]: c.town.buildings[k]=2
@@ -184,10 +185,11 @@ func start():
 	# what is written into the settings comes back, and nonsense in the file is not a problem
 	const FILE:="user://settings.cfg"
 	var was:=FileAccess.get_file_as_bytes(FILE) if FileAccess.file_exists(FILE) else PackedByteArray()
-	for q in [["paper",true],["painted",false],["paper",true],[7,false],[null,false]]:
+	for q in [["paper",true],["painted",false],["paper",true],[7,true],[null,true]]:
 		var keep:=ConfigFile.new()
 		keep.set_value("play","gauge",false)
-		if q[0]!=null: keep.set_value("play","look",q[0])
+		if q[0]!=null: keep.set_value("play","style",q[0])
+		keep.set_value("play","look","painted")       # what older versions wrote down by themselves counts for nothing
 		keep.save(FILE)
 		w.settings(false)
 		check(Paper.on==q[1],"settings file says "+str(q[0]))

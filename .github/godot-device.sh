@@ -154,11 +154,11 @@ step pause 1218 62 'TK_PAGE Pause'
 step settings 636 565 'TK_PAGE Settings'
 drag 634 590 340
 # Above this card the column holds only the sound bars, which do not answer a tap.
-seek look 634 'TK_LOOK paper' 200 285 370 455 540 600; sleep 1; drawn paper-settings
+seek look 634 'TK_LOOK painted' 200 285 370 455 540 600; sleep 1; drawn painted-settings
 step back 1068 100 'TK_PAGE Pause'
-step back2 1068 100 'TK_HUD'; sleep 4; drawn paper-town
-fight paper-battle
-adb shell dumpsys meminfo "$pkg" > "$out/paper-memory.txt"
+step back2 1068 100 'TK_HUD'; sleep 4; drawn painted-town
+fight painted-battle
+adb shell dumpsys meminfo "$pkg" > "$out/painted-memory.txt"
 adb shell input keyevent 3
 expect 'TK_SAVED slot=0'
 sleep 2; cp "$log" "$out/gameplay.log"
@@ -166,10 +166,10 @@ sleep 2; cp "$log" "$out/gameplay.log"
 # 3. Killed, reopened, still there.
 adb shell am force-stop "$pkg"; adb logcat -c
 launch reopen
-expect 'TK_LOOK paper' 5; echo "ok   the art style is remembered"
+expect 'TK_LOOK painted' 5; echo "ok   the art style is remembered"
 step continue 640 464 'TK_ENTER Kingdom slot=0' 40
 expect 'TK_FRAMES Village' 120
-sleep 4; drawn paper-reopened
+sleep 4; drawn painted-reopened
 adb shell dumpsys meminfo "$pkg" > "$out/memory.txt"
 adb shell pidof "$pkg"
 count . >/dev/null; cp "$log" "$out/reopen.log"

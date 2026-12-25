@@ -961,7 +961,7 @@ func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swi
 			puppet.reel=null
 	else: puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
 	puppet.wear=[]
-	if with!="":
+	if with!="" and (not (tex is Dictionary and tex.has("full")) or with in ["umbrella","lantern"]):
 		held(with,size,turn)
 
 func dante(at:Vector2, size:float, pose:String, key:="dog", swing:=0.0, hurt:=0.0):
