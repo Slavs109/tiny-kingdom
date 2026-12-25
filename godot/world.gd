@@ -89,6 +89,14 @@ func apply_graphics():
 	stage.low=graphics==2 or (graphics==0 and tired)
 	Engine.max_fps=30 if graphics==2 else (120 if fluid else 60)
 
+## Two ways to draw the same world: as painted, or with the paper-craft pack.
+const Paper=preload("res://papercraft.gd")
+func dress_world(paper:bool):
+	if Paper.on==paper: return
+	Paper.on=paper
+	if not paper: Paper.forget()
+	stage.puppet.tape.clear()
+
 ## Every picture is timed. Auto gives up some extras when the phone cannot keep up.
 var watch:=0.0
 func measure(dt:float):
@@ -112,6 +120,7 @@ func settings(write:bool):
 		cfg.set_value("audio","mix",sound.levels)
 		cfg.set_value("play","graphics",graphics)
 		cfg.set_value("play","gauge",gauge)
+		cfg.set_value("play","look","paper" if Paper.on else "painted")
 		cfg.set_value("play","stick",joystick)
 		cfg.set_value("play","buzz",vibration)
 		cfg.set_value("play","fluid",fluid)
@@ -126,6 +135,7 @@ func settings(write:bool):
 					sound.levels[key]=clampf(mix[key],0,1)
 		graphics=clampi(int(cfg.get_value("play","graphics",2 if cfg.get_value("play","low",false)==true else 0)),0,2)
 		gauge=cfg.get_value("play","gauge",false)==true
+		dress_world(cfg.get_value("play","look","painted") is String and cfg.get_value("play","look","painted")=="paper")
 		joystick=cfg.get_value("play","stick",false)==true
 		vibration=cfg.get_value("play","buzz",true)==true
 		fluid=cfg.get_value("play","fluid",false)==true

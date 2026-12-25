@@ -716,6 +716,7 @@ func drift(dt:float):
 			bits.remove_at(i)
 			continue
 		b[0]+=b[1]*dt
+		if b[4].begins_with("fx:"): continue
 		match b[4]:
 			"heart","ember","smoke","note": b[1].x+=sin(elapsed*5+b[6])*40*dt
 			"dust": b[1]*=1-4*dt
@@ -733,6 +734,7 @@ func read_battle():
 		var at: Vector2=e[1]
 		match e[0]:
 			"hit":
+				if e[4]: spell("explosion",at+Vector2(0,-46),150.0,0.30)
 				var mine: bool=e[6]==me.id
 				var big: bool=e[4]
 				var way: Vector2=e[5] if e[5]!=Vector2.ZERO else Vector2(1 if e[3] else -1,0)
@@ -757,6 +759,7 @@ func read_battle():
 					game.buzz(26,0.5)
 					game.sound.cue("block",0.7)
 			"parry":
+				spell("sparkles",at-Vector2(0,60),130.0,0.45)
 				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.42,0.42,"ring",190.0,0.0])
 				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.18,0.18,"flash",112.0,1.0])
 				for i in 18: bit(at+Vector2(0,-52),Vector2.from_angle(randf()*TAU)*randf_range(160,480),randf_range(0.25,0.5),"spark",randf_range(5,9))
@@ -781,6 +784,7 @@ func read_battle():
 				for i in 7: bit(at+Vector2(randf_range(-50,50),-4),Vector2(randf_range(-150,150),randf_range(-380,-160)),randf_range(0.5,0.9),"stone",randf_range(8,16))
 				if game: game.buzz(80,1.0)
 			"meteor":
+				spell("explosion",at-Vector2(0,34),230.0,0.45)
 				shake=maxf(shake,9)
 				bits.append([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.3,0.0])
 				bits.append([at-Vector2(0,20),Vector2.ZERO,0.26,0.26,"flash",170.0,2.0])
@@ -805,21 +809,26 @@ func read_battle():
 				hold=maxf(hold,0.14)
 				kick=0.08
 			"cast":
+				spell("magic_orb",at-Vector2(0,62),120.0,0.6)
 				for i in 14: bit(at+Vector2(randf_range(-30,30),0),Vector2(randf_range(-20,20),randf_range(-210,-90)),randf_range(0.5,0.9),"star",randf_range(8,15))
 			"heal":
+				spell("holy_cross",at-Vector2(0,56),130.0,0.8)
 				if game: game.sound.cue("heal",0.6)
 				for i in 12: bit(at+Vector2(randf_range(-32,32),-30),Vector2(randf_range(-20,20),randf_range(-120,-50)),randf_range(0.7,1.2),"heart",randf_range(12,18))
 			"dust","push":
 				for i in 8: bit(at+Vector2(randf_range(-20,20),-4),Vector2(randf_range(-150,60),randf_range(-40,-5)),randf_range(0.35,0.7),"dust",randf_range(10,20))
 			"fire":
+				spell("explosion",at-Vector2(0,40),150.0,0.45)
 				if game: game.sound.cue("fire",0.55)
 				for i in 16: bit(at+Vector2(randf_range(-26,26),-10),Vector2(randf_range(-30,30),randf_range(-190,-60)),randf_range(0.4,0.9),"ember",randf_range(8,17))
 			"frost":
+				spell("ice_burst",at-Vector2(0,44),160.0,0.8)
 				for i in 16: bit(at+Vector2(randf_range(-30,30),randf_range(-80,0)),Vector2(randf_range(-60,60),randf_range(-90,20)),randf_range(0.4,0.9),"star",randf_range(6,12))
 				bits.append([at-Vector2(0,40),Vector2.ZERO,0.4,0.4,"ring",120.0,0.0])
 				if game: game.sound.cue("frost",0.8)
 				rise("Frozen",at+Vector2(-34,-110),Color("a8ecff"),28)
 			"bolt":
+				spell("lightning",at-Vector2(0,70),190.0,0.4)
 				bolts.append([at,elapsed])
 				if game: game.sound.cue("bolt",0.6)
 				bits.append([at-Vector2(0,30),Vector2.ZERO,0.22,0.22,"flash",150.0,1.0])
@@ -837,6 +846,10 @@ func read_battle():
 			"leap":
 				for i in 6: bit(at,Vector2(randf_range(-60,60),randf_range(-60,-10)),0.5,"dust",12)
 	c.battle.events.clear()
+
+## A painted effect of the paper-craft pack: jumps up, holds, fades. Does nothing in the painted look.
+func spell(name:String, at:Vector2, size:float, life:=0.4):
+	if Paper.on: bits.append([at,Vector2.ZERO,life,life,"fx:"+name,size,0.0])
 
 ## ---- drawing
 
@@ -874,6 +887,7 @@ func draw_lamps():
 const TWO_HANDS=["bread","logs","stone","sack","book"]
 const HANGS=["lantern","apples","basket","purse","egg"]
 const Looks=preload("res://looks.gd")
+const Paper=preload("res://papercraft.gd")
 
 ## Goods in one hand or two, hanging or held up, wherever the arms have got to.
 func carried(key:String, size:float, turn:float):
@@ -1292,6 +1306,13 @@ func draw_marks():
 		var at: Vector2=to_screen(b[0]) if m else b[0]
 		var k: float=b[2]/b[3]
 		var s: float=b[5]*(magnify if m else 1.0)
+		if b[4].begins_with("fx:"):
+			var grow:=s*(0.55+0.45*sin(minf(1.0,(1.0-k)*2.4)*PI*0.5))
+			sprite(Paper.tile(b[4].substr(3)),at+Vector2(0,grow*0.5),Vector2.ONE*grow,0,Color(1,1,1,minf(1,k*2.2)))
+			continue
+		if Paper.on and b[4]=="smoke" and s>=9.0*(magnify if m else 1.0):
+			sprite(Paper.tile("smoke"),at+Vector2(0,s*(1.9-k)),Vector2.ONE*s*2*(1.9-k),sin(b[6])*0.3,Color(1,1,1,0.75*k))
+			continue
 		match b[4]:
 			"heart": sprite(art.icon(12),at,Vector2.ONE*s*(0.6+0.4*k),sin(elapsed*4+b[6])*0.2,Color(1,1,1,minf(1,k*2)))
 			"star": sprite(art.tool("star"),at,Vector2.ONE*s*k*1.6,elapsed*4+b[6],Color(1,1,1,k))
@@ -1538,10 +1559,11 @@ func tree(m:Transform2D, i:int, season:String):
 	if season=="Autumn" and kind=="oak": kind="autumn"
 	if season=="Winter" and kind=="bush": kind="snow"
 	var at: Vector2=m*t[0]
+	var look=Paper.tile("cherry_tree") if Paper.on and season=="Spring" and kind=="apple" else art.part(kind)
 	var size: float={"oak":236.0,"autumn":236.0,"pine":252.0,"apple":190.0,"flowers":72.0,"grass":84.0}.get(kind,112.0)*t[2]*magnify
 	shade(at,size*0.36,0.34)
 	var bend: float=(sin(elapsed*1.15+t[0].x*0.011+t[0].y*0.006)*0.026+shiver(t[0]))*size
-	puppet.sway(self,art.part(kind),at+Vector2(0,size*0.07),Vector2(size,size),bend,veil(t[0],size/magnify*0.36,size/magnify*0.9) if size>150*magnify else ambient,1.0 if i%2 else -1.0)
+	puppet.sway(self,look,at+Vector2(0,size*0.07),Vector2(size,size),bend,veil(t[0],size/magnify*0.36,size/magnify*0.9) if size>150*magnify else ambient,1.0 if i%2 else -1.0)
 	if YIELD.has(t[1]):
 		hits.append([Rect2(at-Vector2(size*0.30,size*0.86),Vector2(size*0.60,size*0.90)),"wild",i])
 	if season=="Autumn" and not low and i%9==0 and randf()<0.012:
@@ -1839,6 +1861,7 @@ func wind() -> float:
 
 ## Everything on a building that turns, swings, waves or burns.
 func machinery(kind:String, pt:Vector2, size:float, paint:Color, under:bool):
+	if Paper.house(kind): return          # those are drawn in one piece
 	var unit:=size/254.0
 	var origin:=pt+Vector2(-size*0.5,-size*0.93)-Vector2(unit,unit)
 	var sheet=preload("res://art/homes_parts.webp")
@@ -1960,6 +1983,9 @@ func flame(at:Vector2, size:float):
 func well(m:Transform2D):
 	var pt:=m*Vector2(1280,950)
 	shade(pt,58*magnify)
+	if Paper.on:
+		sprite(Paper.tile("fountain"),pt+Vector2(0,30)*magnify,Vector2.ONE*150*magnify,0,ambient)
+		return
 	for ring in [[66,0,INK],[62,0,Color("9b9184")],[66,13,INK],[62,13,Color("d8cfbf")],[49,13,INK],[45,13,Color("45b4d2")],[30,13,Color("7fd6e6")]]:
 		draw_set_transform(pt-Vector2(0,ring[1])*magnify,0,Vector2(magnify,magnify*0.46))
 		draw_circle(Vector2.ZERO,ring[0],ring[2],true,-1,true)
@@ -2099,14 +2125,14 @@ func caravan(m:Transform2D):
 		shade(pt,70*magnify,0.4)
 		sprite(art.mark("cart"),pt+Vector2(0,10-absf(step)*2.5)*magnify,Vector2.ONE*132*magnify,0.02*step,ambient)
 		actor(art.frame(24),pt+Vector2(96*cart_way,4)*magnify,96*magnify,"mule","Walking")
-		actor(art.frame(8),pt+Vector2(-86*cart_way,6)*magnify,66*magnify,"trader","Walking")
+		actor(art.trader(),pt+Vector2(-86*cart_way,6)*magnify,66*magnify,"trader","Walking")
 		return
 	facing["mule"]=1.0
 	actor(art.frame(24),pt+Vector2(96,4)*magnify,96*magnify,"mule","Idle" if fmod(elapsed,9)<6 else "Eating")
 	shade(pt,70*magnify,0.4)
 	sprite(art.mark("cart"),pt+Vector2(0,10)*magnify,Vector2.ONE*132*magnify,0,ambient)
 	facing["trader"]=-1.0
-	actor(art.frame(8),pt+Vector2(-86,6)*magnify,66*magnify,"trader","Waving" if fmod(elapsed,6)<1.6 else "Idle")
+	actor(art.trader(),pt+Vector2(-86,6)*magnify,66*magnify,"trader","Waving" if fmod(elapsed,6)<1.6 else "Idle")
 	balloon(pt-Vector2(0,122)*magnify,Estate.st(c).caravan.want[int(elapsed/2)%2],24*magnify,Color("b07a1e"))
 	hits.append([Rect2(pt-Vector2(110,130)*magnify,Vector2(240,142)*magnify),"caravan",0])
 
@@ -2833,6 +2859,7 @@ func shield(at:Vector2, size:float, turn:float, since:float):
 	var mid:=at+Vector2(turn*size*0.12,-size*0.43)
 	var a:=0.0 if turn>0 else PI
 	var tone:=Color(0.62,0.86,1.0).lerp(Color(1,0.96,0.72),fresh)
+	if Paper.on: sprite(Paper.tile("shield"),mid+Vector2(turn*size*0.22,size*0.27),Vector2.ONE*size*(0.52+0.08*fresh),0,Color(1,1,1,0.94),turn)
 	for i in 3:
 		draw_arc(mid,size*(0.50+0.035*i)+7*fresh,a-1.05+i*0.12,a+1.05-i*0.12,22,Color(tone,(0.85-i*0.26)*(0.75+0.25*fresh)),7-i*1.6,true)
 
@@ -2866,6 +2893,13 @@ func slash(at:Vector2, size:float, turn:float, style:String, swing:float, f:Dict
 		return
 	if t<=0 or t>=1: return
 	var spot:=at+Vector2(size*0.36*turn,-size*0.44)
+	if Paper.on:
+		var hot: bool=f.side==1 or f.role=="ruler" and art.BLADES[c.player.gear[0]] in ["sun","flame"]
+		var wide:=size*(1.25 if style in ["cleave","slam","sweep"] else 1.0)*(0.8+0.3*t)
+		draw_set_transform(spot+Vector2(size*0.12*turn,0),(-0.5+0.9*t)*turn*(-1.0 if style=="up" else 1.0),Vector2(turn,-1.0 if style=="up" else 1.0))
+		draw_texture_rect(Paper.tile("fire_slash" if hot else "water_slash"),Rect2(-Vector2.ONE*wide*0.5,Vector2.ONE*wide),false,Color(1,1,1,minf(1,(1-t)*1.8)))
+		draw_set_transform(Vector2.ZERO)
+		return
 	var r:=size*(0.56 if f.role=="ruler" else 0.50)
 	if style in ["cleave","slam","sweep"]: r=size*0.66
 	if style=="up":

@@ -2,6 +2,7 @@ extends RefCounted
 ## One painted drawing bent like a paper puppet: legs step, the back leans, the head nods, the arm reaches.
 ## Every figure keeps its last pose here, and each new pose is eased into, never switched to.
 const Rig=preload("res://rig.gd")
+const Paper=preload("res://papercraft.gd")
 const BODIES=[preload("res://art/rig_body0.webp"),preload("res://art/rig_body1.webp"),preload("res://art/rig_body2.webp"),preload("res://art/rig_body3.webp")]
 const PARTS=preload("res://art/rig_parts.webp")
 const COLS:=4
@@ -177,6 +178,9 @@ func strike(t:float) -> float:
 
 ## swing runs 0..1 through one blow: draw back, strike, settle. baby 0..1 makes a big head on a small body.
 func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face:float, tint:=Color.WHITE, swing:=0.0, hurt:=0.0, baby:=0.0):
+	if not tex is Dictionary and tex.has_meta("paper"):
+		cutout(canvas,tex,at,size,key,pose,face,tint,swing,hurt)
+		return
 	var own: bool=tex is Dictionary
 	var hops: bool=not own and tex.has_meta("hop")
 	tex_id=tex.id if own else tex.get_meta("rig",-1)
@@ -391,6 +395,55 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 		limb(canvas,a,deg_to_rad(s.raise),Vector2(a[10]*maxf(0.0,blow),0),tint,true)
 		if hangs:
 			hand=joint+(Vector2((a[11]-a[6])*turn,(a[12]-a[7])*squash)*size/254.0).rotated(deg_to_rad(s.raise)*signf(turn))
+
+## A figure of the paper-craft pack: one of its frames, leaning, hopping and falling like everybody else.
+func cutout(canvas:CanvasItem, tex:AtlasTexture, at:Vector2, size:float, key, pose:String, face:float, tint:Color, swing:float, hurt:float):
+	var name: String=tex.get_meta("paper")
+	tex_id=1000+Paper.Table.MOVES.keys().find(name)
+	gait=1.0
+	var s:=recall(key,face,pose)
+	var p: Array=s.p
+	var turn: float=s.face
+	if absf(turn)<0.55: turn=0.55*(1.0 if face>=0 else -1.0)
+	var f:=Paper.frame_of(name,pose,swing,s.beat,p[0],now+s.own)
+	var unit:=size/tex.region.size.y
+	var wave:=sin(s.wave)
+	var lean: float=p[2]*0.6+p[6]*wave*0.4-hurt*0.4
+	var squash: float=p[3]*(1.0-0.10*sin(s.pop*PI))
+	var lift: float=p[9]*absf(sin(s.beat*0.5 if p[0]<0.05 else s.beat))*size
+	var tilt: float=p[8]*signf(turn)
+	at.x-=hurt*0.5*size*signf(turn)
+	at.y-=size*0.62*clampf((p[8]-1.5)/1.55,0,1)
+	var ca:=cos(tilt)
+	var sa:=sin(tilt)
+	var bent:=func(x:float, y:float) -> Vector2:          # from the foot, in pixels of the drawing
+		var up:=-y*unit*squash
+		var px: float=(x*unit*(2.0-squash if squash<1.0 else 1.0)+lean*up*0.7)*turn
+		return at+Vector2(px*ca+up*sa,px*sa-up*ca-lift)
+	var page:=Paper.sheet(name)
+	var whole:=page.get_size()
+	var a:=Vector2(f[0],f[1])/whole
+	var b:=Vector2(f[0]+f[2],f[1]+f[3])/whole
+	var pts:=PackedVector2Array([bent.call(f[4],f[5]),bent.call(f[4]+f[2],f[5]),bent.call(f[4]+f[2],f[5]+f[3]),bent.call(f[4],f[5]+f[3])])
+	paint(canvas.get_canvas_item(),FLAT,pts,PackedColorArray([tint]),PackedVector2Array([a,Vector2(b.x,a.y),b,Vector2(a.x,b.y)]),page.get_rid())
+	hand=at+Vector2(0.19*turn*size,-0.30*size-lift)
+	near_hand=hand
+	arm=0.0
+	if wear.is_empty() or not Paper.SEATS.has(name): return
+	var seat: Array=Paper.SEATS[name]
+	var rest: Array=Paper.Table.MOVES[name].idle[0]
+	var moved:=Vector2(f[6]-rest[6],f[7]-rest[7])          # hats go where the head goes
+	var tall:=HATS.get_size()
+	for item in wear:
+		var id:=ORDER.find(item)
+		var low:=id>=5
+		var w: float=seat[4]*({"cape":1.5,"wreath":1.15,"bell2":0.95,"medal":0.8,"bow":0.8}.get(item,1.12))
+		var o:=(Vector2(seat[2],seat[3]) if low else Vector2(seat[0],seat[1]))+moved*(0.5 if low else 1.0)
+		if item=="cape": o+=Vector2(-26,2)
+		o-=Vector2(w*0.5,w*(0.76 if not low else 0.5))
+		var u:=Vector2(id%5*128,id/5*128)
+		paint(canvas.get_canvas_item(),FLAT,PackedVector2Array([bent.call(o.x,o.y),bent.call(o.x+w,o.y),bent.call(o.x+w,o.y+w),bent.call(o.x,o.y+w)]),PackedColorArray([tint]),
+			PackedVector2Array([u/tall,(u+Vector2(124,0))/tall,(u+Vector2(124,124))/tall,(u+Vector2(0,124))/tall]),HATS.get_rid())
 
 ## Hats and neckwear for the animals. They sit on the painting and turn with the head.
 var wear: Array=[]

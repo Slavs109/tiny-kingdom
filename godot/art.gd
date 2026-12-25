@@ -1,4 +1,5 @@
 extends RefCounted
+const Paper=preload("res://papercraft.gd")
 
 const CAST=preload("res://art/cast.webp")
 const WILD=preload("res://art/wild.webp")
@@ -40,6 +41,8 @@ func cut(key:String, texture:Texture2D, rect:Rect2):
 	return cache[key]
 
 func part(key:String):
+	var other=Paper.pick(Paper.TREES,key)
+	if other: return other
 	var flora:=["oak","rocks","apple","autumn","grass","bush","flowers","snow","pine","pond","siege","anvil","chest","flag","cloud","fly"]
 	if key in flora:
 		var id:=flora.find(key)
@@ -48,6 +51,8 @@ func part(key:String):
 	return cut(key,UI if key in ["logo","panel","ribbon"] else PROPS,Rect2(a[0],a[1],a[2],a[3]))
 
 func frame(code:int):
+	var other=Paper.figure(code)
+	if other: return other
 	var tile=cut(str(code),[CAST,WILD,FOLK,ITEMS,HOMES][code/16],Rect2(code%4*256+1,(code%16)/4*256+1,254,254))
 	if code<48:
 		tile.set_meta("rig",code)
@@ -55,6 +60,8 @@ func frame(code:int):
 	return tile
 
 func house(kind:String):
+	var other=Paper.house(kind)
+	if other: return other
 	var id=BUILDINGS[kind]
 	if id is int and id>15:
 		return cut(kind,preload("res://art/homes2.webp"),Rect2(id%4*256+1,(id-16)/4*256+1,254,254))
@@ -67,6 +74,8 @@ func house(kind:String):
 const Move=preload("res://homes_move.gd")
 ## The same building without its moving parts, for the town, where they are drawn moving.
 func still(kind:String):
+	var other=Paper.house(kind)
+	if other: return other
 	var id: int=Move.STILL.find(kind)
 	if id<0: return house(kind)
 	return cut("s"+kind,preload("res://art/homes3.webp"),Rect2(id%4*256+1,id/4*256+1,254,254))
@@ -78,12 +87,17 @@ static func rank_of(level:int) -> int:
 func stage_of(kind:String, level:int):
 	var id: int=Move.TIERS.find(kind)
 	var rank:=rank_of(level)
-	if id<0 or rank==1: return still(kind)
+	if id<0 or rank==1 or Paper.house(kind): return still(kind)
 	var n:=id*2+(0 if rank==0 else 1)
 	return cut("t%d"%n,preload("res://art/homes_tiers.webp"),Rect2(n%8*256+1,n/8*256+1,254,254))
 
 func icon(id:int):
-	return frame(48+id)
+	var other=Paper.pick(Paper.ICONS,id)
+	return other if other else frame(48+id)
+
+## The man with the cart. He shares his painting with a duke, so he is asked for by name.
+func trader():
+	return Paper.tile("merchant") if Paper.on else frame(8)
 
 func backdrop(biome:String):
 	if biome=="Grasslands":
@@ -110,6 +124,7 @@ func dog(pose:String, elapsed:float):
 const LOOT=["frost","flame","storm","waraxe","moon","spear","royal","thorn","leaf","sun","eye","heart","tooth","drop","ring","bell","heal","fury","stone","swift","fire","luck","chest","open"]
 const FAIR=["maypole","table","target","lantern","stall","snowpile","tent","siegeflag"]
 func fair(key:String):
+	if key=="tent" and Paper.on: return Paper.tile("war_tent")
 	var id:=FAIR.find(key)
 	return cut("y"+key,preload("res://art/fair.webp"),Rect2(id%4*320,id/4*320,316,316))
 const HATS=["straw","crown","wizard","party","helm","wreath","bow","medal","bell2","cape"]
@@ -118,6 +133,8 @@ func hat(key:String):
 	return cut("q"+key,preload("res://art/hats.webp"),Rect2(id%5*128,id/5*128,124,124))
 
 func loot(key:String):
+	var other=Paper.pick(Paper.LOOT,key)
+	if other: return other
 	var id:=LOOT.find(key)
 	return cut("v"+key,preload("res://art/loot.webp"),Rect2(id%8*204,id/8*204,200,200))
 
@@ -126,6 +143,8 @@ func wonder(kind:String, stage:int):
 	return cut("o%d%d"%[id,stage],preload("res://art/wonders.webp"),Rect2(id*516,(stage-1)*516,512,512))
 
 func tool(key:String):
+	var other=Paper.pick(Paper.TOOLS,key)
+	if other: return other
 	if key in LOOT and not key in TOOLS: return loot(key)
 	var id:=TOOLS.find(key)
 	return cut("t"+key,HAND,Rect2(id%5*204,id/5*204,200,200))
@@ -162,6 +181,8 @@ func beast(code:int):
 	return tile
 
 func piece(key:String):
+	var other=Paper.pick(Paper.PIECES,key)
+	if other: return other
 	var id:=PIECES.find(key)
 	return cut("p"+key,FURNITURE,Rect2(id%8*256+1,id/8*256+1,254,254))
 

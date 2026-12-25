@@ -108,6 +108,8 @@ static func settings(b):
 	switch(b,g,"Graphics","star",["Auto","High","Low"][game.graphics],["Eases off when it gets slow.","Everything, always.","Fewer extras, longer battery."][game.graphics],func():
 		game.graphics=(game.graphics+1)%3
 		game.apply_graphics())
+	switch(b,g,"Art style","home","Paper craft" if game.Paper.on else "Painted","Cut-outs with thick outlines." if game.Paper.on else "The storybook paintings.",func():
+		game.dress_world(not game.Paper.on))
 	switch(b,g,"Motion","speed","120" if game.fluid else "60","As smooth as the screen allows." if game.fluid else "Easier on the battery.",func():
 		game.fluid=not game.fluid)
 	switch(b,g,"Speed readout","time","On" if game.gauge else "Off","Shows pictures per second in the corner.",func():

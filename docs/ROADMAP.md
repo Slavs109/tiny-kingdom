@@ -4,7 +4,7 @@ Measured against the expansion brief. **Tested** means automated tests cover it.
 
 | # | Brief | State | What is missing |
 | --- | --- | --- | --- |
-| 3 | Art direction | Partly | Figures bend, step, wind up and strike from single paintings. Separate faces and expressions are still missing |
+| 3 | Art direction | Partly | A second look, paper craft, can be chosen in Settings and waits for approval. Figures bend, step, wind up and strike from single paintings. Separate faces and expressions are still missing |
 | 4 | Walkable town | Tested, partly | Town seen from above with roads, drag, pinch and a whole-valley view. Dungeons have interiors; houses do not |
 | 5 | Citizens with their own lives | Tested, partly | Work, marriage, children, aging, death, moving away. They do not yet buy property or found their own businesses |
 | 6 | Relationships | Tested, partly | Friendship, feuds, marriage, memories. Rumors do not spread or change yet |
