@@ -323,7 +323,7 @@ static func people(b):
 
 ## ---- the neighbors
 
-const REALM_FACE=[1,0,39]
+const REALM_FACE=[1,0,8]
 const REALM_LAND=["Mountains","Forest","Volcano"]
 const REALM_SAY=["Her knights polish their armor twice a day. She counts them three times.","Plants trees, breaks bread, and remembers who came to dinner.","Has never lost a war he told anyone about."]
 const PACT={"War":["mmight",ROSE],"Alliance":["mheart",MOSS],"Trade":["mcart",MOSS],"Vassal":["i4",MOSS],"Neutral":["mtalk",CREAM]}
@@ -424,6 +424,15 @@ static func saga(b):
 		strip(b,"mtime",["Life goes on. Something is on its way over the hills.","Somebody in a red scarf has been asking for directions."][mini(n,1)])
 	else:
 		matter(b,{"break":"mhammer","wear":"i4","share":"mlantern"}[s.ending],{"break":"You broke the last crown","wear":"You wear the crown of fire","share":"The fire lives in every house"}[s.ending],{"break":"The winter came, and was shoveled. Every neighbor thinks better of you for it.","wear":"Starfall costs almost nothing now, and the snow keeps its distance.","share":"Winter fields grow as fast as summer ones, and no hearth goes out."}[s.ending])
+	if Tales.did(c,"iron1") or Tales.st(c).ending!="":
+		b.heading("Something is missing")
+		var row_:=Pages.grid(b,2)
+		for i in 4:
+			var ids: Array=Tales.ORDER[i]
+			var known_: bool=Tales.did(c,ids[0])
+			var over_: bool=Tales.did(c,ids[2])
+			var say: String=[["Astrid counts forty knights and forty-one beds.","Pim is home. Astrid counts to forty-one, and smiles."],["Rowan has one tablecloth too many.","Thistlecup is on the map again. So are the plums."],["Varek says good night to an empty picture frame.","The frame has a name now: Odile."],["One corner of the map is only white.",{"break":"The pen is broken. The river came back first.","home":"Odile draws roads that go somewhere.","father":"He said sorry. Quietly, even."}.get(Tales.st(c).ending,"She is still drawing.")]][i][int(over_)]
+			tile(b,row_,"Tale %d"%(i+1),pic(b,["f1","f0","f8","f15"][i]) if known_ else b.art.mark("lock"),say if known_ else "Not yet.",func():pass,Vector2(456,122),MOSS if over_ else (CREAM if known_ else Color("d9ccae")),Tales.TITLE[i] if known_ else "Part %d"%(i+1))
 	# the embers
 	b.heading("What the embers showed you")
 	var g:=Pages.grid(b,3)
@@ -626,6 +635,7 @@ static func hero(b):
 		return true,"Service recorded",-1,"Unavailable",RED)
 
 const Champion=preload("res://champion.gd")
+const Tales=preload("res://tales.gd")
 const BEASTS={"Orc captain":"Shouts first. Then the axe. In that order, always.","Stone gargoyle":"Spits fire from the back row. Block it home again.","Forest wolf":"Fast, hungry, and not a dog person.","Crypt skeleton":"All bone, no manners. Dislikes holy light.","Cave troll":"Thinks slowly. Swings quickly.","Young dragon":"Only two hundred. Already insufferable. Fire does not help."}
 static func hunt(b):
 	var c=b.c

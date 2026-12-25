@@ -11,6 +11,12 @@ const WHO={"hob":["Hob, the last watchman","f11"],"corvin":[FOE,"f45"],"queen":[
 const LESSONS={"stars":["Stars again? I brought a wet cloak.","Shrugs off half of every star"],"combo":["One, two, spin. Everybody knows the spin.","Often catches the third blow"],
 	"guard":["You raise that shield like a man swatting flies.","Waits before he strikes"],"dodge":["Roll all you like. I can walk faster than you roll.","Strikes twice"]}
 
+const Tales=preload("res://tales.gd")
+static func called(c, who:String) -> String:
+	return Tales.called(c,who) if Tales.WHO.has(who) else WHO[who][0]
+static func face(who:String) -> int:
+	return int((Tales.WHO[who] if Tales.WHO.has(who) else WHO[who])[1].substr(1))
+
 static func st(c) -> Dictionary:
 	if not c.world.get("saga") is Dictionary: c.world["saga"]={}
 	var s: Dictionary=c.world.saga
@@ -43,8 +49,14 @@ static func strength(c) -> Array:
 static func ready(c) -> bool:
 	return chapter(c)==4 and strength(c).filter(func(q):return q[2]>=q[3]).size()>=2
 
-## The scene that wants to be told now, or "".
+## The scene that wants to be told now, or "". The old story goes first; the neighbors fill the quiet days.
 static func due(c) -> String:
+	if c.town.bare or c.world.mode=="Observer" or c.battle.active: return ""
+	if Tales.st(c).after!="": return Tales.due(c)
+	var id:=main(c)
+	return id if id!="" else Tales.due(c)
+
+static func main(c) -> String:
 	if c.town.bare or c.world.mode=="Observer" or c.battle.active or c.combat.active: return ""
 	var s:=st(c)
 	if s.after!="": return s.after
@@ -68,7 +80,7 @@ static func due(c) -> String:
 static func goal(c) -> String:
 	if c.town.bare or c.world.mode=="Observer": return ""
 	var s:=st(c)
-	if s.ending!="" or not has(c,"fight1"): return ""
+	if s.ending!="" or not has(c,"fight1"): return Tales.goal(c)
 	if ready(c): return "Walk to Ember Pass"
 	if chapter(c)==4: return "Gather strength for the pass"
 	if embers(c)<3: return "Find an ember   %d/3"%embers(c)
@@ -80,6 +92,7 @@ static func boast(s:Dictionary) -> String:
 
 ## land, who stands there [who, where 0..1, how tall, which way], what is said [who, words], answers [label, what it does, reply who, reply]
 static func scene(c, id:String) -> Dictionary:
+	if id.begins_with("t_"): return Tales.scene(c,id)
 	var s:=st(c)
 	var me: String=c.court.state.name
 	var town: String="Clover Hollow"
@@ -154,14 +167,16 @@ static func epilogue(c) -> Dictionary:
 	return {"land":"Grasslands","fx":"ember" if s.ending!="break" else "snow","cast":[["me",0.38,0.62,1],["dante",0.50,0.36,1],["old",0.62,0.56,-1],["hob",0.76,0.58,-1]]+([["corvin",0.24,0.60,1]] if s.fate=="friend" else []),"say":say,"answers":[]}
 
 static func affords(c, what:Dictionary) -> bool:
-	return not what.get("locked",false) and c.town.gold+what.get("gold",0)>=0 and c.town.food+what.get("food",0)>=0
+	return not what.get("locked",false) and c.town.gold+what.get("gold",0)>=0 and c.town.food+what.get("food",0)>=0 and c.town.wood+what.get("wood",0)>=0
 
-static func missing(c) -> String:
+static func missing(c, id:="") -> String:
+	if id.begins_with("t_"): return "He would have to be here, and to be sorry."
 	var s:=st(c)
 	return "The town never knew who she was." if s.truth==0 else "It would have taken a gentler road to think of it."
 
 ## The scene is over. Returns "fight" or "queen" when steel comes next.
 static func close(c, id:String, answer:Dictionary={}) -> String:
+	if id.begins_with("t_"): return Tales.close(c,id,answer)
 	var s:=st(c)
 	if s.after==id: s.after=""
 	s.day=c.town.day

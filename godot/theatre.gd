@@ -449,7 +449,7 @@ func tick(dt:float, destination:Vector2, frozen:bool):
 		ghosts.clear()
 		last_fell=Vector2.INF
 		slow=0
-		shout({"Boss":c.battle.fighters.filter(func(f):return f.side==1)[0].name if c.battle.kind=="Boss" else "","Nemesis":"Corvin Vale","Ember":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!","Duel":c.combat.enemy+"!"}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
+		shout({"Boss":c.battle.fighters.filter(func(f):return f.side==1)[0].name if c.battle.kind=="Boss" else "","Nemesis":"Corvin Vale","Ember":"The Cinder Queen","Siege":"Siege!","Ambush":"Ambush!","Civil war":"For the crown!","Patrol":"A patrol!","Duel":c.combat.enemy+"!","Raid":"To the gate!","Tale":c.battle.fighters.filter(func(f):return f.side==1)[0].name if c.battle.kind=="Tale" else ""}.get(c.battle.kind,"Chamber %d"%(c.world.regions[c.world.place].depth+1)))
 	was_fight=fight
 	if fight:
 		read_battle()
@@ -893,7 +893,7 @@ func carried(key:String, size:float, turn:float):
 		var w: float=size*{"lantern":0.32,"apples":0.42,"basket":0.44,"purse":0.28,"egg":0.24}[key]
 		draw_set_transform(puppet.hand,0.12*sin(elapsed*2.3+puppet.tex_id%7),Vector2(side,1))
 		draw_texture_rect(tex,Rect2(Vector2(-w*0.5,-w*(0.10 if key!="lantern" else 0.02)),Vector2.ONE*w),false,ambient)
-		if key=="lantern": lamp(puppet.hand+Vector2(0,w*0.5),size*(1.5+0.06*sin(elapsed*7)),Color(1,0.70,0.28,0.30+0.55*light))
+		if key=="lantern": lamp(puppet.hand+Vector2(0,w*0.5),size*(1.5+0.06*sin(elapsed*7)),Color(1,0.70,0.28,(0.30+0.55*light)*(1.0 if c==null or Moments.kind(c)!="festival" else 0.10)))
 	else:
 		var w: float=size*{"mug":0.30,"flowers":0.42,"ring":0.17,"wheat":0.46}.get(key,0.34)
 		draw_set_transform(puppet.hand,puppet.arm*side*0.2,Vector2(side,1))
@@ -927,7 +927,9 @@ func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swi
 	if hurt>0:
 		paint=Color(1.9,1.35,1.25)
 	puppet.manner=with
+	if c and key is String and key in ["dog","friend"]: puppet.wear=c.Kennel.worn(c,"Dante" if key=="dog" else friend())
 	puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
+	puppet.wear=[]
 	if with!="":
 		held(with,size,turn)
 
@@ -1364,6 +1366,7 @@ func draw_town():
 		if near.grow(180).has_point(w[2]):
 			line.append([w[2].y,n,"wonder",w])
 			n+=1
+	for q in moment_line(): line.append([q[0],n,"moment",q[1],q[2],q[3]]); n+=1
 	line.append([town.FIRE.y,n,"fire"])
 	if grown>=0.6:
 		line.append([958.0,n+1,"well"])
@@ -1396,6 +1399,7 @@ func draw_town():
 			"house": house(m,item[3])
 			"cottage": cottage(m,item[3])
 			"wonder": wonder(m,item[3])
+			"moment": moment(m,item[3],item[4],item[5])
 			"gather": source(m,item[3],season)
 			"fire": fire(m)
 			"rail": rail(m,item[3],item[4])
@@ -1417,7 +1421,8 @@ func draw_town():
 		sprite(art.tool("ball"),at+Vector2(0,13)*magnify,Vector2.ONE*15*magnify,fetch.t*9)
 	if action_time>0 and tool!="": hand_tool(m)
 	if lens!="": overlay(m)
-	weather_fx(c.town.weather,0.0)
+	if Moments.kind(c)=="festival" or Moments.kind(c)=="wedding": garlands(m)
+	weather_fx(c.town.weather if Moments.kind(c)!="storm" else "Storm",0.0)
 	if not grab.is_empty(): carried_up(m)
 	pins(m)
 	for t in town.talks:
@@ -1584,6 +1589,114 @@ func house(m:Transform2D, kind:String):
 		if Estate.wear(c,kind)>=60 and not kind in ["Bridge","Wall","Gate"]: cracks(pt,size)
 		if how=="broken": balloon(pt-Vector2(0,size*0.80),"lock",24*magnify,Color("b43538"))
 	hits.append([Rect2(pt-Vector2(size*0.44,size*0.86),Vector2(size*0.88,size*0.86)),"build",kind])
+
+const Moments=preload("res://moments.gd")
+## What a special day puts into the town: [how far down, what, where, how big]
+func moment_line() -> Array:
+	var out:=[]
+	var n:=Moments.now(c)
+	match n.get("kind",""):
+		"festival":
+			var what: String=Moments.FEAST[n.ref][2]
+			var s: Vector2=Moments.SQUARE+Vector2(0,40)
+			if what=="table":
+				for i in 2: out.append([s.y+i*34,"table",s+Vector2(-62+i*124,i*34),150.0])
+			elif what=="lantern":
+				for i in 5: out.append([s.y-60+i%2*70,"lantern",s+Vector2(-190+i*95,-60+i%2*70),44.0])
+			else: out.append([s.y,what,s,230.0 if what=="maypole" else 120.0])
+			out.append([s.y-150,"stall",s+Vector2(-112,-150),122.0])
+			out.append([s.y-150,"stall",s+Vector2(124,-150),122.0])
+		"wedding":
+			var at:=Moments.altar(c)
+			out.append([at.y-4,"arch",at-Vector2(0,4),150.0])
+			out.append([at.y+40,"table",at+Vector2(150,40),120.0])
+		"storm":
+			for d in n.drifts:
+				if d[1]>0 and town.plots.has(d[0]):
+					var at: Vector2=town.plots[d[0]][0]
+					out.append([at.y+3,"drift",at,d])
+		"siege":
+			var at: Vector2=Moments.CAMP
+			for i in 4: out.append([at.y-14+i%2*18,"tent",at+Vector2([-330,-160,170,340][i],-14+i%2*18),124.0])
+			out.append([at.y-20,"siegeflag",at+Vector2(-60,-20),130.0])
+			out.append([at.y+4,"campfire",at+Vector2(10,4),50.0])
+			for i in mini(9,3+c.realms.realms[n.n].army/5): out.append([at.y-30+i*7%47,"soldier",at+Vector2(-280+i*70,-30+i*7%47),i])
+	return out
+
+func moment(m:Transform2D, what:String, at:Vector2, big):
+	var pt:=m*at
+	var k:=magnify
+	match what:
+		"soldier":
+			var i: int=big
+			var step:=sin(elapsed*0.5+i*1.9)
+			facing["raid%d"%i]=signf(step) if absf(step)>0.3 else facing.get("raid%d"%i,1.0)
+			actor(art.frame([40,13,41][i%3]),pt+Vector2(step*26,0)*k,74*k,"raid%d"%i,"Walking" if absf(cos(elapsed*0.5+i*1.9))>0.35 else "Ready",Color(1.0,0.80,0.80))
+			return
+		"campfire":
+			sprite(art.piece("campfire"),pt,Vector2.ONE*56*k,0,ambient)
+			flame(pt-Vector2(0,8)*k,15*k)
+			lamp(pt,150*k,Color(1,0.5,0.2,0.5))
+			return
+		"arch":
+			var r:=54.0*k
+			for coat in [[INK,11.0],[Color("a06a44"),7.0]]:
+				for side in [-1,1]: draw_line(pt+Vector2(side*r,0),pt+Vector2(side*r,-66*k),coat[0],coat[1]*k,true)
+				draw_arc(pt-Vector2(0,66*k),r,PI,TAU,30,coat[0],coat[1]*k,true)
+			for i in 11: sprite(art.part("flowers" if i%2 else "bush"),pt-Vector2(0,66*k)+Vector2.from_angle(PI+PI*i/10.0)*r+Vector2(0,13*k),Vector2.ONE*28*k,0,ambient)
+			hits.append([Rect2(pt-Vector2(80,140)*k,Vector2(160,150)*k),"moment",0])
+			return
+		"drift":
+			var house_: String=big[0]
+			var w: float=town.house_size(house_,c.town.level(house_))*0.62
+			var left: int=big[1]
+			var s: float=w*(0.62+0.38*left/4.0)*k
+			var shake_: float=2.5*sin(elapsed*50)*exp(-(elapsed-shakes.get("drift"+house_,-9.0))*9)
+			sprite(art.fair("snowpile"),pt+Vector2(shake_,6*k),Vector2.ONE*s,0,ambient)
+			balloon(pt-Vector2(0,w*0.72*k),"hammer",22*k,INK,left/4.0)
+			hits.append([Rect2(pt-Vector2(w*0.6,w*0.95)*k,Vector2(w*1.2,w*1.05)*k),"drift",house_])
+			return
+	var size_: float=big*k
+	if what!="lantern": shade(pt,size_*0.40,0.4)
+	var lift_:=0.0
+	if what=="lantern":
+		lift_=(26+7*sin(elapsed*1.4+at.x))*k
+		lamp(pt-Vector2(0,lift_+size_*0.5),size_*1.9,Color(1,0.60,0.24,0.10+0.12*light))
+	if what=="maypole": puppet.sway(self,art.fair(what),pt+Vector2(0,8*k),Vector2.ONE*size_,3.0*sin(elapsed*1.6),ambient)
+	else: sprite(art.fair(what),pt+Vector2(0,6*k-lift_),Vector2.ONE*size_,0,ambient)
+	if what=="stall" and light>0.1: lamp(pt-Vector2(0,size_*0.5),size_*0.7,Color(1,0.62,0.28,light*0.32))
+	hits.append([Rect2(pt-Vector2(size_*0.45,size_*0.9),Vector2(size_*0.9,size_*0.95)),"moment",0])
+
+## Flags and lights on strings over the square, and petals or paper in the air.
+func garlands(m:Transform2D):
+	var mid: Vector2=Moments.spot(c)
+	var wed:=Moments.kind(c)=="wedding"
+	var poles: Array[Vector2]=[Vector2(-168,-116),Vector2(172,-116),Vector2(-196,72),Vector2(188,72)]
+	if wed: poles=[Vector2(-170,-50),Vector2(170,-50)]
+	var tones:=[Color("e8564f"),Color("ffd15c"),Color("4fb3bf"),Color("8a6fd0")] if not wed else [Color("fff3ea"),Color("ffc9d6"),Color("fff3ea"),Color("f6b7c6")]
+	var k:=magnify
+	for i in range(0,poles.size(),2):
+		var a: Vector2=m*(mid+poles[i])
+		var b: Vector2=m*(mid+poles[i+1])
+		for q in [a,b]:
+			draw_line(q,q-Vector2(0,122*k),INK,8*k,true)
+			draw_line(q,q-Vector2(0,121*k),Color("a06a44")*Color(ambient,1),4.6*k,true)
+		var last:=a-Vector2(0,120*k)
+		var n:=16
+		for j in range(1,n+1):
+			var u:=float(j)/n
+			var at:=(a-Vector2(0,120*k)).lerp(b-Vector2(0,120*k),u)+Vector2(0,(sin(u*PI)*38+2*sin(elapsed*2+j))*k)
+			draw_line(last,at,INK,2.4*k,true)
+			var mid_:=(last+at)*0.5
+			var tone: Color=tones[j%4]*Color(ambient,1)
+			if light>0.35 and j%2: 
+				draw_circle(mid_+Vector2(0,6*k),6*k,INK,true,-1,true)
+				draw_circle(mid_+Vector2(0,6*k),4.4*k,Color("ffe6a0"),true,-1,true)
+				lamp(mid_+Vector2(0,6*k),40*k,Color(1,0.72,0.36,0.17*light))
+			else: draw_colored_polygon(PackedVector2Array([last+Vector2(2*k,0),at-Vector2(2*k,0),mid_+Vector2(3*k*sin(elapsed*3+j),19*k)]),tone)
+			last=at
+	if randf()<puppet.step_dt*(9 if not low else 3):
+		bits.append([mid+Vector2(randf_range(-300,300),randf_range(-260,-120)),Vector2(randf_range(-20,20),randf_range(24,46)),3.2,3.2,"paper" if not wed else "heart",randf_range(6,10) if not wed else randf_range(9,14),randf()])
 
 const Wonders=preload("res://wonders.gd")
 ## A great work. Bigger than anything else in the valley, and never quite still.
@@ -2164,19 +2277,24 @@ func ruler(pt:Vector2, size:float):
 		lamp(puppet.hand-Vector2(0,size*0.24),size*0.6,Color(1,0.7,0.25,0.5))
 
 func pup(pt:Vector2, size:float):
+	if c.Kennel.away(c,"Dante"): return
 	var p: Dictionary=c.player
 	var pose: String="Running" if dog_run else ("Sleeping" if (c.town.hour>=22 or c.town.hour<6) and selected<0 else ("Playing" if not fetch.is_empty() else "Idle"))
 	if not fetch.is_empty() and fetch.stage=="wag": pose="Celebrating"
+	if elapsed<stunt[1] and stunt[0]=="Dante": pose=stunt[2]
 	dante(pt,size,pose)
 	if pose=="Sleeping":
 		word("z",pt+Vector2(12+4*sin(elapsed*2),-size*0.8-6*sin(elapsed*2)),int(22*magnify))
 	hits.append([Rect2(pt-Vector2(size*0.55,size),Vector2(size*1.1,size*1.05)),"dog",0])
 
+## A trick being shown: [who, until when, how]
+var stunt:=["",0.0,""]
 func buddy(pt:Vector2, k:float):
 	var name:=friend()
+	if c.Kennel.away(c,name): return
 	var s:=Pets.stage(c,name)
 	var size: float=town.ADULT*Pets.BESIDE[name]*Pets.SCALE[s]*k
-	actor(art.frame(Pets.KINDS[name].art),pt,size,"friend","Running" if second_run else "Idle",Color.WHITE,0,0,[1.0,0.45,0.0,0.0][s])
+	actor(art.frame(Pets.KINDS[name].art),pt,size,"friend",stunt[2] if elapsed<stunt[1] and stunt[0]==name else ("Running" if second_run else "Idle"),Color.WHITE,0,0,[1.0,0.45,0.0,0.0][s])
 	hits.append([Rect2(pt-Vector2(size*0.5,size),Vector2(size,size)),"friend",0])
 
 func clouds_below(view:Rect2):
@@ -2231,8 +2349,13 @@ func bubble_box() -> StyleBoxFlat:
 
 ## ---- side views: wilds, dungeons, fights
 
+## A fight that happens somewhere else than on the map: a hero's duel, a tale.
+func arena() -> String:
+	if not (c.battle.active or linger) or c.battle.fighters.is_empty(): return ""
+	return Champion.place(c.battle) if c.battle.kind=="Duel" else c.battle.fighters[0].get("land","")
+
 func indoors() -> bool:
-	if (c.battle.active or linger) and c.battle.kind=="Duel": return Champion.place(c.battle) in ["crypt","cavern","temple"]
+	if arena()!="": return arena() in ["crypt","cavern","temple"]
 	if c.world.place==0:
 		return false
 	if c.battle.active or linger:
@@ -2306,9 +2429,9 @@ func set_scene(jolt:Vector2) -> Array:
 	## Paints what is behind the actors and returns what must go in front of them.
 	var r: Dictionary=c.world.regions[c.world.place]
 	var front: Array=[]
-	var duel: bool=c.battle.kind=="Duel" and (c.battle.active or linger)
+	var duel:=arena()!=""
 	if indoors():
-		var kind: String=ROOMS[r.site] if not duel else Champion.place(c.battle)
+		var kind: String=ROOMS[r.site] if not duel else arena()
 		room(kind,jolt)
 		ambient={"crypt":Color(0.90,0.84,0.95),"cavern":Color(0.92,0.84,0.90),"temple":Color(0.80,0.96,0.94)}[kind]
 		var tint: Color=ambient*Color(0.86,0.84,0.90)
@@ -2336,7 +2459,7 @@ func set_scene(jolt:Vector2) -> Array:
 			if item[2]<700: put(item,jolt,tint)
 			else: front.append(item)
 	else:
-		var biome: String=r.biome if not duel else Champion.place(c.battle)
+		var biome: String=r.biome if not duel else arena()
 		backdrop(biome,0,jolt)
 		ambient=LIGHT.get(biome,Color.WHITE)
 		living_air(biome)
@@ -2808,6 +2931,15 @@ func weather_fx(weather:String, night:=-1.0):
 		for i in 7:
 			var x:=fposmod(i*330.0+elapsed*(9+i),full.size.x+900)-450-margin.x
 			draw_texture_rect(art.GLOW,Rect2(Vector2(x-430,60+i*88),Vector2(860,330)),false,Color(0.92,0.95,0.98,0.26))
+	if weather=="Storm":
+		draw_rect(full,Color(0.80,0.88,1.0,0.13+0.04*sin(elapsed*0.9)))
+		for i in 5:
+			var x:=fposmod(-elapsed*(330+i*70)+i*517.0,full.size.x+1200)-600-margin.x
+			draw_texture_rect(art.GLOW,Rect2(Vector2(x-520,i*150-60),Vector2(1040,240)),false,Color(0.95,0.97,1.0,0.30))
+		for i in (90 if low else 230):
+			var v:=1.0+float(i%5)*0.28
+			var pt:=Vector2(fposmod(i*145.3-elapsed*430*v,full.size.x)-margin.x,fposmod(i*47.9+elapsed*190*v+18*sin(elapsed*2+i),full.size.y)-margin.y)
+			draw_line(pt,pt+Vector2(13,-6)*v,Color(1,1,1,0.95),3.0+i%3,true)
 	if weather in ["Rain","Snow","Thunder"]:
 		var snow:=weather=="Snow"
 		if not snow:

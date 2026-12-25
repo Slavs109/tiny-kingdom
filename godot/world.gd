@@ -227,7 +227,7 @@ func update_audio():
 		if book.page in ["Court","Chronicle","Family","Audience","Quests","Tale","Date","Romance","Scene","Saga"]:
 			song="story"
 		if c.battle.active or c.combat.active:
-			song="battle" if not c.battle.kind in ["Boss","Ember","Nemesis"] else "boss"
+			song="battle" if not c.battle.kind in ["Boss","Ember","Nemesis","Tale","Raid"] else "boss"
 		if c.town.weather in ["Rain","Thunder"]:
 			ambient="rain"
 	sound.scene(song,ambient)
@@ -622,7 +622,7 @@ func scene_done(id:String, next:String):
 	if next!="":
 		stage.passage(func():
 			book.show_page("")
-			book.start_fight("Ember" if next=="queen" else "Nemesis",false))
+			book.start_fight({"queen":"Ember","tale":"Tale"}.get(next,"Nemesis"),false))
 		return
 	stage.passage(func():
 		if id in ["queen_lost","epilogue"] and c.world.place!=0:
@@ -670,6 +670,85 @@ func raised(kind:String):
 	buzz(60,0.7)
 	store_game()
 
+## Over to where it is happening, with what can be done about it.
+func to_moment(fly:=true):
+	var M=book.Moments
+	var n: Dictionary=M.now(c)
+	if n.is_empty(): return
+	var at: Vector2=M.spot(c)
+	if at.x<0:
+		for d in n.drifts:
+			if d[1]>0:
+				at=stage.town.plots[d[0]][0]
+				break
+	if fly: stage.fly_to(at-Vector2(0,60))
+	if c.world.mode=="Observer": return
+	var all:=[]
+	for q in M.choices(c): all.append([q[0],q[1],moment_act.bind(q[2])])
+	if all.is_empty():
+		book.toast("Tap the snow on the roofs to clear it" if n.kind=="storm" else "You have done it all. Enjoy the evening.")
+		return
+	# While the view is still on its way there, the choices wait at the edge.
+	book.wheel(M.title(c),func():return stage.to_screen(at-Vector2(0,120)).clamp(Vector2(260,250),Vector2(1020,560)) if stage.aim_at!=Vector2.INF else stage.to_screen(at-Vector2(0,120)),all)
+
+func moment_act(what:String):
+	var M=book.Moments
+	var n: Dictionary=M.now(c)
+	if n.is_empty(): return
+	if what=="play":
+		book.revel(M.FEAST[n.ref][3] if n.kind=="festival" else "dance",func(score:float):
+			var say: String=M.played(c,score)
+			book.show_page("")
+			stage.cheer(M.spot(c),20+int(score*40))
+			book.toast(say)
+			store_game())
+		return
+	if what=="fight":
+		stage.passage(book.start_fight.bind("Raid",false),"To the gate!")
+		return
+	var said: String=M.act(c,what)
+	c.refill()
+	if said=="": return
+	book.toast(said)
+	book.note_time=4.5
+	if said.begins_with("You need"):
+		sound.cue("error")
+		return
+	sound.cue({"treat":"food","pay":"coin","gift":"coin","hall":"wood"}.get(what,"achievement"))
+	if what in ["treat","speech","toast","gift","hall"]: stage.cheer(M.spot(c) if M.spot(c).x>0 else stage.camera,24)
+	store_game()
+
+func shovel(house:String):
+	var at: Vector2=stage.town.plots[house][0]
+	var clear: bool=book.Moments.shovel(c,house)
+	stage.shakes["drift"+house]=stage.elapsed
+	sound.cue("step_snow",1.0,0.8)
+	buzz(20,0.4)
+	for i in 12: stage.bit(at+Vector2(randf_range(-60,60),randf_range(-70,-10)),Vector2(randf_range(-160,160),randf_range(-200,-40)),randf_range(0.4,0.9),"smoke",randf_range(10,22))
+	if clear:
+		stage.reward("gold",4,at-Vector2(0,120))
+		sound.cue("coin")
+		if book.Moments.now(c).drifts.all(func(q):return q[1]<=0):
+			stage.cheer(at,34)
+			book.toast("Every roof is clear! Someone left you a rose tonic.")
+
+## A pet shows what it can do, and people throw coins.
+func perform_trick(pet:String):
+	var d: Dictionary=c.Kennel.of(c,pet)
+	if d.tricks.is_empty():
+		book.companion=pet
+		book.show_page("Dante")
+		return
+	var coins: int=c.Kennel.show(c,pet)
+	var trick: String=d.tricks[randi()%d.tricks.size()]
+	stage.stunt=[pet,stage.elapsed+2.2,c.Kennel.TRICKS[trick][3]]
+	var at: Vector2=c.player.dog if pet=="Dante" else stage.second
+	hearts(at)
+	stage.rise(trick+"!",at-Vector2(30,80),Color("ffe6a0"),26)
+	sound.cue("bark" if pet=="Dante" else "tap")
+	if coins>0: stage.reward("gold",coins,at-Vector2(0,60))
+	elif coins<0: book.toast("They have seen that one today. Tomorrow, more coins.")
+
 func wonder_wheel(kind:String):
 	var W=book.Wonders
 	var n: int=W.stage(c,kind)
@@ -687,6 +766,10 @@ func notice():
 	if c.world.has("echo"):
 		book.news(c.world.echo)
 		c.world.erase("echo")
+	if c.world.has("tale_home"):
+		var back: Array=c.world.tale_home
+		c.world.erase("tale_home")
+		book.homecoming(back[0],back[1])
 	for key in ["risen","found","grew"]:
 		if c.world.has(key):
 			var who: String=c.world[key]
@@ -935,9 +1018,12 @@ func touch(hit:Array):
 			var where:=func():return stage.to_screen((c.player.dog if hit[1]=="dog" else stage.second)-Vector2(0,54))
 			book.wheel(book.companion,where,[["paw","Pet",func():
 				hearts(c.player.dog if hit[1]=="dog" else stage.second)
-				sound.cue("bark" if hit[1]=="dog" else "tap")],["up","Stats",func():book.show_page("Dante")]])
+				sound.cue("bark" if hit[1]=="dog" else "tap")],["star","Trick",perform_trick.bind(book.companion)],["up","Stats",func():book.show_page("Dante")]])
 		"build": building_wheel(hit[2])
 		"wonder": wonder_wheel(hit[2])
+		"moment": to_moment(false)
+		"drift":
+			if not watching: shovel(hit[2])
 		"animal":
 			var a:=Estate.animal(c,hit[2])
 			if a.is_empty(): return

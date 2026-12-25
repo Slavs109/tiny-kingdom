@@ -6,6 +6,7 @@ const TRAITS = ["Ambitious","Sarcastic","Generous","Paranoid","Greedy","Curious"
 const PETS = ["Tabby","Raven","Hound","Calico","Fox","Owl"]
 var people: Array[Dictionary] = []
 var day: int = 0
+var vows: Array=[]           # who said yes since the last hour; moments.gd makes a day of it
 var walled := false          # the great wall is up; set by wonders.gd, not saved here
 var hour: int = 6
 var gold: int = 100
@@ -298,6 +299,7 @@ func advance_relationships():
 			p["partner"]=other.name
 			other["partner"]=p.name
 			record("%s and %s married." % [p.name,other.name])
+			vows.append([p.name,other.name])
 		if score<=15 and not p.get("feud",false):
 			p["feud"]=true
 			record("%s began a feud with %s." % [p.name,other.name])

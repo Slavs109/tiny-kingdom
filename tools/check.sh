@@ -18,6 +18,7 @@ run -s tests/beginning.gd
 run -s tests/battle.gd
 run -s tests/saga.gd
 run -s tests/vault.gd
+run -s tests/gala.gd
 run --fixed-fps 30 -s tests/scenes.gd
 run -s tests/scrolls.gd
 run -s tests/life.gd

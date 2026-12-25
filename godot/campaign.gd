@@ -23,6 +23,9 @@ const Estate=preload("res://estate.gd")
 const Saga=preload("res://saga.gd")
 const Loot=preload("res://loot.gd")
 const Wonders=preload("res://wonders.gd")
+const Moments=preload("res://moments.gd")
+const Kennel=preload("res://kennel.gd")
+const Tales=preload("res://tales.gd")
 const Look={"Mage":14,"Cleric":38,"Paladin":43,"Ranger":13,"Berserker":42,"Rogue":45,"Druid":7,"Necromancer":44,"Summoner":14,"Bard":39,"Warrior":40,"Alchemist":7}
 var town = preload("res://town.gd").new()
 var heroes = preload("res://heroes.gd").new()
@@ -296,6 +299,8 @@ func settle_in():
 func advance():
 	town.advance()
 	Estate.hour(self)
+	Moments.hour(self)
+	Kennel.hour(self)
 	settle_in()
 	rise()
 	if town.hour==0:

@@ -268,7 +268,7 @@ func back():
 	if page=="Tale":
 		game.end_tale()
 		return
-	if page=="Scene": return
+	if page in ["Scene","Revel"]: return
 	if page=="Chest":
 		Loot.open(c)
 		show_page("")
@@ -335,6 +335,24 @@ func show_page(to:String, redraw:=false):
 		return
 	if to=="Scene":
 		scene_screen()
+		return
+	if to=="Revel":
+		var side_: Vector2=game.stage.margin+Vector2(4,4)
+		var g:=Revel.new()
+		g.art=art
+		g.mode=party[0]
+		g.done=party[1]
+		g.trick_pose=party[2]
+		g.pet=party[3]
+		g.me=art.ruler(c)
+		g.cue=game.sound.cue
+		g.hats=Kennel.worn(c,party[3])
+		g.night=c.town.hour>=19 or c.town.hour<6 or party[0]=="lights"
+		g.pet_tex=(func(pose):return art.dog(pose,3.0)) if party[3]=="Dante" else (func(_pose):return art.frame(Pets.KINDS[party[3]].art))
+		ui.add_child(g)
+		g.position=-side_
+		g.size=Vector2(1280,720)+side_*2
+		print("TK_PAGE Revel ",party[0])
 		return
 	if to=="Chest":
 		if Loot.st(c).chest.is_empty(): show_page.call_deferred("")
@@ -468,9 +486,25 @@ var act_seen:=0.0
 var act_stage
 var act_answer:={}          # what was chosen, once it was
 
+## A small game. When it is over, `then` hears how it went, from 0 to 1.
+var party: Array=[]
+func revel(mode:String, then:Callable, pose:="Celebrating", pet:="Dante"):
+	party=[mode,then,pose,pet]
+	show_page("Revel")
+
+func homecoming(pet:String, trip:String):
+	var t: Array=Kennel.TRIPS[trip]
+	toast("%s is back!  %s"%[pet,t[4]])
+	note_time=6.0
+	game.sound.cue("bark" if pet=="Dante" else "achievement")
+	if game.stage.over(): game.stage.cheer(c.player.dog if pet=="Dante" else game.stage.second,18)
+
 func tell_scene(id:String):
 	act_id=id
 	act_=Saga.scene(c,id)
+	if act_.is_empty():
+		show_page("")
+		return
 	act_n=0
 	act_answer={}
 	print("TK_SCENE ",id)
@@ -480,7 +514,7 @@ func scene_face(who:String) -> Texture2D:
 	if who=="me": return art.ruler(c)
 	if who=="maren" and act_id=="ember1": return art.outfit(1,"Patched shirt")
 	if who=="dante": return art.dog("Idle",0.0 if act_id.begins_with("ember") else 3.0)
-	return art.frame(int(Saga.WHO[who][1].substr(1)))
+	return art.frame(Saga.face(who))
 
 func scene_screen():
 	var side: Vector2=game.stage.margin+Vector2(4,4)
@@ -531,7 +565,7 @@ func scene_words():
 		box.add_child(frame_)
 		fixed(frame_,18,18,150,154)
 		fixed(picture(frame_,scene_face(who),0),8,8,134,138)
-		var called: Label=fixed(label(box,c.court.state.name if who=="me" else Saga.WHO[who][0],26,Color("ffd98a"),true),190,12,900,36)
+		var called: Label=fixed(label(box,c.court.state.name if who=="me" else Saga.called(c,who),26,Color("ffd98a"),true),190,12,900,36)
 		typography(called,26,true,Color("ffd98a"),4)
 		called.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	act_words=label(box,said[1],27,PAPER,false,true)
@@ -562,7 +596,7 @@ func scene_answers():
 		var ok: bool=Saga.affords(c,a[1])
 		var b:=button(ui,a[0],func():
 			if not Saga.affords(c,a[1]):
-				toast(Saga.missing(c) if a[1].get("locked",false) else "You cannot afford that")
+				toast(Saga.missing(c,act_id) if a[1].get("locked",false) else "You cannot afford that")
 				return
 			for old in ui.get_children():
 				if old.has_meta("choice"):
@@ -878,6 +912,21 @@ func tabs():
 		typography(clock,22,true,PAPER,3)
 		arrive("Clock",clock,greet)
 	known["hud"]=true
+	chip()
+
+## Something is going on in town: one tap goes there.
+func chip():
+	var word: String=Moments.title(c) if game.stage.over() else ""
+	if word=="":
+		if menu_buttons.has("Moment"):
+			menu_buttons.Moment.queue_free()
+			menu_buttons.erase("Moment")
+		return
+	if not menu_buttons.has("Moment"):
+		var btn: Button=bar("Moment",game.to_moment,842,84,330,56,art.mark(Moments.icon(c)),RED)
+		btn.add_theme_constant_override("icon_max_width",38)
+		btn.add_theme_font_size_override("font_size",21)
+	menu_buttons.Moment.text=word
 
 ## The first time a button is there, it drops in and gets noticed.
 func arrive(title:String, btn:Button, greet:bool):
@@ -1221,6 +1270,10 @@ const Vault=preload("res://vault.gd")
 const Loot=preload("res://loot.gd")
 const Wonders=preload("res://wonders.gd")
 const Champion=preload("res://champion.gd")
+const Moments=preload("res://moments.gd")
+const Kennel=preload("res://kennel.gd")
+const Revel=preload("res://revel.gd")
+const Hearth=preload("res://hearth.gd")
 
 func populate():
 	if Scrolls.open(self,page) or Vault.open(self,page):
@@ -1413,7 +1466,7 @@ func play_pages():
 		"Herd","Fields","Goods","Board","Crop","Deeds","Animal","Caravan","Stats": Pages.open(self,page)
 		"Site": site_page()
 		"Romance": romance_page()
-		"Dante": pets_page()
+		"Dante": Hearth.pets(self)
 		"Record":
 			var person: Dictionary=t.people[index]
 			var r=line()
@@ -1559,52 +1612,6 @@ func pet(play):
 		game.stage.start_fetch()
 	else:
 		game.stage.start_treat(companion)
-
-func pets_page():
-	if not Pets.has(c,companion):
-		companion="Dante"
-	var info: Dictionary=Pets.KINDS[companion]
-	var grown:=Pets.stage(c,companion)
-	var step:=Pets.progress(c,companion)
-	var r=line()
-	var frame_:=Control.new()
-	frame_.custom_minimum_size=Vector2(200,190)
-	r.add_child(frame_)
-	var big: float=[104.0,136.0,166.0,190.0][grown]
-	fixed(picture(frame_,art.frame(info.art),0),100-big/2,188-big,big,big)
-	label(r,"%s   •   %s %s\nLevel %d    %d / %d XP    Bond %d / 100\n%s.\nGrows by fighting beside you."%[companion,Pets.STAGES[grown],info.kind.to_lower(),Pets.level(c,companion),step[0],step[1],Pets.bond(c,companion),info.gift],24,INK,false,true)
-	var options=line()
-	for play in [true,false]:
-		button(options,("Play fetch" if companion=="Dante" else "Play together") if play else "Give a treat   •   2 food",pet.bind(play),RED if play else TEAL,12 if play else 1).disabled=c.world.mode=="Observer"
-	Pages.pet_stats(self,companion)
-	heading("Abilities   •   the one you pick is used in battle")
-	var pick:=Pets.ability(c,companion)
-	for i in 3:
-		var skill: Array=info.skills[i]
-		var open: bool=Pets.bond(c,companion)>=skill[1]
-		var row=line()
-		label(row,skill[0]+"\n"+skill[4],22,INK,false,true).size_flags_stretch_ratio=1.6
-		var b=button(row,("Chosen" if pick and pick[0]==skill[0] else "Use this") if open else "Bond %d"%skill[1],func():
-			Pets.book(c)[companion]["pick"]=i
-			refresh(),TEAL)
-		b.disabled=not open or (pick and pick[0]==skill[0])
-	heading("Your companions")
-	for name in Pets.KINDS:
-		var row=line()
-		var mine: bool=Pets.has(c,name)
-		var face=picture(row,art.frame(Pets.KINDS[name].art),70)
-		if mine:
-			button(row,"%s   •   %s   •   Bond %d"%[name,Pets.STAGES[Pets.stage(c,name)],Pets.bond(c,name)],func():
-				companion=name
-				show_page("Dante"),RED if name==companion else DARK)
-			if name!="Dante":
-				var walks: bool=c.world.get("friend","")==name
-				button(row,"Walks with you" if walks else "Walk with me",func():
-					c.world["friend"]="" if walks else name
-					refresh(),TEAL)
-		else:
-			face.modulate=Color(0.1,0.05,0.1,0.45)
-			label(row,"Not met yet   •   "+Pets.KINDS[name].home,23,INK,false,true)
 
 ## ---- talking
 

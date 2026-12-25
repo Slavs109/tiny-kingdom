@@ -39,7 +39,7 @@ const HANDS:=4.0
 const PARRY:=0.22
 ## How the wild things fight: manner, wind-up, weight of the blow, rest after it.
 const STYLE={16:["pounce",0.46,1.05,1.25],17:["cut",0.42,1.0,1.0],18:["slam",0.86,1.7,2.0],20:["dart",0.30,0.72,0.74],
-	21:["cleave",0.66,1.4,1.5],23:["rush",0.40,1.0,1.1],46:["slam",0.95,1.8,2.2]}
+	21:["cleave",0.66,1.4,1.5],23:["rush",0.40,1.0,1.1],40:["cut",0.42,1.0,1.0],41:["rush",0.46,1.0,1.2],42:["cleave",0.70,1.5,1.6],46:["slam",0.95,1.8,2.2]}
 ## Three blows in a row: [weight, whole length, moment it lands]
 const COMBO=[[0.55,0.30,0.11],[0.62,0.30,0.11],[1.25,0.46,0.17]]
 
@@ -52,6 +52,9 @@ const Saga=preload("res://saga.gd")
 const Loot=preload("res://loot.gd")
 const Wonders=preload("res://wonders.gd")
 const Champion=preload("res://champion.gd")
+const Moments=preload("res://moments.gd")
+const Tales=preload("res://tales.gd")
+const Kennel=preload("res://kennel.gd")
 var sip:=0.0          # until the next potion
 var window:=PARRY     # how long a guard counts as perfect
 var boost:=1.0        # how fast royal fury fills
@@ -165,6 +168,21 @@ func begin(c, mission:String, rival:int=-1):
 	elif mission=="Ember":
 		var beside: int=fighters.size()
 		spawn(1,"Cinder Queen",19,roundi((390+28*beside)*(1.0-0.08*mini(5,Saga.st(c).tries))),24,245,65,"boss")
+	elif mission=="Raid":
+		var r: Dictionary=c.realms.realms[maxi(0,Moments.now(c).get("n",0))]
+		var many:=clampi(2+r.army/6,3,8)
+		if Wonders.guard(c)>0: many=maxi(2,many-2)
+		for i in many: spawn(1,["Raider","Bowman","Lancer"][i%3],[40,13,41][i%3],46+r.army/2,10+r.army/12,235 if i%3==1 else 66,92,"foe")
+		spawn(1,"Captain of the tents",42,150+r.army*2,17,90,84,"boss")
+		fighters.back()["mind"]="brute"
+	elif mission=="Tale":
+		var w: Array=Tales.foe(c)
+		var tries: int=Tales.st(c).tries
+		spawn(1,w[0],w[1],roundi(w[2]*(1.0-0.10*mini(4,tries))),w[3],100 if w[4]=="brute" else 245,80 if w[4]=="brute" else 66,"boss")
+		fighters.back()["mind"]=w[4]
+		fighters[0]["land"]={"iron2":"Mountains","green2":"Forest","ash2":"Volcano","white2":"Snowlands"}.get(Tales.st(c).queue,"Mountains")
+		terrain=fighters[0].land
+		for i in w[5]: spawn(1,"Forgotten",[23,40,15][i%3],54,10,66,99,"foe")
 	elif mission=="Siege":
 		var r: Dictionary=c.realms.realms[rival]
 		for i in clampi(ceili(r.army/4.0),1,12):
@@ -191,6 +209,13 @@ func begin(c, mission:String, rival:int=-1):
 			f.hp=maxi(1,roundi(f.hp*tall*[0.72,1.0,1.3][trial]))
 			f.max=f.hp
 			f.hit=maxi(1,roundi(f.hit*(1.0+(tall-1.0)*0.5)*[0.6,1.0,1.25][trial]))
+	for f in fighters:
+		if f.role in ["dog","pet"] and Kennel.knows(c,f.name,"Play dead"): f["again"]=true
+		if f.role in ["dog","pet"] and Kennel.knows(c,f.name,"Speak"):
+			for e in fighters:
+				if e.side==1 and e.speed>0 and not e.has("stun"):
+					e["stun"]=2.2
+					break
 	sound="march"
 
 ## One hero, one monster. `rival` is the hero; which monster is written on c.combat.enemy.
@@ -393,6 +418,10 @@ func wound(f:Dictionary, amount:int, way:=Vector2.ZERO, heavy:=false):
 	if f.hp<=0:
 		return
 	f.hp=maxi(0,f.hp-amount)
+	if f.hp==0 and f.get("again",false):         # he was only playing
+		f.erase("again")
+		f.hp=maxi(1,f.max/3)
+		events.append(["shout",f.at,"Only playing"])
 	f.hurt=0.19
 	marks.append({"at":f.at,"amount":amount,"life":0.6})
 	events.append(["hit",f.at,amount,f.side,heavy or f.hp==0,way,f.id])
@@ -1043,6 +1072,8 @@ func finish(c, won:bool):
 			realm.land-=1
 			c.realms.land+=1
 	var prize:=0
+	if kind=="Raid": Moments.fought(c,won)
+	if kind=="Tale": Tales.fought(c,won)
 	if won: prize=25 if kind=="Nemesis" else 35+5*(c.world.place/4)
 	if Loot.wears(c,"Lucky ring"): prize=roundi(prize*1.5)
 	if fighters[0].get("lucky",false): prize*=2
@@ -1080,4 +1111,4 @@ func finish(c, won:bool):
 				c.world.legends.append(c.court.state.name+" took an ember from "+WARDENS.get(r.site,WARDENS.Dungeon)[0]+" at "+r.title+".")
 	result=("Victory!  +%d gold, +45 XP"%prize if won else "Retreat to safety")+("   •   %d fallen"%losses if losses or not found else "")+("   •   Found: "+found if found else "")
 	sound="victory" if won else "defeat"
-	c.town.record({"Nemesis":"A duel with "+Saga.FOE,"Ember":"Ember Pass"}.get(kind,kind)+" · "+result)
+	c.town.record({"Nemesis":"A duel with "+Saga.FOE,"Ember":"Ember Pass","Raid":"The battle at the gate","Tale":"The forgotten"}.get(kind,kind)+" · "+result)

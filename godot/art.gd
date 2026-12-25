@@ -108,6 +108,15 @@ func dog(pose:String, elapsed:float):
 	return tile
 
 const LOOT=["frost","flame","storm","waraxe","moon","spear","royal","thorn","leaf","sun","eye","heart","tooth","drop","ring","bell","heal","fury","stone","swift","fire","luck","chest","open"]
+const FAIR=["maypole","table","target","lantern","stall","snowpile","tent","siegeflag"]
+func fair(key:String):
+	var id:=FAIR.find(key)
+	return cut("y"+key,preload("res://art/fair.webp"),Rect2(id%4*320,id/4*320,316,316))
+const HATS=["straw","crown","wizard","party","helm","wreath","bow","medal","bell2","cape"]
+func hat(key:String):
+	var id:=HATS.find(key)
+	return cut("q"+key,preload("res://art/hats.webp"),Rect2(id%5*128,id/5*128,124,124))
+
 func loot(key:String):
 	var id:=LOOT.find(key)
 	return cut("v"+key,preload("res://art/loot.webp"),Rect2(id%8*204,id/8*204,200,200))

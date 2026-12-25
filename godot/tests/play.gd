@@ -500,6 +500,7 @@ func start():
 	expect(c.quests.quests[0].status=="Completed","Petition")
 	await thumbs(c)
 	await treasure(c)
+	await festival(c)
 	w.sound.shutdown()
 	for file in DirAccess.get_files_at(root_path):
 		DirAccess.remove_absolute(root_path.path_join(file))
@@ -553,4 +554,74 @@ func treasure(c):
 	await touch_map(c.Wonders.PLACE.Cathedral[0]-Vector2(0,60))
 	await press("Build on")
 	expect(w.book.page=="Works","From the building to its page")
+	await press("Back")
+
+## A festival joined by touch, a dance played with the thumb, snow off a roof, a trick taught and shown.
+func festival(c):
+	w.book.show_page("")
+	w.speed=1
+	c.town.hour=16
+	c.town.season="Spring"
+	c.Moments.begin(c,"festival",{"ref":"Spring"})
+	await create_timer(0.5).timeout
+	expect(w.book.menu_buttons.has("Moment"),"The festival announces itself")
+	await press("Moment")
+	await create_timer(1.2).timeout
+	await press("Speech")
+	expect("speech" in c.Moments.now(c).joined,"A speech")
+	await press("Moment")
+	await create_timer(0.5).timeout
+	await press("Dance")
+	await create_timer(0.3).timeout
+	expect(w.book.page=="Revel","On the dance floor")
+	var g=w.book.ui.get_child(w.book.ui.get_child_count()-1)
+	var gold: int=c.town.gold
+	for i in 900:
+		await process_frame
+		if w.book.page!="Revel": break
+		if g.shown: continue
+		for b in g.beats:
+			if not b[1] and absf(g.t-b[0])<0.03:
+				var e:=InputEventMouseButton.new()
+				e.button_index=MOUSE_BUTTON_LEFT
+				e.pressed=true
+				e.position=Vector2(640,300)
+				root.push_input(e,true)
+				break
+	expect(w.book.page=="" and c.town.gold>=gold+20,"Danced well: %d"%(c.town.gold-gold))
+	c.Moments.finish(c)
+	c.Moments.begin(c,"storm",{"drifts":[["House",4]]})
+	c.town.weather="Snow"
+	for i in 4:
+		await away_from(w.stage.town.plots["House"][0]-Vector2(0,60))
+		await touch_map(w.stage.town.plots["House"][0]-Vector2(0,60))
+	expect(c.Moments.now(c).drifts[0][1]==0,"The roof is clear")
+	c.Moments.finish(c)
+	c.player.bond=90
+	w.book.companion="Dante"
+	w.book.show_page("Dante")
+	await create_timer(0.4).timeout
+	await press("Tricks")
+	await create_timer(0.4).timeout
+	await press("Teach Sit")
+	await create_timer(0.3).timeout
+	g=w.book.ui.get_child(w.book.ui.get_child_count()-1)
+	for i in 900:
+		await process_frame
+		if w.book.page!="Revel": break
+		if g.shown: continue
+		for b in g.beats:
+			if not b[1] and absf(g.t-b[0])<0.03: g.tap(Vector2.ZERO)
+	expect(w.book.page=="Dante" and c.Kennel.knows(c,"Dante","Sit"),"Dante sits")
+	await create_timer(0.3).timeout
+	await press("Clothes")
+	await create_timer(0.4).timeout
+	c.town.gold=500
+	await press("Straw hat")
+	expect(c.Kennel.worn(c,"Dante")==["straw"],"A hat for Dante")
+	await create_timer(0.3).timeout
+	await press("Trips")
+	await create_timer(0.4).timeout
+	await press("The truffle question")
+	expect(c.Kennel.away(c,"Dante"),"Off he goes")
 	await press("Back")

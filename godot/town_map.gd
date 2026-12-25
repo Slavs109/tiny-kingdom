@@ -349,6 +349,10 @@ func errand(i:int, p:Dictionary, c) -> Dictionary:
 	# carry: in the arms on the way. tool: in the hand once there. way: in the hand on the way. face: where to look.
 	var out:={"to":Vector2.ZERO,"pose":"Idle","time":rng.randf_range(2.5,5.5),"tool":"","carry":"","way":"","inside":false,"look":Vector2.ZERO}
 	var kid: bool=p.age<16
+	var call: Dictionary=c.Moments.calls(c,i,p,rng)
+	if not call.is_empty():
+		if call.has("home"): call.to=home(i,c)[0]+Vector2(0,14)
+		return call
 	match p.activity:
 		"Sleeping","Recovering":
 			out.to=home(i,c)[0]+Vector2(0,14)
@@ -572,8 +576,9 @@ func tick(dt:float, c, speed:float, talking:int, ruler:Vector2):
 			f.tool=f.tool if f.tool in ["mug","book","flowers","apples","purse","bread"] else ""
 			f.hold=f.tool
 			continue
-		if f.key!=p.activity:
-			f.key=p.activity
+		var about: String=p.activity+c.Moments.kind(c)
+		if f.key!=about:
+			f.key=about
 			f.wait=minf(f.wait,rng.randf()*1.6)
 		if f.path.size()>0:
 			var to: Vector2=f.path[0]

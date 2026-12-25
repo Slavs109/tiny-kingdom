@@ -33,6 +33,7 @@ const POSES={
 	"Crouched":[0.0,0.0,0.13,0.84,0.02,-0.05,0.012,9.0,0.0,0.0],
 	"Staggered":[0.0,0.0,-0.17,0.95,-0.12,-0.03,0.07,7.5,-0.10,0.0],
 	"Leaping":[0.7,3.0,0.22,1.07,-0.05,0.10,0.0,1.0,0.16,0.0],
+	"Rolling":[0.0,0.0,0.0,0.96,0.0,0.0,0.09,9.0,3.05,0.06],
 	"Fallen":[0.0,0.0,0.0,0.94,0.0,0.0,0.0,1.0,1.45,0.0]}
 var state:={}
 var indices:=PackedInt32Array()
@@ -163,6 +164,7 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 	var rig: Dictionary=tex if own else Rig.FIGURES.get(tex_id,{})
 	s["seat"]=lerpf(s.get("seat",0.0),1.0 if pose in ["Sitting","Kneeling"] else 0.0,1.0-exp(-step_dt*7.0))
 	at.y+=s.seat*size*0.075
+	at.y-=size*0.62*clampf((p[8]-1.5)/1.55,0,1)          # on his back, not under the floor
 	var fidget:=0
 	var fid:=0.0
 	if own and pose=="Idle" and manner=="":       # small habits, each person in their own time
@@ -325,9 +327,11 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 		if own: leaf=tex.crown
 		s.nod+=(tip-s.nod)*(1.0-exp(-step_dt*22.0))
 		limb(canvas,crown,deg_to_rad(s.nod),dip,tint,true)
+		last_nod=s.nod
 		if rig.has("lid") and (s.blink<0.0 or pose in ["Sleeping","Fallen"]):
 			limb(canvas,rig.lid,deg_to_rad(s.nod),dip,tint,true)
 		if own: leaf=tex.tex
+		if wear.size()>0 and not own: dress(canvas,crown,dip,tint)
 	if rig.arm.size()>0:
 		var a: Array=rig.arm
 		var hangs: bool=a.size()>12
@@ -342,6 +346,29 @@ func draw(canvas:CanvasItem, tex, at:Vector2, size:float, key, pose:String, face
 		limb(canvas,a,deg_to_rad(s.raise),Vector2(a[10]*maxf(0.0,blow),0),tint,true)
 		if hangs:
 			hand=joint+(Vector2((a[11]-a[6])*turn,(a[12]-a[7])*squash)*size/254.0).rotated(deg_to_rad(s.raise)*signf(turn))
+
+## Hats and neckwear for the animals. They sit on the painting and turn with the head.
+var wear: Array=[]
+const HATS=preload("res://art/hats.webp")
+const ORDER=["straw","crown","wizard","party","helm","wreath","bow","medal","bell2","cape"]
+## figure: [top of the head x, y, throat x, y, how wide a hat is, lean]
+const SEATS={69:[146,66,160,150,74,8],73:[134,56,150,142,78,4],78:[112,62,128,142,76,-14],76:[166,118,140,168,70,6],3:[140,72,160,152,82,2],16:[172,80,178,150,84,10],29:[186,60,176,150,92,8],47:[196,44,170,146,80,6],19:[190,62,152,136,74,8]}
+func dress(canvas:CanvasItem, crown:Array, dip:Vector2, tint:Color):
+	var seat: Array=SEATS.get(tex_id,[])
+	if seat.is_empty(): return
+	var was:=leaf
+	leaf=HATS
+	for key in wear:
+		var id:=ORDER.find(key)
+		var low:=id>=5
+		var w: float=seat[4]*({"cape":1.5,"wreath":1.15,"bell2":0.95,"medal":0.8,"bow":0.8}.get(key,1.12))
+		var at:=Vector2(seat[2],seat[3]) if low else Vector2(seat[0],seat[1])
+		if key=="cape": at+=Vector2(-34,2)
+		var box:=[id%5*128,id/5*128,w,w,at.x-w/2,at.y-w*(0.76 if not low else 0.5),crown[6],crown[7],124,124]
+		limb(canvas,box,deg_to_rad((s_nod(low))+(seat[5] if not low else 0)),dip*(0.4 if low else 1.0),tint,true)
+	leaf=was
+var last_nod:=0.0
+func s_nod(low:bool) -> float: return last_nod*(0.25 if low else 1.0)
 
 var bend: Array=[]
 var leaf: Texture2D=PARTS
@@ -380,7 +407,7 @@ func limb(canvas:CanvasItem, l:Array, angle:float, shift:Vector2, tint:Color, st
 	var uvs:=PackedVector2Array()
 	var whole:=leaf.get_size()
 	var o:=Vector2(l[0],l[1])/whole
-	var e:=Vector2(l[0]+l[2],l[1]+l[3])/whole
+	var e:=(Vector2(l[0]+l[2],l[1]+l[3]) if l.size()!=10 else Vector2(l[0]+l[8],l[1]+l[9]))/whole
 	var order: Array=FLAT
 	if stiff:
 		var unit: float=bend[5]/254.0
