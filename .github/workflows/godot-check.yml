@@ -49,7 +49,7 @@ jobs:
       require-maestro: true
       maestro-flows: .maestro/godot
       device-script: .github/godot-device.sh
-      max-apk-mib: 0
+      max-apk-mib: 476
       check-update: true
       # A verified artifact still needs screenshot review before publication.
       release: false

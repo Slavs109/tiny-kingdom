@@ -33,7 +33,7 @@ jobs:
       require-maestro: true
       maestro-flows: .maestro/godot
       device-script: .github/godot-device.sh
-      max-apk-mib: 0
+      max-apk-mib: 476
       check-update: false
       # Ephemeral QA credentials cannot upgrade production. That check runs in godot-check.yml.
       release: false
