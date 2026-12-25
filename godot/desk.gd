@@ -123,6 +123,10 @@ static func settings(b):
 	switch(b,g,"Vibration","might","On" if game.vibration else "Off","A small thump when something lands.",func():
 		game.vibration=not game.vibration
 		game.buzz(40,0.7))
+	switch(b,g,"Text contrast","star","On" if game.contrast else "Off","Black or white text with a contrasting outline.",func():
+		game.contrast=not game.contrast)
+	switch(b,g,"Battle pads","speed",str(game.layout_index+1)+"/6","Large, lower, upper: "+", ".join(game.LAYOUTS[game.layout_index]),func():
+		game.layout_index=(game.layout_index+1)%game.LAYOUTS.size())
 	switch(b,g,"Tips","talk","On" if game.tutorial else "Off","Hints and glowing buttons.",func():
 		game.tutorial=not game.tutorial
 		if b.c: b.c.world.tutor=game.tutorial)

@@ -19,6 +19,10 @@ var joystick:=false
 var vibration:=true
 var opening:=false          # tests ask for the opening scene themselves
 var reduced_motion:=false
+var contrast:=false
+var layout_index:=0
+# Actions at the large, lower and upper pads respectively.
+const LAYOUTS=[["strike","guard","dodge"],["strike","dodge","guard"],["guard","strike","dodge"],["guard","dodge","strike"],["dodge","strike","guard"],["dodge","guard","strike"]]
 var frame_limit:=0            # up to 120 pictures a second on screens that can show them
 var buzzed:=0
 var stepped:=0
@@ -148,6 +152,8 @@ func settings(write:bool):
 		cfg.set_value("play","buzz",vibration)
 		cfg.set_value("play","fps",frame_limit)
 		cfg.set_value("play","reduce_motion",reduced_motion)
+		cfg.set_value("play","contrast",contrast)
+		cfg.set_value("play","pad_layout",layout_index)
 		cfg.set_value("play","tips",tutorial)
 		if not testing:
 			cfg.save("user://settings.cfg")
@@ -164,6 +170,9 @@ func settings(write:bool):
 		vibration=cfg.get_value("play","buzz",true)==true
 		var cap=cfg.get_value("play","fps",120 if cfg.get_value("play","fluid",false)==true else 0)
 		frame_limit=cap if cap in [30,60,120] else 0
+		contrast=cfg.get_value("play","contrast",false)==true
+		var saved_layout=cfg.get_value("play","pad_layout",0)
+		layout_index=saved_layout if saved_layout is int and saved_layout in range(LAYOUTS.size()) else 0
 		reduced_motion=cfg.get_value("play","reduce_motion",false)==true
 		tutorial=cfg.get_value("play","tips",true)==true
 	else: dress_world(true)
@@ -1051,8 +1060,14 @@ func aside() -> float:
 func stick_at() -> Vector2:
 	return STICK+(Vector2(-aside(),32) if c and c.battle.active else Vector2.ZERO)
 
+func pad_slot(what:String) -> Array:
+	return PADS[LAYOUTS[0][LAYOUTS[layout_index].find(what)]]
+
 func pad_at(what:String) -> Vector2:
-	return PADS[what][0]+Vector2(aside(),0)
+	return pad_slot(what)[0]+Vector2(aside(),0)
+
+func spell_anchor() -> float:
+	return PADS.strike[0].x+aside()
 
 func on_pad(at:Vector2) -> String:
 	if not c or book.page!="" or stage.linger or not stage.passing.is_empty() or c.world.mode=="Observer":
@@ -1061,7 +1076,7 @@ func on_pad(at:Vector2) -> String:
 	if c.battle.active:
 		if not c.battle.choosing(): return ""
 		for what in PADS:
-			if p.distance_to(pad_at(what))<PADS[what][1]+6: return what
+			if p.distance_to(pad_at(what))<pad_slot(what)[1]+6: return what
 		return ""
 	if joystick and p.distance_to(STICK)<92:
 		return "stick"

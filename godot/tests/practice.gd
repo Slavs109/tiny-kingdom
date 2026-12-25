@@ -25,6 +25,15 @@ func start():
 		quit(1)
 		return
 	var saved:String=w.archive.copy_code(0)
+	for layout in w.LAYOUTS.size():
+		w.layout_index=layout
+		w.contrast=true
+		w.book.refresh()
+		for action in w.PADS:
+			var point:Vector2=w.book.transform*w.pad_at(action)
+			if w.on_pad(point)!=action or w.pad_slot(action)!=w.PADS[w.LAYOUTS[0][w.LAYOUTS[layout].find(action)]]:
+				quit(1)
+				return
 	w.c.town.gold=0
 	w.c.player.items.clear()
 	w.c.battle.finish(w.c,true)

@@ -127,11 +127,17 @@ func toast(text:String):
 	note.modulate.a=1
 
 func typography(control:Control, size:int, title:=false, color:=INK, outline:=0):
+	if game and game.contrast:
+		var light:=color.get_luminance()>0.4
+		color=Color.WHITE if light else Color.BLACK
+		control.add_theme_color_override("font_outline_color",Color.BLACK if light else Color.WHITE)
+		outline=maxi(3,outline)
+	else:
+		control.add_theme_color_override("font_outline_color",INK)
 	control.add_theme_font_override("font",art.TITLE if title else art.TEXT)
 	control.add_theme_font_size_override("font_size",size)
 	control.add_theme_color_override("font_color",color)
 	control.add_theme_constant_override("outline_size",outline)
-	control.add_theme_color_override("font_outline_color",INK)
 
 func leather(color:Color, edge:Color, radius:=20, width:=3):
 	var box:=StyleBoxFlat.new()
@@ -768,7 +774,7 @@ func battle_hud():
 	bar("Speed",order.bind("Speed"),190,630,88,66)
 	var looks:={"strike":[art.tool(art.BLADES[c.player.gear[0]]) if not solo else art.tool({"blade":"iron","arrow":"star","spark":"staff"}[Champion.form(c.battle,c)[0]]),"Strike" if not solo or Champion.form(c.battle,c)[0]=="blade" else "Shoot",RED],"guard":[art.mark("guard"),"Block",Color("3d6fa8")],"dodge":[art.mark("speed"),"Dodge",TEAL]}
 	for what in looks:
-		var r: float=game.PADS[what][1]
+		var r: float=game.pad_slot(what)[1]
 		var at: Vector2=game.pad_at(what)
 		var p:=round_(at,r,Color(looks[what][2],0.86),GOLD,4)
 		fixed(picture(p,looks[what][0],0),r-r*0.56,r*0.16,r*1.12,r*1.12)
@@ -781,15 +787,15 @@ func battle_hud():
 	fury.position=game.pad_at("strike")
 	fury.draw.connect(func():
 		var full: float=c.battle.fighters[0].get("fury",0.0)/100.0
-		fury.draw_arc(Vector2.ZERO,84,-PI/2,PI*1.5,56,Color(0.15,0.08,0.16,0.75),12,true)
-		if full>0.01: fury.draw_arc(Vector2.ZERO,84,-PI/2,-PI/2+TAU*full,56,Color("ffd23f") if full<1 else Color(1,0.62+0.25*sin(game.stage.elapsed*10),0.18),9,true))
+		fury.draw_arc(Vector2.ZERO,game.pad_slot("strike")[1]+10,-PI/2,PI*1.5,56,Color(0.15,0.08,0.16,0.75),12,true)
+		if full>0.01: fury.draw_arc(Vector2.ZERO,game.pad_slot("strike")[1]+10,-PI/2,-PI/2+TAU*full,56,Color("ffd23f") if full<1 else Color(1,0.62+0.25*sin(game.stage.elapsed*10),0.18),9,true))
 	if solo:
 		skills(solo)
 		return
 	var row:=0
 	for key in Loot.POTIONS:
 		if Loot.held(c,key)<=0 or row>=4: continue
-		var at:=Vector2(game.pad_at("strike").x+8-row*86,206)
+		var at:=Vector2(game.spell_anchor()+8-row*86,206)
 		var b_: Button=bar("Potion "+key,order.bind("Potion "+key),at.x,at.y,78,78,art.loot(key),Color("5b2f4a"))
 		for state in ["normal","pressed","hover","disabled"]: b_.add_theme_stylebox_override(state,leather(Color(0.36,0.19,0.30,0.88) if state!="disabled" else Color(0.25,0.2,0.3,0.6),GOLD,39,3))
 		b_.text=""
@@ -799,13 +805,13 @@ func battle_hud():
 		typography(many,22,true,PAPER,6)
 		arts[key]=[b_,many]
 		row+=1
-	var star: Button=bar("Starfall",order.bind("Starfall"),game.pad_at("strike").x-52,316,104,104,art.tool("star"),Color("5a3f92"))
+	var star: Button=bar("Starfall",order.bind("Starfall"),game.spell_anchor()-52,316,104,104,art.tool("star"),Color("5a3f92"))
 	for state in ["normal","pressed","hover","disabled"]:
 		star.add_theme_stylebox_override(state,leather(Color("5a3f92") if state!="disabled" else Color(0.25,0.2,0.3,0.7),GOLD,52,4))
 	star.text=""
 	star.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	star.add_theme_constant_override("icon_max_width",58)
-	typography(fixed(label(ui,"Starfall",20,PAPER,true),game.pad_at("strike").x-70,396,140,32),20,true,PAPER,6)
+	typography(fixed(label(ui,"Starfall",20,PAPER,true),game.spell_anchor()-70,396,140,32),20,true,PAPER,6)
 	var company: Array=c.battle.fighters.filter(func(f):return f.side==0 and f.role in ["army","hero","support"])
 	if company:
 		var x:=290
@@ -842,7 +848,7 @@ func skills(h:Dictionary):
 			skill_page=(skill_page+1)%pages
 			refresh(),24,540,210,64)
 	for i in mini(4,all.size()-4*skill_page):
-		var at: Vector2=Vector2(game.pad_at("strike").x,0)+spots[i]
+		var at: Vector2=Vector2(game.spell_anchor(),0)+spots[i]
 		var skill: String=all[4*skill_page+i]
 		var b_: Button=bar("Skill "+skill,order.bind("Skill "+skill),at.x,at.y,98,98,Scrolls.pic(self,Scrolls.SKILL_PIC.get(skill,"tstar")),Color("5a3f92"))
 		for state in ["normal","pressed","hover","disabled"]: b_.add_theme_stylebox_override(state,leather(Color("5a3f92") if state!="disabled" else Color(0.25,0.2,0.3,0.7),GOLD,49,4))
