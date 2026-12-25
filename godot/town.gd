@@ -1,5 +1,6 @@
 extends RefCounted
 const Looks=preload("res://looks.gd")
+const CitizenAI=preload("res://citizen_ai.gd")
 const NAMES = ["Mara","Osric","Bram","Ada","Silas","Rowan"]
 const JOBS = ["Baker","Innkeeper","Smith","Healer","Merchant","Scholar"]
 const TRAITS = ["Ambitious","Sarcastic","Generous","Paranoid","Greedy","Curious"]
@@ -40,6 +41,7 @@ var chronicle: Array[String] = []
 var rng := RandomNumberGenerator.new()
 ## A kingdom founded on empty land, until its first village stands. Saved with the world.
 var bare := false
+var farmstead := false # optional campaign opening; derived from saved world.farmstead
 ## Buildings too worn to be used. Worked out from their wear, not saved.
 var shut := {}
 const FIRST = ["House","Farm","Sawmill","Quarry","Market"]
@@ -150,7 +152,7 @@ func advance():
 		else:
 			p.activity=doing(p)
 			match p.activity:
-				"Sleeping": p.energy=mini(100,p.energy+16)
+				"Sleeping","Recovering": p.energy=mini(100,p.energy+16)
 				"Working":
 					p.energy=maxi(0,p.energy-6)
 					p.wealth+=2
@@ -159,7 +161,9 @@ func advance():
 						"Lumberjack": wood+=1
 						"Miner": stone+=1
 						"Baker": food+=2
-				"Learning","Studying": p.energy=maxi(0,p.energy-4)
+				"Learning","Studying":
+					p.energy=maxi(0,p.energy-4)
+					if p.age>=16: p.skill=mini(100,p.skill+1)
 				_: p.energy=maxi(0,p.energy-2)
 	for p in people:
 		p["health"] = clampi(int(p.get("health",100)) + (-2 if p.hunger>=80 else 1+level("Hospital")),0,100)
@@ -193,9 +197,10 @@ func doing(p:Dictionary) -> String:
 	var up: int=(s[0]-1+24)%24          # out of bed an hour before
 	var slept:=(hour-(up-8)+24)%24
 	if slept<8 and not (at>=s[0] and at<s[1]): return "Sleeping"
+	if p.health<35: return "Recovering"
 	if p.energy<14: return "Sleeping"
-	if p.age>=64: return "Working" if at>=s[0]+2 and at<s[0]+5 else "Socializing"
-	return "Working" if at>=s[0] and at<s[1] else "Socializing"
+	if p.age>=64: return "Working" if at>=s[0]+2 and at<s[0]+5 else CitizenAI.leisure(p,self)
+	return "Working" if at>=s[0] and at<s[1] else CitizenAI.leisure(p,self)
 
 func run(kind:String) -> int:
 	return 0 if shut.has(kind) else level(kind)
@@ -218,7 +223,7 @@ func price(kind: String) -> Array:
 	var base: Array=PLANS[kind]
 	if rank==0:
 		base=base.duplicate()
-		if bare and kind in FIRST:
+		if bare and kind in FIRST and not farmstead:
 			base[2]=0          # nobody asks for gold before there is any
 		return base
 	var factor := 1+rank*rank
@@ -315,6 +320,7 @@ func related(p: Dictionary, other: Dictionary) -> bool:
 			return true
 	return false
 
+var autonomous:=false # computed from campaign settings, no separate save field
 var aging:=true
 var mortality:=true
 
@@ -358,9 +364,11 @@ func dawn():
 			p.job=p.trade
 			p.skill=mini(60,p.skill+12)
 			remember(p,"finished learning, and is a %s now."%p.job.to_lower())
-		if p.age>=16 and (p.job in ["Settler","Child"] or p.happiness<30 or (food<15 and p.job!="Baker")):
-			p.job="Farmer" if food<15 else ["Farmer","Miner","Lumberjack","Builder"][rng.randi_range(0,3)]
-			remember(p,"took work as a "+p.job+".")
+		if not autonomous and not p.get("appointed",false) and p.age>=16 and (p.job in ["Settler","Child"] or p.happiness<30 or (food<15 and p.job!="Baker")):
+			var next_job:=CitizenAI.trade(p,self)
+			if next_job!=p.job:
+				p.job=next_job
+				remember(p,"took work as a "+p.job+".")
 		if p.age>=16 or level("School")>0:
 			p.skill=mini(100,p.skill+1+level("School"))
 		p.happiness=clampi(p.happiness+level("Church")+level("Tavern"),0,100)

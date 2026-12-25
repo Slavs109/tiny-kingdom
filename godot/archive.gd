@@ -234,6 +234,7 @@ func restore(slot:int, catch_up:=true):
 				else:
 					c.get(group).set(key,d[group][key])
 		c.town.bare=d.world.get("bare",false)==true
+		c.town.farmstead=d.world.get("farmstead",false)==true and c.town.bare
 		upgrade(c)
 		c.town.rng.state=d.random[0]
 		c.director.rng.state=d.random[1]

@@ -64,6 +64,20 @@ step() { # step NAME X Y PATTERN [SECONDS] : tap until the game reports PATTERN 
   done
   echo "Tapping $1 at $2,$3 never gave: $4"; shot "failure-$1"; exit 1
 }
+named() { # named LABEL PAGE PATTERN; resolve actual displayed button center from layout trace.
+  local label="$1" page="$2" pattern="$3" coords i
+  for i in $(seq 1 30); do
+    adb logcat -d > "$log"
+    coords="$(grep -F "TK_UI_BUTTON $page|$label|" "$log" | tail -1 | awk -F'|' '{print $(NF-1),$NF}' || true)"
+    if [[ "$coords" =~ ^[0-9]+\ [0-9]+$ ]]; then
+      read -r x y <<< "$coords"
+      step "$label" "$x" "$y" "$pattern" 40
+      return
+    fi
+    sleep 1
+  done
+  echo "No displayed control $page / $label"; shot "failure-layout"; exit 1
+}
 again() { # again BEFORE PATTERN SECONDS : wait until the game has reported PATTERN more than BEFORE times
   local i
   for i in $(seq 1 "$3"); do
@@ -125,14 +139,15 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell pm clear "$pkg" | grep Success; adb logcat -c
 launch compact; measure
 reign compact
-# The town is played from above: a tap works on whatever is under it, and the view stays where it is.
-for n in 1 2 3; do step chop$n 312 267 'TK_GATHER wood' 60; done
-step dig 936 400 'TK_GATHER stone' 60
-step forage 1255 260 'TK_GATHER food' 60
-sleep 3; drawn compact-gather
+# Farm-first progression: harvest, sell, and pay for the cottage using the real touchscreen.
+step farm 672 670 'TK_PAGE Fields'; drawn compact-farm
+named 'Harvest ripe crops' Fields 'TK_FARM_HARVEST [1-9]'; drawn compact-harvest
+named 'Sell produce' Fields 'TK_PAGE Goods'
+named 'Sell all wheat' Goods 'TK_FARM_SALE [1-9]'; drawn compact-sale
+named Back Goods 'TK_HUD'
 step builders 108 670 'TK_PAGE Build'; drawn compact-builders
-step house 322 489 'TK_PAGE Site'
-step raise 636 420 'TK_BUILD House'; sleep 3; drawn compact-roof
+named 'Build  •  10 gold' Build 'TK_PAGE Site'
+named 'Begin construction' Site 'TK_BUILD House'; sleep 3; drawn compact-roof
 expect 'TK_FINISHED House level=1' 180
 expect 'TK_SETTLER 1' 180; sleep 6; drawn compact-settlers
 step kingdom 484 670 'TK_PAGE Kingdom'; drawn compact-kingdom
@@ -141,12 +156,12 @@ step fetch 400 475 'TK_DANTE bond='; sleep 5; drawn compact-fetch
 sleep 25
 step kingdom2 484 670 'TK_PAGE Kingdom'
 step court 951 270 'TK_PAGE Court'
-step people 946 488 'TK_PAGE People'
-step person 322 418 'TK_PAGE Record'
-step talk 400 460 'TK_PAGE Audience'; sleep 6; drawn compact-talk
-step ask 216 529 'TK_TALK mood'; sleep 3; drawn compact-choices
-step reply 320 584 'TK_TALK mood:kind'
-step bye 1052 669 'TK_HUD'
+named People Court 'TK_PAGE People'
+named Mara People 'TK_PAGE Record'
+named 'Go and talk' Record 'TK_PAGE Audience'; sleep 6; drawn compact-talk
+named topic Audience 'TK_TALK [a-z]+ '; sleep 3; drawn compact-choices
+named response Audience 'TK_TALK [a-z]+:[a-z]+'
+named 'Goodbye.' Audience 'TK_HUD'
 sleep 2; fight compact-battle
 
 # The other art style: chosen by hand in Settings, then the same town and a fight in it.

@@ -1118,7 +1118,7 @@ func draw_tale():
 	draw_rect(Rect2(full.position,Vector2(full.size.x,60+margin.y+78)),Color(0.07,0.035,0.08))
 	draw_rect(Rect2(full.position.x,622,full.size.x,full.end.y-622),Color(0.07,0.035,0.08))
 	if game and is_instance_valid(game.book.tale_line):
-		game.book.tale_line.text=TALE[n][0]
+		game.book.tale_line.text=(["A small life begins far from the throne.","You own a little farm and a handful of seeds.","Dante is your first companion.","Harvest your crops, earn a living, and grow from there."][n] if c.world.get("farmstead",false)==true else TALE[n][0])
 		game.book.tale_line.modulate.a=clampf((t-0.5)/0.7,0,1)*(clampf((long-t)/0.4,0,1) if n<TALE.size()-1 else 1.0)
 
 ## ---- evenings out, the proposal and the wedding

@@ -20,6 +20,7 @@ const PRICES = {"carve":[0,6,0,0],"weave":[8,0,0,0],"forge":[25,0,3,0],"smith":[
 const Pets = preload("res://pets.gd")
 const Romance=preload("res://romance.gd")
 const Estate=preload("res://estate.gd")
+const VillageAI=preload("res://village_ai.gd")
 const Saga=preload("res://saga.gd")
 const Loot=preload("res://loot.gd")
 const Wonders=preload("res://wonders.gd")
@@ -47,6 +48,7 @@ var protected := false
 func start(number: int, mode: String, title: String, face: int, rich: bool=false, empty: bool=false):
 	world.seed=number
 	world.mode=mode
+	world["village_autonomy"]=false
 	town.rng.seed=number
 	director.rng.seed=number^827
 	court.state.name=title.strip_edges().left(18) if title.strip_edges()!="" else "Bram"
@@ -95,6 +97,34 @@ func start(number: int, mode: String, title: String, face: int, rich: bool=false
 		quests.advance(town,court)
 	town.record("House "+court.state.house+" founded Clover Hollow.")
 	world.rumor="The last watchman saw a crown made of fire beyond the eastern pass."
+
+## The playable Kingdom opening is a single peasant's working farm, not a kingdom.
+## The old empty-land API remains available for legacy saves and sandbox tests.
+func start_farmstead():
+	town.clear_land()
+	world["bare"]=true
+	world["farmstead"]=true
+	world["village_autonomy"]=true
+	town.farmstead=true
+	town.buildings={"Farm":1}
+	town.wood=14
+	town.stone=6
+	town.food=12
+	town.gold=0
+	town.stock.grain=16
+	town.stock.water=25
+	var s:=Estate.st(self)
+	s.hatched=1
+	var r:=Estate.dice(self,1)
+	Estate.newborn(self,"hen","f",2,0,r)
+	Estate.newborn(self,"hen","f",2,0,r)
+	Estate.sow(self,0,"wheat")
+	Estate.sow(self,1,"turnip")
+	s.fields[0].age=float(Estate.CROPS.wheat[0]*24)
+	s.fields[0].wet=12
+	s.fields[1].age=24.0
+	s.fields[1].wet=18
+	town.record("A peasant began with two fields and two hens.")
 
 func refill():
 	if town.unlimited:
@@ -308,7 +338,9 @@ func trade(item: String, buy: bool) -> bool:
 func settle_in():
 	if town.bare and town.level("House") and town.level("Farm") and town.people.size()>=6:
 		town.bare=false
+		town.farmstead=false
 		world.erase("bare")
+		world.erase("farmstead")
 		realms.last_day=town.day
 		court.state.last_day=town.day
 		director.last_day=town.day
@@ -321,6 +353,8 @@ func advance():
 	var rules:Dictionary={}
 	if world.mode=="Sandbox" and world.get("rules") is Dictionary:
 		rules=world.rules
+	town.farmstead=world.get("farmstead",false)==true and town.bare
+	town.autonomous=VillageAI.enabled(self) and not town.bare
 	town.aging=rules.get("aging",true)!=false
 	town.mortality=rules.get("mortality",true)!=false
 	town.advance()
@@ -330,6 +364,7 @@ func advance():
 	settle_in()
 	rise()
 	if town.hour==0:
+		VillageAI.daily(self)
 		world.year=1+town.day/12
 		world.merchant=town.day%4==1
 		Wonders.dawn(self)
@@ -466,7 +501,7 @@ func story():
 			court.state.factions.Workers=10
 			town.remember(p,"led a revolt that closed the market.")
 			town.buildings["Market"]=maxi(0,town.level("Market")-1)
-	elif p.age>=18 and p.skill>=12 and p.reputation>=0 and p.job!="Knight" and town.rng.randf()<0.23:
+	elif p.age>=18 and p.skill>=12 and p.reputation>=0 and p.job!="Knight" and not p.get("appointed",false) and town.rng.randf()<0.23:
 		var role: String=p.job
 		if heroes.recruit("Knight",town):
 			heroes.roster.back().name=p.name+" of Clover"
@@ -480,7 +515,7 @@ func story():
 		r.army=maxi(0,r.army-5)
 		world.rumor="A dragon struck "+r.name+". Five guards fell."
 		town.record(world.rumor)
-	elif p.trait=="Curious" and p.skill>=4:
+	elif p.trait=="Curious" and p.skill>=4 and not p.get("appointed",false):
 		p.job="Wizard"
 		town.stock.mana+=5
 		town.remember(p,"found a spell hidden under the millstone.")

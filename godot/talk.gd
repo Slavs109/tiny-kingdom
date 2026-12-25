@@ -2,6 +2,7 @@ extends RefCounted
 ## Conversations. A node is {say, face, options}; an option is [words, next node, tone].
 ## What a person answers depends on who they are, how much they trust you and what has really happened to them.
 const Voices=preload("res://voices.gd")
+const AI=preload("res://citizen_ai.gd")
 const TOPICS:=["mood","work","gossip","dream","favor","pet"]
 
 ## How each nature takes each tone: trust won or lost, and what they say.
@@ -113,7 +114,8 @@ static func mood_key(p:Dictionary, c) -> String:
 	return "plain"
 
 static func favor(p:Dictionary, c) -> Array:
-	return FAVORS[(absi(hash(p.name))+c.town.day)%FAVORS.size()]
+	var need:=AI.request(p,c)
+	return need if not need.is_empty() else FAVORS[(absi(hash(p.name))+c.town.day)%FAVORS.size()]
 
 static func greeting(p:Dictionary, c, turn:int) -> String:
 	var dear: String=Romance.greeting(p,c)
@@ -125,34 +127,30 @@ static func greeting(p:Dictionary, c, turn:int) -> String:
 	return tidy(Voices.say(p,c,turn),c)
 
 static func hub(p:Dictionary, c) -> Array:
-	var out: Array=[]
-	out.append(["How are you, really?","mood",""])
-	out.append(["What are you working on?" if not child(p) else "What are you up to?","work",""])
-	if not past(p,c).is_empty():
-		out.append(["About the other day…","past",""])
-	elif c.town.people.size()>1:
-		out.append(["What are people saying?","gossip",""])
-	if p.trust>=65 and not child(p) and (c.town.day+absi(hash(p.name)))%2==0:
-		out.append(["Who matters to you here?","close",""])
-	elif p.trust>=55 and not child(p):
-		out.append(["What do you dream about?","dream",""])
-	if not child(p):
-		out.append(["Do you need anything?","favor",""])
+	var out:=AI.topics(p,c,today(p,c),mood_key(p,c),not past(p,c).is_empty())
+	# Keep courtship accessible but don't fill the main conversation with stock questions.
 	if Romance.can_court(p,c):
 		out.append(["Can I say something?" if Romance.hearts(p,c)==0 else ("My love…" if Romance.with_me(p,c) else "About us…"),"love:hub","heart"])
-	else:
-		out.append(["Want to meet the dog?","pet",""])
 	return out
 
+## Two contextual responses, rather than three generic tone choices on every branch.
+static func node(id:String,p:Dictionary,c,turn:int) -> Dictionary:
+	var n:=raw_node(id,p,c,turn)
+	var options: Array=n.options
+	if options.size()>2:
+		var second: int=2 if p.trait in ["Ambitious","Paranoid","Greedy"] or id in ["mood","favor"] else 1
+		n.options=[options[0],options[second]]
+	return n
+
 ## id is a topic, or "topic:tone" for an answer to it.
-static func node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
+static func raw_node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
 	var parts:=id.split(":")
 	var topic:=parts[0]
 	if parts.size()==1:
 		match topic:
 			"mood":
 				if child(p):
-					return {"say":"I fell in the pond, then I did it again on purpose.","options":[["Are you warm enough?","mood:kind","kind"],["Did the pond say sorry?","mood:joke","joke"],["Stay out of the pond.","mood:firm","firm"]]}
+					return {"say":"I need a bite to eat." if p.hunger>=55 else ("I feel poorly. I want to go home." if p.health<45 else ("I am having fun at school." if c.town.level("School")>0 else "I found a beetle. I named it Sir Wiggly.")),"options":[["Let us look after you.","mood:kind","kind"],["Tell me about your beetle.","mood:joke","joke"],["Time to rest.","mood:firm","firm"]]}
 				var key:=mood_key(p,c)
 				var m: Array=MOOD[key]
 				var line: String=m[0]
@@ -160,8 +158,8 @@ static func node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
 					line=line%(p.get("partner","") if key=="married" else c.town.people[p.friend].name)
 				return {"say":line,"options":[[m[1][0],"mood:kind","kind"],[m[2][0],"mood:joke","joke"],[m[3][0],"mood:firm","firm"]]}
 			"work":
-				var lines: Array=WORK.get("Child" if child(p) else p.job,WORK.Settler)
-				return {"say":lines[(c.town.day+turn)%lines.size()],"options":[["That's fine work. Thank you.","work:kind","kind"],["And they let you do that indoors?","work:joke","joke"],["We need more of it, and sooner.","work:firm","firm"]]}
+				var r:=AI.role(p)
+				return {"say":AI.job_report(p,c),"options":[[r[4],"work:kind","kind"],[r[5],"work:joke","joke"],["Do what is most needed today.","work:firm","firm"]]}
 			"gossip":
 				return {"say":rumor(p,c,turn),"options":[["Let's be gentle about it.","gossip:kind","kind"],["Tell it again, with voices.","gossip:joke","joke"],["Keep that to yourself.","gossip:firm","firm"]]}
 			"past":
@@ -170,6 +168,9 @@ static func node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
 				var mine:=side(p,d)
 				if mine[1]<0: return {"say":mine[0],"options":[["I'm sorry. I should have been there.","past:kind","kind"],["In my defense, I was very far up.","past:joke","joke"],["I can't be everywhere.","past:firm","firm"]]}
 				return {"say":mine[0],"options":[["I'd do it again.","past:kind","kind"],["I'll send you the bill.","past:joke","joke"],["Now keep it that way.","past:firm","firm"]]}
+			"memory":
+				var line: String=str(p.memories.back()) if not p.memories.is_empty() else "nothing comes to mind."
+				return {"say":"I remember when I "+line,"options":[["I remember too.","memory:kind","kind"],["Life here is never dull.","memory:joke","joke"],["Let us learn from it.","memory:firm","firm"]]}
 			"close":
 				return {"say":close_to(p,c),"options":[["Hold on to that.","close:kind","kind"],["Do they know you talk like this?","close:joke","joke"],["Then look after your own.","close:firm","firm"]]}
 			"dream":
@@ -180,8 +181,8 @@ static func node(id:String, p:Dictionary, c, turn:int) -> Dictionary:
 					return {"say":"You've done enough for one day. Go on, sit down somewhere.","options":[]}
 				return {"say":f[2],"options":[["Take it. (%d %s)"%[f[1],f[0]],"favor:give","kind"],["What would you do for it?","favor:trade","joke"],["Not today. I can't.","favor:no","firm"]]}
 			"pet":
-				var small: bool=c.pet_stage("Dante")<2
-				return {"say":"Oh! Oh, look at his little legs. May I?" if small else "He's grown! He looked right through me and saw a sausage.","options":[["Scratch behind the ears.","pet:kind","kind"],["Careful. He's a tax inspector.","pet:joke","joke"],["Dante. Sit. ...Dante.","pet:firm","firm"]]}
+				var pet_name: String=p.pet
+				return {"say":"My favorite is the "+pet_name.to_lower()+", but I think Dante would like a friend.","options":[["Scratch behind the ears.","pet:kind","kind"],["Careful. He's a tax inspector.","pet:joke","joke"],["Dante. Sit. ...Dante.","pet:firm","firm"]]}
 	if topic=="favor":
 		match parts[1]:
 			"give": return {"say":"You mean it? You do. I won't forget this.","options":[]}
@@ -218,13 +219,15 @@ static func effect(id:String, p:Dictionary, c) -> Array:
 	var before: int=p.trust
 	if topic=="favor":
 		if parts[1]!="give":
-			today(p,c).append("favor")
+			if parts[1]=="no" and fresh(p,c,"favor"): today(p,c).append("favor")
 			return [0,""]
 		var f:=favor(p,c)
 		if not fresh(p,c,"favor") or c.town.get(f[0])<f[1]:
 			return [0,"broke"]
 		today(p,c).append("favor")
 		c.town.set(f[0],c.town.get(f[0])-f[1])
+		if f[0]=="food": p.hunger=maxi(0,p.hunger-40)
+		if f[0]=="gold": p.wealth+=f[1]
 		p.trust=mini(100,p.trust+12)
 		p.happiness=mini(100,p.happiness+8)
 		p.loyalty=mini(100,p.loyalty+6)
@@ -245,6 +248,7 @@ static func effect(id:String, p:Dictionary, c) -> Array:
 	p.trust=clampi(p.trust+gain,0,100)
 	if topic=="mood" and gain>0:
 		p.happiness=mini(100,p.happiness+4)
+	if topic=="memory" and gain>0: p.loyalty=mini(100,p.loyalty+1)
 	if topic=="dream" and parts[1]=="kind":
 		c.town.remember(p,"told you a dream, and you promised to help.")
 	if topic=="pet":

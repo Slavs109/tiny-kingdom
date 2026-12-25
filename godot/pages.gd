@@ -268,9 +268,29 @@ static func fields(b):
 	var r=b.line()
 	tag(b,r,SEASONS[c.town.season],c.town.season)
 	tag(b,r,"water","%d in the well"%c.town.stock.water)
-	tag(b,r,"hoe","%d farmers"%c.town.people.filter(func(p):return p.job=="Farmer").size())
+	tag(b,r,"hoe","Your own farm" if c.world.get("farmstead",false)==true and c.town.people.is_empty() else "%d farmers"%c.town.people.filter(func(p):return p.job=="Farmer").size())
+	if c.world.get("farmstead",false)==true:
+		var actions=b.line()
+		b.button(actions,"Harvest ripe crops",func():
+			var total:=0
+			for i in Estate.plots(c):
+				if Estate.ripe(Estate.st(c).fields[i]):
+					var got:=Estate.reap(c,i,true)
+					total+=got[1]
+			print("TK_FARM_HARVEST ",total)
+			b.toast("Harvested %d crops"%total if total>0 else "Nothing ripe yet.")
+			b.game.store_game()
+			b.refresh(),TEAL)
+		b.button(actions,"Water fields",func():
+			var total:=0
+			for i in Estate.plots(c):
+				if Estate.water(c,i): total+=1
+			b.toast("Watered %d fields"%total)
+			b.game.store_game()
+			b.refresh(),TEAL)
+		b.button(actions,"Sell produce",b.show_page.bind("Goods"),TEAL)
 	var g:=grid(b,3)
-	for i in 6:
+	for i in (Estate.plots(c) if c.world.get("farmstead",false)==true else 6):
 		var open_: bool=i<Estate.plots(c)
 		var f: Dictionary=Estate.st(c).fields[i]
 		var k:=card(b,g,"Field %d"%(i+1),Vector2(300,164),b.open_field.bind(i),Color("e8c99a") if open_ else Color("cbbd9b"))
@@ -344,7 +364,8 @@ static func goods(b):
 			var got:=Estate.sell(c,k_,1)
 			b.game.sound.cue("coin")
 			b.refresh()
-			b.toast("+%d gold"%got))
+			b.toast("+%d gold"%got)
+			print("TK_FARM_SALE ",got))
 		put(b,pic(b,k,k_,0),12,8,78,78)
 		put(b,b.label(k,"×%d"%s.store[k_],27,INK,true),88,12,84,36)
 		var t:=trend(c,k_)
@@ -356,7 +377,8 @@ static func goods(b):
 			var got:=Estate.sell(c,k_,999)
 			b.game.sound.cue("coin")
 			b.refresh()
-			b.toast("+%d gold"%got),TEAL,-1,0,44)
+			b.toast("+%d gold"%got)
+			print("TK_FARM_SALE ",got),TEAL,-1,0,44)
 		all.text="All"
 		put(b,all,18,116,140,44)
 	b.heading("What becomes what")

@@ -521,6 +521,7 @@ static func hire(c, i:int, kind:String) -> String:
 			if q.job==job and q.age>=16: p["master"]=q.name
 		c.town.remember(p,"started learning the trade of a %s."%job.to_lower())
 		return "Apprentice "+job.to_lower()
+	p["appointed"]=true
 	if p.job==job: return ""
 	p.job=job
 	p.skill=maxi(1,p.skill/2)

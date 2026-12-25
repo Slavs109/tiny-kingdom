@@ -25,24 +25,36 @@ static func build(b):
 	var c=b.c
 	var t=c.town
 	var busy: int=t.projects.size()
-	Scrolls.opening(b,"Grasslands",[[b.art.house("Frame"),0.50,1.0,0],[b.art.frame(37),0.30,0.74],[b.art.frame(11),0.70,0.76,-1],[b.art.icon(2),0.16,0.30,0],[b.art.icon(3),0.85,0.30,0]],"The builders",["All three crews are leaning on something.","One crew at work, two offering advice.","Two crews at work. The third is looking for a hammer.","Everybody is busy. Nobody has seen lunch."][mini(3,busy)],0.62,Color.WHITE,184)
 	Scrolls.tally(b,[["mwood",mini(t.wood,99999),"wood"],["mstone",mini(t.stone,99999),"stone"],["mcoin",mini(t.gold,99999),"gold"],["msleep",maxi(0,t.beds()-t.people.size()),"free beds"]])
-	for job in t.projects:
-		var k:=Pages.card(b,b.rows,"Job "+job.kind,Vector2(924,76),b.open_site.bind(job.kind),Scrolls.MOSS)
-		Pages.put(b,b.picture(k,b.art.house("Frame"),0),10,4,68,68)
-		var l: Label=Pages.put(b,b.label(k,"%s   •   %d hours left"%[job.kind,job.remaining],22,GREEN,true),92,6,500,32)
-		l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-		Pages.put(b,Pages.bar(b,k,"",1.0-float(job.remaining)/job.hours,Color("eba63a"),800,18),92,42,820,24)
+	if busy:
+		var active: Array[String]=[]
+		for job in t.projects: active.append("%s (%dh)"%[job.kind,job.remaining])
+		b.label(b.rows,"Crews: "+", ".join(active),21,INK,true)
 	var here: String=b.get_meta("shelf","All")
 	if not t.bare or t.buildings.size()>=5:
 		tabs(b,SHELVES.keys(),here,func(s):
 			b.set_meta("shelf",s)
+			b.set_meta("build_page",0)
 			b.refresh())
 	else: here="All"
-	var g:=Pages.grid(b,3)
 	var plans: Array=(t.FIRST+t.PLANS.keys().filter(func(k):return k not in t.FIRST) if t.bare else t.PLANS.keys())
 	if here!="All": plans=plans.filter(func(k):return k in SHELVES[here])
-	for plan in plans:
+	if c.world.get("farmstead",false)==true and t.level("House")==0: plans=["House","Farm"] # earn, then expand
+	var pages_: int=maxi(1,ceili(plans.size()/3.0))
+	var page_: int=clampi(int(b.get_meta("build_page",0)),0,pages_-1)
+	if b.goal().get("build","") in plans and b.c.world.tutor and b.get_meta("build_page",-1)==-1: page_=plans.find(b.goal().build)/3
+	var nav=b.line()
+	var prev: Button=b.button(nav,"Previous",func():
+		b.set_meta("build_page",maxi(0,page_-1))
+		b.refresh(),TEAL,-1,0,52)
+	prev.disabled=page_==0
+	b.label(nav,"Page %d / %d"%[page_+1,pages_],23,INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var next: Button=b.button(nav,"Next",func():
+		b.set_meta("build_page",mini(pages_-1,page_+1))
+		b.refresh(),TEAL,-1,0,52)
+	next.disabled=page_>=pages_-1
+	var g:=Pages.grid(b,3)
+	for plan in plans.slice(page_*3,page_*3+3):
 		var lvl: int=t.level(plan)
 		var price: Array=t.price(plan)
 		var have: Array=[t.wood,t.stone,t.gold]
@@ -70,7 +82,7 @@ static func build(b):
 				Pages.put(b,Pages.tag(b,k,["wood","stone","coin"][i],str(price[i]),19,GREEN if have[i]>=price[i] or t.unlimited else RED),x,142,96,34)
 				x+=94
 		if b.goal().get("build","")==plan and c.world.tutor: b.wanted=k
-	if Wonders.open(c): Scrolls.door(b,b.rows,"Great works","Works",b.art.wonder("Cathedral",3),"Five things far too big for this town. Bring wood, stone and gold by the cartload.",Vector2(924,104))
+	if Wonders.open(c): b.button(b.rows,"Great works",b.show_page.bind("Works"),TEAL,-1,0,52)
 
 ## ---- settings
 
@@ -188,6 +200,11 @@ static func citizen(b):
 	Pages.person(b,p)
 	b.heading("What they want")
 	Scrolls.strip(b,"mstar","To %s."%p.ambition.to_lower())
+	if p.age>=16:
+		b.button(b.rows,"Job: "+("Ruler appointed" if p.get("appointed",false) else "Self-directed"),func():
+			p["appointed"]=not p.get("appointed",false)
+			b.game.store_game()
+			b.refresh(),TEAL)
 	Scrolls.strip(b,"mmoon","Keeps the faith of the %s."%p.belief)
 	if p.memories:
 		b.heading("What they remember")

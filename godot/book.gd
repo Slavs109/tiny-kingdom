@@ -416,6 +416,29 @@ func show_page(to:String, redraw:=false):
 		ui.position.y=22
 		tween.tween_property(ui,"position:y",0,0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	print("TK_PAGE ",page)
+	trace_controls.call_deferred(page,ui)
+
+## Geometry trace for the real Android touch test; never invokes an action.
+func trace_controls(expected:String,screen:Control):
+	await get_tree().create_timer(0.45).timeout
+	if not is_instance_valid(screen) or ui!=screen or page!=expected: return
+	var keys: Array=["Harvest ripe crops","Water fields","Sell produce","Sell all wheat","Back","Build  •  10 gold","Begin construction","Court","People","Mara","Go and talk","Goodbye.","Previous","Next"]
+	for key in keys:
+		trace_point(key,key)
+	if expected=="Audience":
+		var person: Dictionary=c.town.people[index]
+		var all:=Talk.hub(person,c)
+		if not all.is_empty(): trace_point("topic",all[0][0])
+		for key in menu_buttons:
+			if key!="Let's talk about something else." and key!="Goodbye.":
+				trace_point("response",key)
+				break
+
+func trace_point(alias:String,key:String):
+	var btn=menu_buttons.get(key)
+	if not is_instance_valid(btn) or not btn.is_visible_in_tree() or btn.disabled: return
+	var p: Vector2=btn.get_global_rect().get_center()
+	print("TK_UI_BUTTON ",page,"|",alias,"|",roundi(p.x),"|",roundi(p.y))
 
 func free_slot():
 	for i in 3:
@@ -460,6 +483,7 @@ func start_new():
 		return
 	var fresh=game.Campaign.new()
 	fresh.start(number.to_int(),fresh.MODES[mode],royal,profile,abundant,mode==0)
+	if mode==0: fresh.start_farmstead()
 	fresh.world.tutor=game.tutorial
 	fresh.world["trial"]=trial
 	if mode==1: fresh.world["rules"]=rules.duplicate()
@@ -941,7 +965,8 @@ func tabs():
 	var i:=0
 	for title in TABS:
 		if unlocked(title) and not menu_buttons.has(title):
-			var btn: Button=bar(title,show_page.bind(TABS[title][0]),19+188*i,634,178,72,TABS[title][1],RED if title=="Build" else DARK)
+			var target: String="Fields" if title=="Farm" and c.world.get("farmstead",false)==true else TABS[title][0]
+			var btn: Button=bar(title,show_page.bind(target),19+188*i,634,178,72,TABS[title][1],RED if title=="Build" else DARK)
 			arrive(title,btn,greet)
 			if title=="Kingdom":
 				var dot:=Panel.new()
@@ -1325,6 +1350,13 @@ func goal() -> Dictionary:
 		if tale!="": return {"id":"saga"+str(Saga.chapter(c))+str(Saga.embers(c)),"text":tale,"story":true}
 		return {}
 	var busy: Array=t.projects.map(func(q):return q.kind)
+	if c.world.get("farmstead",false)==true and t.level("House")==0 and not "House" in busy:
+		if Estate.st(c).earned<10:
+			return {"id":"farmstead","text":"Harvest and sell your first crops","tab":"Farm","have":mini(Estate.st(c).earned,10),"need":10,"step":true}
+		if t.wood<14: return {"id":"wood","text":"Gather wood for your cottage","have":t.wood,"need":14,"at":map.GATHER.wood,"tall":196}
+		if t.stone<6: return {"id":"stone","text":"Gather stone for your cottage","have":t.stone,"need":6,"at":map.GATHER.stone,"tall":118}
+		if t.gold<10: return {"id":"farmstead_sale","text":"Sell more produce for your cottage","tab":"Farm","have":t.gold,"need":10,"step":true}
+		return {"id":"house","text":"Build your first cottage","tab":"Build","build":"House","step":true}
 	if t.level("House")==0 and not "House" in busy:
 		if c.player.gathered==0: return {"id":"wood","text":"Tap the big tree","at":map.GATHER.wood,"tall":120,"tap":true}
 		if t.wood<14: return {"id":"wood","text":"Chop wood","have":t.wood,"need":14,"at":map.GATHER.wood,"tall":196}
@@ -1716,8 +1748,8 @@ func talk_ui(person:Dictionary, options:Array, top:bool):
 	spoken_time=-0.28 if top and options.size()>3 else 0.0
 	var all:=options.duplicate()
 	if top:
-		all.append(["Here, this is for you. (10 gold)","gift",""])
-		all.append(["Tell me about yourself.","record",""])
+		all.append(["Gift (10 gold)","gift",""])
+		all.append(["Citizen profile","record",""])
 		all.append(["Goodbye.","bye",""])
 	else:
 		all.append(["Let's talk about something else.","hub",""])
@@ -1741,6 +1773,7 @@ func talk_ui(person:Dictionary, options:Array, top:bool):
 		tween.tween_property(b,"modulate:a",1.0,0.14)
 		b.position.y=y+26
 		tween.parallel().tween_property(b,"position:y",y,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	trace_controls.call_deferred(page,ui)
 
 func place_bubble(dt:float):
 	if index>=game.stage.town.folk.size():

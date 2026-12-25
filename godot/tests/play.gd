@@ -335,7 +335,7 @@ func start():
 		quit(1)
 		return
 	var c=w.c
-	expect(c.slot==0 and c.town.people.is_empty() and c.town.gold==0,"Empty valley ready")
+	expect(c.slot==0 and c.town.people.is_empty() and c.town.gold==0 and c.town.level("Farm")==1 and c.title()=="Peasant","Peasant farm ready")
 	expect(w.book.page=="Tale" and not w.stage.tale.is_empty(),"The story opens")
 	var hour: int=c.town.hour
 	await create_timer(0.6).timeout
@@ -345,34 +345,34 @@ func start():
 	expect(w.stage.tale.n==2,"Or it turns by itself")
 	await press("Skip")
 	await create_timer(3.4).timeout
-	expect(w.stage.tale.is_empty() and w.book.page=="" and c.town.hour==hour,"Skipped into the valley, and no time was lost")
+	expect(w.stage.tale.is_empty() and w.book.page=="" and c.town.hour==hour,"Skipped into the farm, and no time was lost")
 	await create_timer(1.5).timeout
-	expect(not w.book.menu_buttons.has("Build") and not w.book.menu_buttons.has("Kingdom") and w.book.goal().id=="wood","An empty screen and one thing to do")
-	for what in ["wood","wood","wood","stone","food","food","food"]:
-		var had: int=c.player.gathered
-		await touch_map(w.stage.town.GATHER[what]-Vector2(0,56))
-		for i in 110:
-			if c.player.gathered>had:
-				break
-			await create_timer(0.1).timeout
-		expect(c.player.gathered==had+1,"Gathered "+what)
-	expect(w.book.menu_buttons.has("Build") and w.book.goal().id=="house" and w.book.wanted==w.book.menu_buttons.Build,"Now there is something to build")
-	await tap(8,92)
-	expect(w.book.page=="Build" and is_instance_valid(w.book.wanted),"The right row is marked")
-	await press("Build  •  14w 6s")
-	expect(w.book.page=="Site" and w.book.kind=="House","House comes first")
+	expect(w.book.menu_buttons.has("Farm") and not w.book.menu_buttons.has("Kingdom") and w.book.goal().id=="farmstead","Farm first, kingdom later")
+	await press("Farm")
+	expect(w.book.page=="Fields","Manage starter crops")
+	await press("Harvest ripe crops")
+	expect(c.Estate.has(c,"wheat")>0,"Peasant harvested wheat by hand")
+	await press("Sell produce")
+	expect(w.book.page=="Goods","Take crops to market")
+	await press("Sell all wheat")
+	expect(c.town.gold>=10 and c.Estate.st(c).earned>=10,"Earned first cottage budget")
+	await press("Back")
+	await press("Build")
+	expect(w.book.page=="Build","The builders")
+	await press("Build  •  10 gold")
+	expect(w.book.page=="Site" and w.book.kind=="House","Cottage follows earned income")
 	await press("Begin construction")
 	expect(c.town.projects.size()==1,"The first roof")
-	for i in 14:
-		c.advance()
+	for i in 14: c.advance()
 	expect(c.town.people.size()>=2,"Settlers came by themselves")
 	c.town.wood+=60
 	c.town.stone+=60
 	c.town.food+=60
+	c.town.gold+=40
 	c.town.construct("Farm")
-	for i in 14:
-		c.advance()
+	for i in 14: c.advance()
 	expect(not c.town.bare and c.town.people.size()==6,"A village")
+	c.world["village_autonomy"]=false # existing manual-control journey; council has its own suite
 	await create_timer(0.3).timeout
 	for title in ["Build","World","Kingdom","Map","Clock"]: expect(w.book.menu_buttons.has(title),title+" has its place")
 	await press("Kingdom")
@@ -412,14 +412,16 @@ func start():
 	await create_timer(1.5).timeout
 	expect(w.book.page=="Audience","Talking")
 	var trust: int=c.town.people[0].trust
-	await press("How are you, really?")
+	var topics: Array=w.book.Talk.hub(c.town.people[0],c)
+	expect(not topics.is_empty() and topics[0][1]!="love:hub","A relevant topic is offered")
+	await press(topics[0][0])
 	await create_timer(0.4).timeout
-	expect(w.book.menu_buttons.size()==4,"Three answers and a way out")
+	expect(w.book.menu_buttons.size()==3,"Two tailored answers and a way out")
 	for title in w.book.menu_buttons.keys():
 		if title!="Let's talk about something else.":
 			await press(title)
 			break
-	expect(c.town.people[0].trust!=trust and "mood" in c.town.people[0].talked,"Words had an effect")
+	expect(topics[0][1] in c.town.people[0].talked,"Words had an effect")
 	await press("Goodbye.")
 	expect(w.book.page=="","Conversation over")
 	var had_: int=c.player.gathered

@@ -301,11 +301,16 @@ static func people(b):
 	if t.people.is_empty():
 		opening(b,"Grasslands",[[b.art.ruler(c),0.45,0.8],[b.art.dog("Idle",1.0),0.56,0.46,-1]],"Population: you, and a dog","Build a house and keep some food about. Somebody will see the smoke.",0.55)
 		return
-	opening(b,"Grasslands",[[pic(b,"hHouse"),0.12,1.0,0,14],[pic(b,"f35"),0.28,0.62],[pic(b,"f6"),0.40,0.74],[pic(b,"f34"),0.50,0.52],[pic(b,"f4"),0.60,0.70,-1],[pic(b,"f10"),0.72,0.72,-1],[pic(b,"hHouse"),0.89,1.0,0,14]],
-		"%d people live here"%t.people.size(),pick(t.day,["Half of them are related. The other half are pretending.","At any moment, somebody is talking about you.","Nobody is in charge of the goose."]),0.55)
+	b.heading("%d residents"%t.people.size())
+	var council_on: bool=c.VillageAI.enabled(c)
+	b.button(b.rows,"Village autonomy: "+("On" if council_on else "Off"),func():
+		c.world["village_autonomy"]=not council_on
+		b.game.store_game()
+		b.refresh(),TEAL)
+	b.prose(str(c.world.get("village_decision","Citizens choose needed jobs and invest surplus resources after the village is founded.")))
 	var g:=Pages.grid(b,3)
-	var most: int=b.get_meta("folk",36)
-	for i in mini(t.people.size(),most):
+	var page_: int=clampi(int(b.get_meta("folk_page",0)),0,maxi(0,ceili(t.people.size()/6.0)-1))
+	for i in range(page_*6,mini(t.people.size(),page_*6+6)):
 		var p: Dictionary=t.people[i]
 		var k:=Pages.card(b,g,p.name,Vector2(300,96),func():
 			b.index=i
@@ -316,10 +321,16 @@ static func people(b):
 			l.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 			l.clip_text=true
 		Pages.put(b,Pages.pic(b,k,"happy" if p.happiness>=66 else ("fine" if p.happiness>=33 else "sad"),0),256,30,36,36)
-	if t.people.size()>most:
-		b.button(b.rows,"Show more people",func():
-			b.set_meta("folk",most+36)
-			b.refresh(),TEAL)
+	var nav=b.line()
+	var prev: Button=b.button(nav,"Previous people",func():
+		b.set_meta("folk_page",maxi(0,page_-1))
+		b.refresh(),TEAL,-1,0,50)
+	prev.disabled=page_==0
+	b.label(nav,"Page %d / %d"%[page_+1,maxi(1,ceili(t.people.size()/6.0))],21,INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var next: Button=b.button(nav,"Next people",func():
+		b.set_meta("folk_page",page_+1)
+		b.refresh(),TEAL,-1,0,50)
+	next.disabled=(page_+1)*6>=t.people.size()
 
 ## ---- the neighbors
 
