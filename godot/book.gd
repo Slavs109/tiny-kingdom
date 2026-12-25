@@ -422,7 +422,7 @@ func show_page(to:String, redraw:=false):
 func trace_controls(expected:String,screen:Control):
 	await get_tree().create_timer(0.45).timeout
 	if not is_instance_valid(screen) or ui!=screen or page!=expected: return
-	var keys: Array=["Harvest ripe crops","Water fields","Sell produce","Sell all wheat","Back","Build  •  10 gold","Begin construction","Court","People","Mara","Go and talk","Goodbye.","Previous","Next"]
+	var keys: Array=["Harvest ripe crops","Water fields","Sell produce","Sell all wheat","Back","Build  •  10 gold","Begin construction","Court","Townfolk","Mara","Go and talk","Goodbye.","Previous","Next"]
 	for key in keys:
 		trace_point(key,key)
 	if expected=="Audience":

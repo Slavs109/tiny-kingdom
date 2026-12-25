@@ -156,7 +156,7 @@ step fetch 400 475 'TK_DANTE bond='; sleep 5; drawn compact-fetch
 sleep 25
 step kingdom2 484 670 'TK_PAGE Kingdom'
 step court 951 270 'TK_PAGE Court'
-named People Court 'TK_PAGE People'
+named Townfolk Court 'TK_PAGE People'
 named Mara People 'TK_PAGE Record'
 named 'Go and talk' Record 'TK_PAGE Audience'; sleep 6; drawn compact-talk
 named topic Audience 'TK_TALK [a-z]+ '; sleep 3; drawn compact-choices

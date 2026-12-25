@@ -380,6 +380,15 @@ func start():
 	for door in {"Market":"Market","Company":"Company","Court":"Court","Journal":"Journal","You":"Ruler"}:
 		await press(door)
 		expect(w.book.page=={"You":"Ruler"}.get(door,door),"Through the door: "+door)
+		if door=="Court":
+			expect(w.book.menu_buttons.has("Townfolk"),"Real Townfolk card registered")
+			await press("Townfolk")
+			expect(w.book.page=="People" and w.book.menu_buttons.has("Mara"),"Townfolk page and named resident reached")
+			await press("Mara")
+			expect(w.book.page=="Record" and w.book.menu_buttons.has("Go and talk"),"Resident profile and conversation action")
+			await press("Back")
+			await press("Back")
+			expect(w.book.page=="Court","Return from Townfolk")
 		await press("Back")
 		expect(w.book.page=="Kingdom","And back from "+door)
 	await press("Back")
