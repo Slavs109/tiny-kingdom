@@ -1,8 +1,8 @@
 extends RefCounted
 ## A hero alone with something large. The same thumbs as the ruler, but every trade fights its own way.
 ## manner: what the strike is; tempo: length of a stroke; hit; guard: harm taken off; parry: how long a perfect block lasts; roll: rest after a dodge
-const FORM={"Warrior":["blade",1.0,1.1,2,0.22,0.9,"Honest three-blow combinations."],"Knight":["blade",1.05,1.0,4,0.36,0.9,"The shield is the weapon. Perfect blocks come easily."],"Paladin":["blade",1.08,1.0,3,0.28,0.9,"A perfect block gives back some health."],
-	"Berserker":["blade",0.86,1.25,0,0.18,0.9,"Hits harder the more it hurts."],"Rogue":["blade",0.70,0.85,0,0.22,0.55,"Quick knives. Rolls almost without rest."],"Ranger":["arrow",0.95,0.95,1,0.22,0.75,"Shoots. Stay far away and keep moving."],
+const FORM={"Warrior":["blade",1.0,1.1,2,0.22,0.9,"Honest three-blow combinations."],"Knight":["blade",1.05,1.0,4,0.36,0.9,"The shield is the weapon. Block always parries."],"Paladin":["blade",1.08,1.0,3,0.28,0.9,"A perfect block gives back some health."],
+	"Berserker":["blade",0.86,1.25,0,0.18,0.9,"Hits harder the more it hurts."],"Rogue":["blade",0.70,0.85,0,0.22,0.55,"Quick knives. Can dodge every round."],"Ranger":["arrow",0.95,0.95,1,0.22,0.75,"Shoots from a safe distance."],
 	"Mage":["spark",1.05,1.1,0,0.22,0.9,"Throws sparks from across the room."],"Cleric":["spark",1.0,0.8,2,0.26,0.9,"Holy light, and a steady supply of bandages."],"Alchemist":["spark",1.1,1.0,1,0.22,0.9,"Throws bottles. Every third one burns."],
 	"Druid":["spark",1.0,0.85,1,0.22,0.9,"Throws thorns, and the ground helps."],"Necromancer":["spark",1.05,1.0,0,0.22,0.9,"Each bolt borrows a little life."],"Summoner":["spark",1.05,0.8,0,0.22,0.9,"Never fights quite alone."],"Bard":["blade",0.9,0.85,1,0.24,0.8,"Every hit is a verse. Fury fills twice as fast."]}
 ## What a skill does, by hand: [kind, how much]. Everything costs 10 mana.
@@ -108,7 +108,7 @@ static func perform(b, c, skill:String) -> bool:
 		"fire","shot","stars":
 			for i in (3 if what=="stars" else 1):
 				var from: Vector2=me.at+Vector2(way.x*(30-i*50),-44-i*34)
-				b.missiles.append({"from":from,"to":foe.id,"damage":roundi(n+power*0.5),"magic":what!="shot","start":from,"by":me.id,"star":what=="stars"})
+				b.missiles.append({"from":from,"to":foe.id,"damage":roundi(n+power*0.5),"magic":what!="shot","start":from,"by":me.id,"star":what=="stars","element":"fire" if what=="fire" else ""})
 			if what=="fire": foe.burn=3
 		"frost","hold":
 			daze(b,foe,2.0 if what=="frost" else n)

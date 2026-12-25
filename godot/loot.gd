@@ -7,12 +7,12 @@ const WEAPONS={"Briar club":["thorn",7,"Every blow leaves thorns that keep on hu
 	"Frostbite":["frost",9,"Every third blow freezes them where they stand.","Freezes"],"Cinderfang":["flame",10,"Sets things on fire. Mostly the right things.","Burns"],
 	"Moonblade":["moon",11,"Quick as a wink, and each hit gives you a little life.","Quick, heals"],"Twin axe":["waraxe",13,"Wide swings that throw everyone back.","Wide, heavy"],
 	"Thunder hammer":["storm",14,"The third blow calls lightning on everybody near.","Lightning"],"Oathkeeper":["royal",16,"Royal fury fills twice as fast in its company.","Double fury"]}
-const CHARMS={"Green leaf":["leaf","Mends 3 health every few seconds in a fight."],"Little sun":["sun","You start every fight half furious."],"Watchful eye":["eye","Perfect blocks are easier to time."],
+const CHARMS={"Green leaf":["leaf","Mends 3 health every three rounds in a fight."],"Little sun":["sun","You start every fight half furious."],"Watchful eye":["eye","Block parries every round."],
 	"Stout heart":["heart","+30 health in every fight."],"Wolf tooth":["tooth","+8 attack while you are below half health."],"Rain drop":["drop","Starfall costs half the mana."],
 	"Lucky ring":["ring","Half as much gold again from every win."],"Dinner bell":["bell","Pets are ready again twice as fast."]}
 ## key: [name, what it does, what goes in]
 const POTIONS={"heal":["Rose tonic","+60 health","Tastes like a garden that likes you.",{"herbs":2,"water":3}],"fury":["Hot pepper brew","Fills royal fury","Drink, then keep away from curtains.",{"herbs":2,"coal":2}],
-	"stone":["Stoneskin","Two thirds less harm for 10 seconds","Chew. It is not really a drink.",{"herbs":1,"ore":4}],"swift":["Swift mint","Faster feet for 12 seconds","Your boots will ask questions.",{"herbs":2,"leather":2}],
+	"stone":["Stoneskin","Two thirds less harm for 10 rounds","Chew. It is not really a drink.",{"herbs":1,"ore":4}],"swift":["Swift mint","Dodge each round for 12 rounds","Your boots will ask questions.",{"herbs":2,"leather":2}],
 	"fire":["Fire flask","Burns every enemy","Not for drinking. We said that twice.",{"coal":3,"herbs":1}],"luck":["Fortune cordial","Double gold from this fight","Fizzes when somebody lies.",{"gems":1,"herbs":3}]}
 const PICS=["frost","flame","storm","waraxe","moon","spear","royal","thorn","leaf","sun","eye","heart","tooth","drop","ring","bell","heal","fury","stone","swift","fire","luck","chest","open"]
 const WORN:=2
@@ -135,6 +135,7 @@ static func strike(b, c, f:Dictionary, foe:Dictionary, style:String):
 			foe.burn=3
 			if c.player.gear[0]=="Cinderfang": b.events.append(["fire",foe.at])
 		"Frostbite":
+			if foe.art in [19,22]: b.wound(foe,b.elemental(c,foe,8,"frost"))
 			if last and foe.hp>0:
 				foe["stun"]=maxf(foe.get("stun",0.0),1.5 if foe.role!="boss" else 0.6)
 				b.drop(foe)
@@ -147,7 +148,7 @@ static func strike(b, c, f:Dictionary, foe:Dictionary, style:String):
 				for other in b.fighters:
 					if other.side==1 and other.hp>0 and other.id!=foe.id and other.at.distance_to(foe.at)<260:
 						b.events.append(["bolt",other.at])
-						b.wound(other,14)
+						b.wound(other,b.elemental(c,other,14,"lightning"))
 				b.events.append(["bolt",foe.at])
 
 static func valid(s) -> bool:

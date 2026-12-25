@@ -82,7 +82,7 @@ func begin(c, mission:String, rival:int=-1):
 	kind=mission
 	enemy_realm=rival
 	result=""
-	time=0
+	time=0.8 # Place both formations on screen before the first choice.
 	roll=0
 	cooldown=0
 	order="Advance"
@@ -227,7 +227,7 @@ func single(c, who:int):
 	var tall:=1.0+0.08*clampi(int(h.level)-1,0,20)
 	var queenly: bool=c.combat.enemy=="Young dragon"
 	var art: int=Champion.ART[c.combat.enemy]
-	spawn(1,c.combat.enemy,art,roundi(m[0]*2.3*tall*[0.75,1.0,1.3][trial]),roundi((5+m[1]*0.8)*(1.0+(tall-1.0)*0.5)*[0.6,1.0,1.25][trial]),245 if queenly else (190 if art==22 else 74),65 if queenly else 104,"boss" if queenly else "foe")
+	spawn(1,c.combat.enemy,art,roundi(m[0]*1.35*tall*[0.75,1.0,1.3][trial]),roundi((4+m[1]*0.66)*(1.0+(tall-1.0)*0.5)*[0.6,1.0,1.25][trial]),245 if queenly else (190 if art==22 else 74),65 if queenly else 104,"boss" if queenly else "foe")
 	fighters.back().at=Vector2(900,520)
 	morale=80
 	tune(c)
@@ -277,6 +277,11 @@ func turn() -> Dictionary:
 		if missiles or fighters.any(func(f):return f.has("blow") or f.has("ending")):
 			lead.rounds.phase="Legacy"
 			for f in fighters: f["acted"]=true
+		lead.rounds.target=quarry
+	elif lead.rounds.has("pet_wait"):
+		pet_wait=lead.rounds.pet_wait
+		ward=lead.rounds.ward
+		sip=lead.rounds.sip
 	return lead.rounds
 
 func choosing() -> bool:
@@ -328,7 +333,7 @@ func execute(c, action:String) -> bool:
 			events.append(["cast",fighters[0].at])
 		"Dodge":
 			if roll>0: return false
-			roll=2.0
+			roll=1.0 if fighters[0].get("swift",0)>0 or (kind=="Duel" and Champion.form(self,c)[5]<0.60) else 2.0
 			events.append(["dust",fighters[0].at])
 			sound="step"
 		"Guard":
@@ -521,10 +526,6 @@ func next_round(c):
 func step(c, dt:float):
 	if not active: return
 	var r:=turn()
-	if r.has("pet_wait"):
-		pet_wait=r.pet_wait
-		ward=r.ward
-		sip=r.sip
 	if choosing():
 		if not r.auto: return
 		if not command(c,"Strike"): return
@@ -570,7 +571,7 @@ func step(c, dt:float):
 		events.append(["cast",fighters.back().at])
 	for code in summons:
 		spawn(0,"Familiar",code,35,8,64,128,"summon")
-	fly(dt)
+	fly(c,dt)
 	# The last one is given time to fall before anybody cheers.
 	var lost: bool=alive[0]==0 or fighters[0].hp<=0 or morale<=0
 	if lost or alive[1]==0:
@@ -586,7 +587,7 @@ func step(c, dt:float):
 		else:
 			next_round(c)
 
-func fly(dt:float):
+func fly(c, dt:float):
 	for i in range(missiles.size()-1,-1,-1):
 		var m: Dictionary=missiles[i]
 		var gone:=true
@@ -600,6 +601,7 @@ func fly(dt:float):
 					var way:=Vector2(signf(end.x-m.get("start",m.from-Vector2(1 if foe.side else -1,0)).x),0)
 					if foe.hp>0:
 						events.append(["splash",end,m.magic,m.get("star",false)])
+					if m.has("element"): m.damage=elemental(c,foe,m.damage,m.element)
 					if foe.role=="ruler" and foe.hp>0:
 						var shooter=null
 						for f in fighters:
@@ -625,7 +627,7 @@ func nearest(f:Dictionary) -> Dictionary:
 			continue
 		var d: float=f.at.distance_to(e.at)
 		if e.id==f.get("aim",-1): d-=44          # nobody changes his mind for a step's difference
-		if f.role=="ruler" and e.id==quarry: d-=900
+		if f.role=="ruler" and e.id==quarry: return e
 		if d<best:
 			best=d
 			near=e
@@ -656,7 +658,7 @@ func think(c, f:Dictionary, dt:float, summons:Array) -> Vector2:
 	f["acted"]=true
 	f["vel"]=Vector2.ZERO
 	if f.burn>0:
-		wound(f,5)
+		wound(f,elemental(c,f,5,"fire"))
 		f.burn-=1
 		if f.hp==0: return Vector2.ZERO
 	if f.role=="ruler":
@@ -696,6 +698,18 @@ func swing_out(c, f:Dictionary):
 	sound="swish"
 
 ## What the ruler's arm is worth right now.
+func elemental(c, foe:Dictionary, power:int, element:String) -> int:
+	var wet: bool=c.town.weather in ["Rain","Thunder"]
+	if element=="fire":
+		if foe.art==19: return 0
+		if foe.art in [16,17]: power+=ceili(power*0.5)
+		if wet: power=maxi(1,power/2)
+	elif element=="frost" and foe.art in [19,22]:
+		power+=ceili(power*0.5)
+	elif element=="lightning" and wet:
+		power+=ceili(power*0.5)
+	return power
+
 func might(c, f:Dictionary) -> int:
 	var power: int=f.hit
 	if kind=="Duel":
@@ -829,12 +843,12 @@ func hero_skill(c, f:Dictionary, near:Dictionary, summons:Array, power:int) -> i
 	var h: Dictionary=c.heroes.roster[f.index]
 	if h["class"] in ["Cleric","Druid","Paladin"] and h.mana>=10 and fighters[0].hp<85 and fighters[0].hp>0:
 		h.mana-=10
-		fighters[0].hp+=18
+		fighters[0].hp=mini(fighters[0].max,fighters[0].hp+18)
 		events.append(["heal",fighters[0].at])
-	if h.mana>=10 and not h.skills.is_empty() and f.get("spell",0)<=time:
-		f.spell=time+5
+	if h.mana>=10 and not h.skills.is_empty() and f.get("spell_round",0)<=turn().number:
+		f.spell_round=turn().number+3
 		h.mana-=10
-		events.append(["shout",f.at,h.skills[int(time)%h.skills.size()]])
+		events.append(["shout",f.at,h.skills[(turn().number-1)%h.skills.size()]])
 		match h["class"]:
 			"Mage","Alchemist":
 				near.burn=3
@@ -864,7 +878,7 @@ func hero_skill(c, f:Dictionary, near:Dictionary, summons:Array, power:int) -> i
 				events.append(["heal",f.at])
 			"Bard":
 				morale=mini(100,morale+12)
-				near.delay+=1
+				near["stun"]=maxf(near.get("stun",0.0),1.0)
 				events.append(["cheer",f.at])
 	if h.get("enchantment","")=="Flame":
 		near.burn=2
@@ -907,7 +921,7 @@ func land(c, f:Dictionary):
 		elif way==Vector2.ZERO or f.at.distance_to(foe.at)<f.reach+44:      # still there? Then it lands.
 			if foe.role=="ruler": reach_ruler(foe,f,blow[1],way,f.get("style","")=="cleave")
 			else:
-				wound(foe,blow[1],way,f.name in ["Cavalry","Knights"] and int(time*2)%3==0)
+				wound(foe,blow[1],way,f.name in ["Cavalry","Knights"] and turn().number%3==0)
 				if f.role=="ruler" and kind!="Duel": Loot.strike(self,c,f,foe,f.get("style",""))
 		else:
 			events.append(["miss",foe.at])

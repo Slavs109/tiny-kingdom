@@ -59,12 +59,12 @@ func _init():
 	for tick in 300:
 		if c.battle.choosing(): break
 		c.battle.step(c,1.0/30)
-	c.battle.sip=0
+	c.battle.turn().sip=0
 	check(c.battle.command(c,"Potion fury") and c.battle.fighters[0].fury==100,"Pepper brew")
 	for tick in 300:
 		if c.battle.choosing(): break
 		c.battle.step(c,1.0/30)
-	c.battle.sip=0
+	c.battle.turn().sip=0
 	var before: int=c.battle.fighters.filter(func(f):return f.side==1)[0].hp
 	check(c.battle.command(c,"Potion fire") and c.battle.fighters.filter(func(f):return f.side==1)[0].hp<before,"Fire flask")
 	check(not c.battle.command(c,"Potion nothing"),"No such potion")
