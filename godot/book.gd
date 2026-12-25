@@ -831,12 +831,19 @@ func battle_hud():
 
 ## What this hero can do, in round buttons over the strike.
 var arts:={}
+var skill_page:=0
 func skills(h:Dictionary):
 	var all:=Champion.moves(h)
 	var spots:=[Vector2(-52,316),Vector2(-168,336),Vector2(-52,196),Vector2(-168,216)]
-	for i in mini(4,all.size()):
+	var pages:=maxi(1,ceili(all.size()/4.0))
+	skill_page=skill_page%pages
+	if pages>1:
+		bar("Skills %d/%d"%[skill_page+1,pages],func():
+			skill_page=(skill_page+1)%pages
+			refresh(),24,540,210,64)
+	for i in mini(4,all.size()-4*skill_page):
 		var at: Vector2=Vector2(game.pad_at("strike").x,0)+spots[i]
-		var skill: String=all[i]
+		var skill: String=all[4*skill_page+i]
 		var b_: Button=bar("Skill "+skill,order.bind("Skill "+skill),at.x,at.y,98,98,Scrolls.pic(self,Scrolls.SKILL_PIC.get(skill,"tstar")),Color("5a3f92"))
 		for state in ["normal","pressed","hover","disabled"]: b_.add_theme_stylebox_override(state,leather(Color("5a3f92") if state!="disabled" else Color(0.25,0.2,0.3,0.7),GOLD,49,4))
 		b_.text=""
@@ -2000,6 +2007,7 @@ func journey(i):
 ## A hero goes out alone.
 func duel(monster:String, who:int) -> bool:
 	if not c.combat.ready(who,c.heroes) or c.battle.active: return false
+	skill_page=0
 	c.combat.enemy=monster
 	game.stage.passage(func():
 		c.battle.begin(c,"Duel",who)

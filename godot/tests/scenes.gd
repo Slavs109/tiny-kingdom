@@ -73,7 +73,7 @@ func start():
 	for i in 50: await process_frame
 	await snap("duel")
 	c.battle.fighters.back().hp=1
-	c.battle.wound(c.battle.fighters.back(),5)
+	check(c.battle.command(c,"Strike"),"Commit the duel strike")
 	for i in 400:
 		await process_frame
 		if not c.battle.active: break
