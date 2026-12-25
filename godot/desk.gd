@@ -135,6 +135,7 @@ static func settings(b):
 			Scrolls.tile(b,g,b.TRIALS[i][0],["mheart","mguard","mmight"][i],b.TRIALS[i][1],func():
 				c.world["trial"]=i
 				b.refresh(),Vector2(300,112),Scrolls.MOSS if on else Scrolls.CREAM)
+	event_packs(b)
 	b.link("Credits and licenses","Credits",8)
 
 static func switch(b, g:Control, title:String, icon:String, state:String, words:String, what:Callable):
@@ -187,3 +188,29 @@ static func citizen(b):
 	if p.memories:
 		b.heading("What they remember")
 		for memory in p.memories: Scrolls.strip(b,Scrolls.omen(memory) if Scrolls.omen(memory)!="" else "mdeed",p.name.split(" ")[0]+" "+memory)
+
+static func event_packs(b):
+	var c=b.c
+	if not c or c.world.mode!="Sandbox" or not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD): return
+	b.heading("Sandbox event packs")
+	b.prose("%d custom events. Copy a template, edit the JSON offline and paste it to replace this kingdom’s pack."%c.director.custom.size())
+	b.button(b.rows,"Copy current pack or example",func():
+		DisplayServer.clipboard_set(c.world.get("events_json",JSON.stringify({"version":1,"events":[{"tone":"calm","story":"A miller offers to teach the village.","choices":[{"label":"Hold a class","effects":{"gold":-5,"happiness":4},"result":"The first loaf goes to the teacher."},{"label":"Wait","effects":{},"result":"The miller heads home."}]}]})))
+		b.toast("Event pack copied."))
+	if c.director.pending:
+		b.prose("Resolve the current crisis before changing packs.")
+		return
+	b.button(b.rows,"Import from clipboard",func():
+		var source:=DisplayServer.clipboard_get()
+		var cards:Array=c.director.parse_pack(source)
+		if not cards:
+			b.toast("Invalid pack. Existing events kept.")
+			return
+		c.world["events_json"]=source
+		c.director.custom=cards
+		b.refresh())
+	if c.director.custom:
+		b.button(b.rows,"Remove custom events",func():
+			c.world.erase("events_json")
+			c.director.custom=[]
+			b.refresh())

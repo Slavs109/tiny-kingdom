@@ -208,6 +208,8 @@ func restore(slot:int, catch_up:=true):
 			continue
 		var c=Campaign.new()
 		c.world=d.world
+		if c.world.mode=="Sandbox" and c.world.get("events_json") is String:
+			c.director.custom=c.director.parse_pack(c.world.events_json)
 		c.player=d.player
 		for group in FIELDS:
 			for key in FIELDS[group].split(" "):

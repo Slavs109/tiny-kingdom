@@ -50,7 +50,7 @@ func _init():
 
 ## The full story behind the current event. Saves keep only its first line.
 func card() -> Array:
-	for q in CARDS:
+	for q in CARDS+custom:
 		if q[1]==event:
 			return q
 	return CARDS[0]
@@ -64,7 +64,7 @@ func choose(town) -> Array:
 		return CARDS[0]
 	var weights: Dictionary=NARRATORS.get(mode,NARRATORS.Chronicler)[2]
 	var pool: Array=[]
-	for q in CARDS:
+	for q in CARDS+custom:
 		if weights.has(q[0]) and fits(q,town) and not q[2].has("short") and q[1]!=event:
 			for i in weights[q[0]]:
 				pool.append(q)
@@ -120,4 +120,45 @@ func resolve(action: String,town,court,player=null) -> bool:
 	town.record(answer[2])
 	pending=false
 	event="No active crisis."
+	return true
+
+## Sandbox packs contain plain text and bounded resource changes only.
+var custom:Array=[]
+
+func parse_pack(source:String) -> Array:
+	if source.length()>32768: return []
+	var data=JSON.parse_string(source)
+	if not data is Dictionary or data.get("version")!=1 or not data.get("events") is Array: return []
+	if data.events.size()>24: return []
+	var used:={}
+	for q in CARDS: used[q[1]]=true
+	var result:=[]
+	for entry in data.events:
+		if not entry is Dictionary or entry.get("tone") not in ["hard","dark","court","calm","funny"]: return []
+		if not clean(entry.get("story"),140) or used.has(entry.story): return []
+		used[entry.story]=true
+		if not entry.get("choices") is Array or entry.choices.size()!=2: return []
+		var card_data:=[entry.tone,entry.story,{},{}]
+		var free:=false
+		for option in entry.choices:
+			if not option is Dictionary or not clean(option.get("label"),24) or not clean(option.get("result"),120): return []
+			if not option.get("effects") is Dictionary or option.effects.size()>4: return []
+			var changes:={}
+			var costs:=false
+			for key in option.effects:
+				if key not in ["gold","food","wood","stone","herbs","happiness","loyalty","health","legitimacy","bond"]: return []
+				var n=option.effects[key]
+				if typeof(n) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(n) or absf(n)>30 or int(n)!=n: return []
+				if n<0 and key in ["gold","food","wood","stone","herbs"]: costs=true
+				changes[key]=int(n)
+			if not costs: free=true
+			card_data.append([option.label,changes,option.result])
+		if not free or card_data[4][0]==card_data[5][0]: return []
+		result.append(card_data)
+	return result
+
+static func clean(value, limit:int) -> bool:
+	if not value is String or value.strip_edges()=="" or value.length()>limit: return false
+	for i in value.length():
+		if value.unicode_at(i)<32 or value[i] in ["[","]"]: return false
 	return true
