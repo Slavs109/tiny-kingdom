@@ -265,7 +265,7 @@ func back():
 		"People":"Court","Record":"People","Diplomacy":"Court","Realm":"Diplomacy","Family":"Court","Chronicle":"Journal",
 		"Quests":"Journal","Saga":"Journal","Decrees":"Court","Gear":"Ruler","Skills":"Ruler","Credits":"Settings",
 		"Settings":"Pause" if c else "Start","Saves":"Pause" if c else "Start","Create":"Start",
-		"Romance":"Kingdom","Animal":"Herd","Crop":"Fields","Stats":"Ruler","Deeds":"Board","Works":"Kingdom","Satchel":"Ruler","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves"}
+		"Romance":"Kingdom","Animal":"Herd","Crop":"Fields","Stats":"Ruler","Deeds":"Board","Works":"Kingdom","Satchel":"Ruler","Guide":"Pause","Import":"Start","Leave":"Pause","Replace":"Saves","New Game Plus":"Pause"}
 	if page=="Tale":
 		game.end_tale()
 		return
@@ -1323,11 +1323,18 @@ func populate():
 		return
 	match page:
 		"Create": create()
+		"New Game Plus": legacy_page()
 		"Pause":
 			Scrolls.opening(self,c.world.regions[c.world.place].biome,[[art.ruler(c),0.42,0.8],[art.dog("Sleeping",1.0),0.55,0.44]],"Everybody hold still","Day %d. The goose is the only one still moving."%(c.town.day+1),0.55)
 			if not c.battle.active:
 				button(rows,"Save now",func():game.store_game(true),TEAL,8)
 				pair({"Saved games":"Saves","How to play":"Guide"})
+				if Saga.st(c).ending!="":
+					button(rows,"New Game Plus",func():
+						successor=-1
+						bequest=""
+						challenge=1
+						show_page("New Game Plus"))
 			link("Settings","Settings",10)
 			link("Return to title","Leave",9,RED)
 		"Leave":
@@ -2077,3 +2084,36 @@ func outfit():
 	c.town.stock.leather-=4
 	c.world.armory=rank+1
 	return true
+
+var successor:=-1
+var bequest:=""
+var challenge:=1
+
+func legacy_page():
+	if free_slot()<0 or c.protected:
+		prose("Save your reign and make room for a second kingdom first.")
+		link("Saved games","Saves",8)
+		return
+	prose("A new map and a fresh story. Your old kingdom stays playable.")
+	var dynasty:Dictionary=c.court.state
+	var who:String=dynasty.name if successor<0 else dynasty.heirs[successor].name
+	button(rows,"Founder   •   "+who,func():
+		successor+=1
+		if successor>=dynasty.heirs.size(): successor=-1
+		refresh())
+	var choices:=[""]
+	for item in c.player.items:
+		if item in Loot.WEAPONS: choices.append(item)
+	button(rows,"Heirloom   •   "+("None" if bequest=="" else bequest),func():
+		bequest=choices[(choices.find(bequest)+1)%choices.size()]
+		refresh())
+	button(rows,"Challenge   •   "+TRIALS[challenge][0],func():
+		challenge=(challenge+1)%3
+		refresh())
+	button(rows,"Found kingdom in slot %d"%(free_slot()+1),func():
+		var fresh=game.Campaign.new()
+		if not Saga.next_reign(c,fresh,successor,bequest,challenge): return
+		fresh.world.tutor=game.tutorial
+		if not game.store_game(): return
+		if game.archive.save(fresh,free_slot()): game.enter(fresh)
+		else: toast(game.archive.message),RED)

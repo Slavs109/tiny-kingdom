@@ -278,3 +278,23 @@ static func valid(s) -> bool:
 	for l in s.get("learned",[]):
 		if not LESSONS.has(l): return false
 	return true
+
+## Start a separate timeline. Never share live state with the finished save.
+static func next_reign(old, fresh, heir:int, weapon:String, trial:int) -> bool:
+	if st(old).ending not in ["break","share","wear"] or old.battle.active or old.combat.active: return false
+	if fresh==old or fresh.slot!=-1 or trial not in range(3): return false
+	var house:Dictionary=old.court.state
+	if heir< -1 or heir>=house.heirs.size(): return false
+	if weapon!="" and (not weapon in old.player.items or not weapon in preload("res://loot.gd").WEAPONS): return false
+	var ruler:Dictionary=house if heir==-1 else house.heirs[heir]
+	fresh.start(int(old.world.seed)+1,"Kingdom",ruler.name,ruler.portrait)
+	fresh.world["trial"]=trial
+	fresh.court.state.house=house.house
+	fresh.court.state.trait=ruler.trait
+	fresh.court.state.generation=house.generation+1
+	fresh.world["legacy"]={"from":house.name,"ending":st(old).ending,"weapon":weapon}
+	if weapon!="":
+		fresh.player.items.append(weapon)
+		fresh.player.gear[0]=weapon
+		fresh.town.record("%s inherited %s from %s."%[ruler.name,weapon,house.name])
+	return true
