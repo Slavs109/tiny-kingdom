@@ -37,7 +37,8 @@ const PLOTS={
 	"Market":[["war_tent",122,229,229],["market_woman",191,242,113],["gold_bars",50,247,71]],
 	"Sawmill":[["pine",68,191,136],["house",148,225,184,"d8eee0"],["logs",69,242,125],["axe",190,240,82]],
 	"Quarry":[["rocks",146,201,205],["rocks",77,238,148],["pickaxe",156,245,148]],
-	"Stables":[["house",118,218,210,"ffdfc3"],["horse",169,244,156],["logs",48,242,82]],
+	# town_map.gd supplies a walking horse in front of these doors.
+	"Stables":[["pine",191,215,130],["house",107,226,208,"ffdfc3"],["logs",48,242,82]],
 	"Warehouse":[["house",79,194,148],["house",147,226,197],["logs",66,244,126],["gold_bars",196,245,78]],
 	"Mage tower":[["barracks",126,229,220,"e9c3ff"],["crystals",65,245,99],["magic_orb",165,218,76]],
 	"Church":[["house",126,227,207,"fff4e0"],["statue",54,244,102],["holy_cross",127,99,84]],

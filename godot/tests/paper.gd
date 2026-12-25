@@ -128,6 +128,7 @@ func start():
 		check(plot==art.stage_of(kind,1) and plot==art.stage_of(kind,5),kind+" shared village and book mesh")
 		check(plot.get_size()==Vector2(256,256) and plot.base_texture==Paper.tile("house").atlas,kind+" shared atlas")
 		for part in Paper.PLOTS[kind]:
+			if kind=="Stables": check(part[0]!="horse","the live horse has no static duplicate")
 			check(Paper.Table.CELLS.has(part[0]),kind+" source")
 			check(part[1]>=part[3]*0.5 and part[1]+part[3]*0.5<=256 and part[2]>=part[3]*0.945 and part[2]+part[3]*0.055<=256,kind+" unclipped "+part[0])
 	check(art.stage_of("House",1)==art.stage_of("House",7),"one house for every level")
