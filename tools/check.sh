@@ -19,6 +19,7 @@ run -s tests/legacy.gd
 run -s tests/pack.gd
 run -s tests/passage.gd
 run -s tests/hybrid.gd
+run --fixed-fps 30 -s tests/practice.gd
 run -s tests/regression.gd
 run -s tests/systems.gd
 run -s tests/beginning.gd

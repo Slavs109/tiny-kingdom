@@ -1345,7 +1345,12 @@ func populate():
 						challenge=1
 						show_page("New Game Plus"))
 			link("Settings","Settings",10)
-			link("Return to title","Leave",9,RED)
+			if game.practice_source:
+				button(rows,"End practice",game.leave_practice,RED)
+			else:
+				link("Return to title","Leave",9,RED)
+				if not c.battle.active and c.world.mode!="Observer":
+					button(rows,"Practice battle",game.practice,TEAL)
 		"Leave":
 			prose("Your current kingdom will be saved before returning.")
 			button(rows,"Save and return",func():

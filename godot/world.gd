@@ -670,7 +670,37 @@ func finish_work():
 	sound.cue({"wood":"wood","stone":"stone","food":"food"}[what])
 	print("TK_GATHER ",what)
 
+var practice_source=null
+
+func practice():
+	if not c or practice_source or c.battle.active or c.combat.active or c.world.mode=="Observer": return
+	if not store_game():
+		book.toast("Save to an available slot before practice.")
+		return
+	var drill=archive.restore(c.slot,false)
+	if not drill:
+		book.toast(archive.message)
+		return
+	practice_source=c
+	drill.slot=-1
+	drill.protected=true
+	drill.player.hp=120
+	drill.town.stock.mana=100
+	drill.battle.begin(drill,"Patrol")
+	enter(drill)
+	book.toast("Practice • Supplies and injuries reset after the fight.")
+
+func leave_practice():
+	if not practice_source: return
+	var original=practice_source
+	practice_source=null
+	enter(original)
+	book.toast("Practice over. Your kingdom is unchanged.")
+
 func after_battle():
+	if practice_source:
+		leave_practice()
+		return
 	var won: bool=c.battle.result.begins_with("Victory")
 	print("TK_FIGHT over won=",won)
 	# Nobody jumps: the ruler goes on from the spot where the last blow fell.
