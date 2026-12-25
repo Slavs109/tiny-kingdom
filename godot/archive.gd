@@ -111,6 +111,12 @@ func valid(d) -> bool:
 	if d.world.has("moments") and not Campaign.Moments.valid(d.world.moments): return false
 	if d.world.has("kennel") and not Campaign.Kennel.valid(d.world.kennel): return false
 	if d.world.has("tales") and not Campaign.Tales.valid(d.world.tales): return false
+	if d.world.has("events_json"):
+		if not d.world.events_json is String or fresh.director.parse_pack(d.world.events_json).is_empty(): return false
+	if d.world.has("rules"):
+		if not d.world.rules is Dictionary: return false
+		for key in d.world.rules:
+			if not d.world.rules[key] is bool: return false
 	if d.world.has("trial") and not (d.world.trial is int and d.world.trial in [0,1,2]): return false
 	for child in d.court.state.heirs+d.court.state.claims:
 		if not child is Dictionary or not structure(child,{"name":"","age":0}):
@@ -140,6 +146,15 @@ func valid(d) -> bool:
 	for f in d.battle.fighters:
 		if not f is Dictionary or not structure(f,fresh.battle.fighters[0]) or f.side not in [0,1] or f.max<=0 or f.art not in range(48) or not f.at.is_finite():
 			return false
+		if f.has("rounds"):
+			var turn=f.rounds
+			if not turn is Dictionary or not structure(turn,{"number":1,"phase":"","auto":false,"speed":1,"action":"","target":-1}): return false
+			if turn.number<1 or turn.phase not in ["Choose","Party","Enemy","Legacy"] or turn.speed not in [1,3]: return false
+			if turn.has("pet_wait"):
+				if not structure(turn,{"pet_wait":{},"ward":0.0,"sip":0.0}): return false
+				if not is_finite(turn.ward) or not is_finite(turn.sip): return false
+				for delay in turn.pet_wait.values():
+					if not delay is float or not is_finite(delay): return false
 		if (f.role=="hero" or (f.role=="ruler" and f.index>=0)) and f.index not in range(d.heroes.roster.size()):
 			return false
 	for mark in d.battle.marks:

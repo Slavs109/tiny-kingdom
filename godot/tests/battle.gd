@@ -86,10 +86,17 @@ func _init():
 	check(b.fighters.slice(1).all(func(f):return f.hp<300) and b.fighters[0].fury<100,"Royal fury reaches everybody")
 	c=ring()
 	# saved in the middle, with everything new in it
-	DirAccess.make_dir_recursive_absolute("user://battle_test")
-	var store=load("res://archive.gd").new("user://battle_test")
+	var folder:="user://battle_test-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(folder)
+	var store=load("res://archive.gd").new(folder)
 	c.battle.command(c,"Strike")
 	c.battle.step(c,1.0/30)
+	var damaged:Dictionary=store.snapshot(c).duplicate(true)
+	damaged.battle.fighters[0].rounds.speed=-1
+	check(not store.valid(damaged),"Reject invalid battle speed")
+	damaged.battle.fighters[0].rounds.speed=1
+	damaged.battle.fighters[0].rounds.erase("ward")
+	check(not store.valid(damaged),"Reject incomplete cooldowns")
 	check(store.save(c,0),"Saved in mid-swing")
 	var twin=store.restore(0,false)
 	check(twin!=null and twin.battle.fighters==c.battle.fighters,"And opened again")
