@@ -1381,6 +1381,26 @@ func saves():
 					slot=i
 					number=str(randi_range(1000,999999))
 					show_page("Create"))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		heading("Portable backups")
+		label(rows,"Copy a saved slot to the clipboard. Keep the code in a private note.",21)
+		var copies=line()
+		for index in 3:
+			if game.archive.occupied(index):
+				button(copies,"Copy slot %d"%(index+1),func():
+					var code:String=game.archive.copy_code(index)
+					if code.is_empty():
+						toast("Save unreadable or too large to copy.")
+						return
+					DisplayServer.clipboard_set(code)
+					toast("Backup copied." if DisplayServer.clipboard_get()==code else "Clipboard unavailable."))
+		if free_slot()>=0:
+			button(copies,"Paste into slot %d"%(free_slot()+1),func():
+				if game.archive.paste_code(DisplayServer.clipboard_get(),free_slot()):
+					refresh()
+					toast("Backup restored.")
+				else:
+					toast("Cannot restore this code. Check the clipboard."))
 	if not c and free_slot()>=0:
 		var xml: String=game.archive.legacy_android()
 		if FileAccess.file_exists(xml):

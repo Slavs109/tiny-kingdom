@@ -370,3 +370,35 @@ func recover(file:String, slot:int) -> bool:
 		if not read(source+suffix).is_empty():
 			return DirAccess.copy_absolute(source+suffix,path(slot))==OK
 	return false
+
+## Portable copies use the same bounded, checksummed format as the archive.
+## Keep well below Android's clipboard transaction limit, including UTF-16.
+const PREFIX="TK2-"
+const MAX_COPY=300000
+
+func copy_code(slot:int) -> String:
+	if slot not in range(3): return ""
+	for suffix in ["",".tmp",".bak"]:
+		var source:String=path(slot)+suffix
+		if read(source).is_empty(): continue
+		var bytes:=FileAccess.get_file_as_bytes(source)
+		if bytes.size()>MAX_COPY: return ""
+		return PREFIX+Marshalls.raw_to_base64(bytes)
+	return ""
+
+func paste_code(code:String, slot:int) -> bool:
+	if slot not in range(3) or occupied(slot): return false
+	code=code.strip_edges()
+	if not code.begins_with(PREFIX) or code.length()>400004: return false
+	var bytes:=Marshalls.base64_to_raw(code.substr(PREFIX.length()))
+	if bytes.size()<37 or bytes.size()>MAX_COPY: return false
+	var temp:=path(slot)+".import"
+	if FileAccess.file_exists(temp): return false
+	var handle:=FileAccess.open(temp,FileAccess.WRITE)
+	if not handle: return false
+	handle.store_buffer(bytes)
+	handle.close()
+	if not read(temp).is_empty() and not occupied(slot):
+		if DirAccess.rename_absolute(temp,path(slot))==OK: return true
+	DirAccess.remove_absolute(temp)
+	return false
