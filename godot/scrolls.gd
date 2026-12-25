@@ -786,6 +786,13 @@ static func explore(b):
 	door(b,g,"World map","Atlas","i7","Here be dragons. Also cheese.",size)
 	if c.world.place: tile(b,g,"Return home","mhome","Your own bed. Your own goose.",b.journey.bind(0),size,CREAM,"",TEAL)
 
+	if c.world.place and not r.cleared and not boss:
+		b.heading("Pass without fighting")
+		b.prose("Advance one chamber without battle loot or combat experience.")
+		var ways:=Pages.grid(b,2)
+		for option in [["Stealth","i7","Travel at night or bring a Rogue or Ranger."],["Bribe","mcoin","Spend 20 gold. Crime rises by one."],["Truce","i1","Requires 55 legitimacy. Share 8 food for worker support."],["Veil","i13","Spend 25 mana to hide the party."]]:
+			deed(b,ways,option[0],option[1],option[2],c.passage.bind(option[0],c.world.place,r.depth),"Passage secured",option[2],Vector2(456,128))
+
 static func atlas(b):
 	var c=b.c
 	b.atlas()

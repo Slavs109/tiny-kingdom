@@ -496,3 +496,34 @@ func offline(seconds: int) -> int:
 		advance()
 	Tasks.away=false
 	return hours
+
+## Peaceful routes open one chamber. The warden and combat rewards stay separate.
+func passage(route:String, place:int, depth:int) -> bool:
+	if place!=world.place or place<=0 or battle.active or combat.active or world.mode=="Observer": return false
+	var r:Dictionary=world.regions[place]
+	if r.cleared or depth!=r.depth or depth not in [0,1]: return false
+	var detail:String
+	match route:
+		"Stealth":
+			var scout:bool=heroes.roster.any(func(h):return h.party and h.hp>0 and h["class"] in ["Rogue","Ranger"])
+			if not scout and town.hour>=6 and town.hour<20: return false
+			detail="The party slipped past the watch."
+		"Bribe":
+			if town.gold<20: return false
+			town.gold-=20
+			court.state.crimes+=1
+			detail="A guide took twenty gold. The smugglers now know the way."
+		"Truce":
+			if town.food<8 or court.state.legitimacy<55: return false
+			town.food-=8
+			court.state.factions.Workers=mini(100,court.state.factions.Workers+3)
+			detail="The party shared a meal and negotiated safe passage."
+		"Veil":
+			if town.stock.mana<25: return false
+			town.stock.mana-=25
+			detail="A veil of mist hid the party."
+		_: return false
+	r.depth+=1
+	r["passage"+str(depth)]=route
+	town.record(r.title+" • "+detail)
+	return true
