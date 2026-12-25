@@ -72,6 +72,7 @@ func fight(place:int, depth:int, level:int, kind:String, title:String, army:int)
 	w.stage.inside=depth>0
 	w.book.start_fight(kind,true)
 	var b=c.battle
+	b.command(c,"Auto")
 	var n:=0
 	var shots:=0
 	var seen:={}
@@ -122,6 +123,13 @@ func start():
 	for i in painted.size(): check(painted[i]!=paper[i],"picture %d changes"%i)
 	check(art.dog("Idle",0.0).get_meta("rig")>=64,"Dante stays Dante")
 	check(not art.frame(8).has_meta("paper") and art.trader().get_meta("paper")=="merchant","the duke keeps his face, the trader does not")
+	for kind in Paper.PLOTS:
+		var plot: MeshTexture=art.house(kind)
+		check(plot==art.stage_of(kind,1) and plot==art.stage_of(kind,5),kind+" shared village and book mesh")
+		check(plot.get_size()==Vector2(256,256) and plot.base_texture==Paper.tile("house").atlas,kind+" shared atlas")
+		for part in Paper.PLOTS[kind]:
+			check(Paper.Table.CELLS.has(part[0]),kind+" source")
+			check(part[1]>=part[3]*0.5 and part[1]+part[3]*0.5<=256 and part[2]>=part[3]*0.945 and part[2]+part[3]*0.055<=256,kind+" unclipped "+part[0])
 	check(art.stage_of("House",1)==art.stage_of("House",7),"one house for every level")
 	w.book.show_page("")
 	for season in ["Spring","Autumn","Winter"]:
