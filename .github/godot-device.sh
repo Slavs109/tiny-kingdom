@@ -103,7 +103,7 @@ launch() {
   grep -q 'Status: ok' "$out/launch-$1.log"
   expect TK_TITLE 90; sleep 2; hint
 }
-reign() { step new-kingdom 640 372 'TK_PAGE Create'; drawn "$1-create"; step begin 640 387 'TK_TALE begin' 40; sleep 3; drawn "$1-story"; step skip 1194 49 'TK_TALE over' 60; sleep 6; }
+reign() { step new-kingdom 640 372 'TK_PAGE Create'; drawn "$1-create"; step begin 640 387 'TK_TALE begin' 40; sleep 3; drawn "$1-story"; step skip 1194 62 'TK_TALE over' 60; sleep 6; }
 
 # 1. A wide phone, a fresh kingdom.
 adb shell am force-stop "$pkg"; adb shell pm clear "$pkg" | grep Success; adb logcat -c
@@ -149,7 +149,8 @@ step bye 1052 669 'TK_HUD'
 sleep 2; fight compact-battle
 
 # The other art style: chosen by hand in Settings, then the same town and a fight in it.
-step pause 1218 45 'TK_PAGE Pause'
+# Android's status bar sometimes lies over the top 48 pixels and takes the tap, so press the lower part of the button.
+step pause 1218 62 'TK_PAGE Pause'
 step settings 636 565 'TK_PAGE Settings'
 drag 634 590 340
 # Above this card the column holds only the sound bars, which do not answer a tap.
