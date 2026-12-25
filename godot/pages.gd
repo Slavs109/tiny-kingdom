@@ -1,5 +1,6 @@
 extends RefCounted
 ## Pages made of pictures: the farm, the stores, the notice board, talents. b is the book they are written in.
+const Paper=preload("res://papercraft.gd")
 const Estate=preload("res://estate.gd")
 const Tasks=preload("res://tasks.gd")
 const Rooms=preload("res://rooms.gd")
@@ -142,9 +143,19 @@ static func tabs(b, here:String):
 	for t in [["Herd","Animals","paw"],["Fields","Fields","wheat"],["Goods","Stores","box"]]:
 		b.button(r,t[1],b.show_page.bind(t[0]),RED if t[0]==here else TEAL,b.art.mark(t[2]),0,60)
 
-static func animal_pic(b, parent:Control, a:Dictionary, size:float) -> TextureRect:
-	var p: TextureRect=b.picture(parent,b.art.beast(Estate.KINDS[a.kind][5]),size)
-	p.modulate=Estate.COATS[a.coat]
+## The animal itself, as it stands in the pasture.
+static func animal_pic(b, parent:Control, a:Dictionary, size:float) -> Control:
+	var tex=Paper.coated(b.art.beast(Estate.KINDS[a.kind][5]),a.coat)
+	var p: Control
+	if Paper.rigged(tex):
+		p=b.Face.new()
+		p.ruler=tex
+		p.bare=true
+		p.whole=true
+		p.custom_minimum_size=Vector2.ONE*size
+		parent.add_child(p)
+	else: p=b.picture(parent,tex,size)
+	p.modulate=Paper.hide(tex,Estate.COATS[a.coat])
 	return p
 
 ## ---- the farm

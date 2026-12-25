@@ -916,12 +916,15 @@ func carried(key:String, size:float, turn:float):
 		var w: float=size*{"lantern":0.32,"apples":0.42,"basket":0.44,"purse":0.28,"egg":0.24}[key]
 		draw_set_transform(puppet.hand,0.12*sin(elapsed*2.3+puppet.tex_id%7),Vector2(side,1))
 		draw_texture_rect(tex,Rect2(Vector2(-w*0.5,-w*(0.10 if key!="lantern" else 0.02)),Vector2.ONE*w),false,ambient)
-		if key=="lantern": lamp(puppet.hand+Vector2(0,w*0.5),size*(1.5+0.06*sin(elapsed*7)),Color(1,0.70,0.28,(0.30+0.55*light)*(1.0 if c==null or Moments.kind(c)!="festival" else 0.10)))
+		if key=="lantern": lantern(size)
 	else:
 		var w: float=size*{"mug":0.30,"flowers":0.42,"ring":0.17,"wheat":0.46}.get(key,0.34)
 		draw_set_transform(puppet.hand,puppet.arm*side*0.2,Vector2(side,1))
 		draw_texture_rect(tex,Rect2(Vector2(-w*(0.5 if key!="mug" else 0.30),-w*(0.86 if key!="mug" else 0.62)),Vector2.ONE*w),false,ambient)
 	draw_set_transform(Vector2.ZERO)
+
+func lantern(size:float):
+	lamp(puppet.hand+Vector2(0,size*0.16),size*(1.5+0.06*sin(elapsed*7)),Color(1,0.70,0.28,(0.30+0.55*light)*(1.0 if c==null or Moments.kind(c)!="festival" else 0.10)))
 
 func held(key:String, size:float, turn:float):
 	## Something in the working hand, swinging with the arm.
@@ -958,12 +961,12 @@ func actor(tex, at:Vector2, size:float, key, pose:String, tint:=Color.WHITE, swi
 			puppet.thrift=true
 			puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
 			puppet.thrift=false
-			puppet.tape[key]=[at,puppet.beat_,puppet.reel,puppet.hand,puppet.near_hand,puppet.arm,puppet.tex_id]
+			puppet.tape[key]=[at,puppet.beat_,puppet.reel,puppet.hand,puppet.near_hand,puppet.arm,puppet.tex_id,puppet.holds]
 			puppet.reel=null
 	else: puppet.draw(self,tex,at,size,key,pose,turn,paint,swing,hurt,baby)
 	puppet.wear=[]
-	if with!="" and (not (tex is Dictionary and tex.has("full")) or with in ["umbrella","lantern"]):
-		held(with,size,turn)
+	if with!="" and not puppet.holds: held(with,size,turn)
+	elif with=="lantern": lantern(size)
 
 func dante(at:Vector2, size:float, pose:String, key:="dog", swing:=0.0, hurt:=0.0):
 	var young: float=[1.0,0.45,0.0,0.0][Pets.stage(c,"Dante")] if c else 1.0
@@ -2033,6 +2036,7 @@ func person(m:Transform2D, i:int):
 		if with in ["axe","pick","hammer","hoe"] and swing>0.52 and swing<0.55 and not low:
 			for k in 3: bit(f.at+Vector2(25*f.face,-16),Vector2(randf_range(-60,60),randf_range(-120,-40)),0.4,{"axe":"wood","pick":"stone","hoe":"leaf"}.get(with,"spark"),6)
 	if f.gest!="": pose=f.gest
+	puppet.going=f.speed*magnify/size
 	actor(Looks.of(p),pt,size,key,pose,Color.WHITE,swing,0,0.35 if p.age<8 else 0.0,with)
 	if f.get("heart",0.0)>0:
 		var h: float=f.heart
@@ -2047,7 +2051,8 @@ func beast(m:Transform2D, i:int):
 	var pt:=stands(m,b.at)
 	var a: Dictionary=Estate.animal(c,b.id.trim_prefix("a").to_int()) if b.id.begins_with("a") else {}
 	if a and Tasks.list(c).any(func(t):return t.type=="stray" and t.ref==str(a.id)): return
-	actor(art.beast(b.art),pt,b.size*magnify,"b"+b.id,b.pose,Estate.COATS[a.coat] if a else Color.WHITE,0,0,clampf(1.6-1.6*Estate.size(a),0,1) if a else 0.0)
+	var hide=Paper.coated(art.beast(b.art),a.get("coat",0))
+	actor(hide,pt,b.size*magnify,"b"+b.id,b.pose,Paper.hide(hide,Estate.COATS[a.coat]) if a else Color.WHITE,0,0,clampf(1.6-1.6*Estate.size(a),0,1) if a else 0.0)
 	var tall: float=b.size*magnify
 	if a:
 		if a.ready: balloon(pt-Vector2(0,tall*1.05),Estate.KINDS[a.kind][2],16*magnify)
@@ -2168,7 +2173,8 @@ func task(m:Transform2D, t:Dictionary):
 			if a.is_empty(): return
 			facing["lost"]=signf(sin(elapsed*0.6))
 			var tall: float=Estate.KINDS[a.kind][6]*Estate.size(a)*k
-			actor(art.beast(Estate.KINDS[a.kind][5]),pt,tall,"lost","Idle" if fmod(elapsed,5)<3 else "Sad",Estate.COATS[a.coat])
+			var hide=Paper.coated(art.beast(Estate.KINDS[a.kind][5]),a.coat)
+			actor(hide,pt,tall,"lost","Idle" if fmod(elapsed,5)<3 else "Sad",Paper.hide(hide,Estate.COATS[a.coat]))
 			balloon(pt-Vector2(0,tall*1.02),"home",26*k,INK,ring)
 			hits.append([Rect2(pt-Vector2(tall*0.6,tall*1.5),Vector2(tall*1.2,tall*1.6)),"task",t.id])
 		"fox":
@@ -2232,7 +2238,9 @@ func carried_up(m:Transform2D):
 		"crate": sprite(art.mark("box"),at-Vector2(0,26)*k,Vector2.ONE*70*k,0.09*sin(elapsed*7),Color.WHITE)
 		"stray":
 			var a:=Estate.animal(c,Tasks.find(c,grab.id).get("ref","0").to_int())
-			if a: actor(art.beast(Estate.KINDS[a.kind][5]),at-Vector2(0,26)*k,Estate.KINDS[a.kind][6]*Estate.size(a)*k,"lost","Celebrating",Estate.COATS[a.coat])
+			if a:
+				var hide=Paper.coated(art.beast(Estate.KINDS[a.kind][5]),a.coat)
+				actor(hide,at-Vector2(0,26)*k,Estate.KINDS[a.kind][6]*Estate.size(a)*k,"lost","Celebrating",Paper.hide(hide,Estate.COATS[a.coat]))
 		"person":
 			var p: Dictionary=c.town.people[grab.i]
 			actor(Looks.of(p),at-Vector2(0,30)*k,town.ADULT*1.1*k,"p"+p.name,"Celebrating")
@@ -2776,6 +2784,7 @@ func draw_fight(jolt:Vector2):
 			facing[key+"h"]=facing[key]
 			actor(art.frame(24),at,size*1.05,key+"h",{"Walking":"Walking","Running":"Running","Fallen":"Fallen"}.get(pose,"Idle"),tint)
 			hover+=size*0.42
+			if pose!="Fallen": pose="Riding"
 		if f.name=="Ballista":
 			shade(at,50)
 			sprite(art.part("siege"),at-Vector2(turn*14*sin(clampf((swing-0.5)*4,0,1)*PI),0),Vector2.ONE*128*k,-0.05*sin(clampf((swing-0.5)*4,0,1)*PI),ambient*tint)

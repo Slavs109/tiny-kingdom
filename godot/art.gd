@@ -149,16 +149,17 @@ func tool(key:String):
 	var id:=TOOLS.find(key)
 	return cut("t"+key,HAND,Rect2(id%5*204,id/5*204,200,200))
 
-const Folk=preload("res://folk.gd")
+## What people carry about, in the order of art/goods.webp.
+const GOODS=["bread","mug","purse","book","flowers","apples","lantern","ring"]
 func good(key:String):
-	return cut("g"+key,preload("res://art/goods.webp"),Rect2(Folk.GOODS.find(key)*128+1,1,126,126))
+	return cut("g"+key,preload("res://art/goods.webp"),Rect2(GOODS.find(key)*128+1,1,126,126))
 
 const Signs=preload("res://signs.gd")
 ## A small picture that says something without words. Coins, food, wood and stone keep their old faces.
 func mark(key:String):
 	if key in ["gold","food","wood","stone"]: return icon(["gold","food","wood","stone"].find(key))
 	var id:=Signs.SIGNS.find(key)
-	if id<0: return good(key) if key in Folk.GOODS else icon(6)
+	if id<0: return good(key) if key in GOODS else icon(6)
 	return cut("i"+key,preload("res://art/estate.webp"),Rect2(id%10*128+1,id/10*128+1,126,126))
 
 func station(key:String):

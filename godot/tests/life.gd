@@ -176,7 +176,7 @@ func _initialize():
 	for q_ in crowd.town.people:
 		faces[str(Looks.genes(q_))]=true
 		names[q_.name]=true
-		check(Looks.of(q_).legs.size()>=2 and Looks.of(q_).has("head"),q_.name+" has a body")
+		check(Looks.Library.data.humans.figures.has(Looks.of(q_).body) and Looks.Library.data.humans.figures.has(Looks.of(q_).face),q_.name+" has a body")
 	check(faces.size()>=58,"%d different looks among 60"%faces.size())
 	check(names.size()==60,"No two people share a name")
 	var ma: Dictionary=crowd.town.people[10]

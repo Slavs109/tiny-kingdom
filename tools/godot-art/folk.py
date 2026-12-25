@@ -1,5 +1,5 @@
 """Citizens put together from parts: painted heads with their own hair and skin, clothes in many cloths, two free arms, and
-things to hold. Writes folk_heads.webp, folk_bodies.webp, goods.webp and folk.gd. usage: folk.py [preview.jpg]"""
+things to hold. Writes goods.webp. usage: folk.py [preview.jpg]"""
 import cv2, numpy as np, os, sys, io, runpy
 from PIL import Image
 HERE=os.path.dirname(os.path.abspath(__file__)); R=HERE+'/../../godot/'; A=R+'art/'
@@ -204,4 +204,4 @@ got=[lift(4,[(141,130),(141,120),(148,110),(170,105),(202,108),(217,130),(214,14
 for i,p in enumerate(got):
     k=min(120/p.shape[1],120/p.shape[0]); p=np.asarray(Image.fromarray(p).resize((max(1,int(p.shape[1]*k)),max(1,int(p.shape[0]*k))),Image.LANCZOS)); y=(i//8)*128+126-p.shape[0]; x=i%8*128+(128-p.shape[1])//2; G[y:y+p.shape[0],x:x+p.shape[1]]=p
 Image.fromarray(G[:128]).save(A+'goods.webp',quality=94,method=6,exact=True)
-# The people themselves are cut out by citizens.py.
+# The people themselves come from the rig library: godot/addons/sprite_rigs.

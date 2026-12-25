@@ -24,27 +24,9 @@ func tables():
 		check(a[2]==a[3] and a[0]>0 and a[1]>0 and a[0]+a[2]<=page.x and a[1]+a[3]<=page.y,name+" cell")
 	for table in [t.HOUSES,Paper.TREES,Paper.PIECES,Paper.ICONS,Paper.LOOT,Paper.TOOLS]:
 		for key in table: check(t.CELLS.has(table[key]),str(key)+" has a picture")
-	for code in t.FIGURES: check(t.MOVES.has(t.FIGURES[code]) and t.CELLS.has(t.FIGURES[code]),str(code)+" moves")
+	for code in t.FIGURES: check(t.CAST.has(t.FIGURES[code]) and t.CELLS.has(t.FIGURES[code]),str(code)+" moves")
 	for name in ["cherry_tree","fountain","war_tent","shield","merchant","fire_slash","water_slash","magic_orb","holy_cross","explosion","ice_burst","lightning","sparkles","smoke"]: check(t.CELLS.has(name),name)
-	for name in t.MOVES:
-		var sheet: Texture2D=Paper.sheet(name)
-		var size:=sheet.get_size()
-		var pic:=sheet.get_image()
-		if pic.is_compressed(): pic.decompress()
-		check(size.x<=1024 and size.y<=1024,name+" page is small")
-		var m: Dictionary=t.MOVES[name]
-		check(m.idle.size()==6 and m.walk.size()==8 and m.action.size()==8,name+" frame count")
-		for clip in ["idle","walk","action"]:
-			for f in m[clip]:
-				check(f[0]>=2 and f[1]>=2 and f[0]+f[2]<=size.x-2 and f[1]+f[3]<=size.y-2,name+" "+clip+" stays on the page")
-				check(pic.get_region(Rect2i(f[0],f[1],f[2],f[3])).get_used_rect().size.x>=f[2]-3,name+" "+clip+" is drawn")
-				check(absf(f[5]+f[3])<34,name+" "+clip+" stands on the ground")
-		for pose in Puppet.POSES:
-			for k in 21:
-				var f:=Paper.frame_of(name,pose,k/20.0,k*1.3,Puppet.POSES[pose][0],k*0.7)
-				check(f.size()==8,name+" "+pose)
-		check(Paper.frame_of(name,"Ready",0.499,0,0,0)==m.action[m.hit-1] and Paper.frame_of(name,"Ready",0.5,0,0,0)==m.action[m.hit],name+" lands its blow at a half")
-		check(Paper.frame_of(name,"Ready",1.0,0,0,0)==m.action[7],name+" finishes its blow")
+	for name in t.CAST: check(Puppet.Marionette.has(name),name+" is in the rig library")
 
 func snap(name:String):
 	if out=="": return
@@ -159,7 +141,7 @@ func start():
 	var sheet:=Control.new()
 	sheet.draw.connect(func():
 		var x:=60
-		for name in Paper.Table.MOVES:
+		for name in Paper.Table.CAST:
 			pup.tick(0.016,1.0)
 			pup.draw(sheet,Paper.tile(name),Vector2(x,300),120,name,"Walking",1.0)
 			pup.draw(sheet,Paper.tile(name),Vector2(x,520),120,name+"b","Ready",-1.0,Color.WHITE,0.55)
@@ -190,7 +172,7 @@ func start():
 	for i in 4: await process_frame
 	await snap("effects")
 	w.dress_world(false)
-	check(not Paper.on and art.frame(17)==painted[0] and art.still("Castle")==painted[1] and Paper.sheets.is_empty(),"and off again")
+	check(not Paper.on and art.frame(17)==painted[0] and art.still("Castle")==painted[1],"and off again")
 	# what is written into the settings comes back, and nonsense in the file is not a problem
 	const FILE:="user://settings.cfg"
 	var was:=FileAccess.get_file_as_bytes(FILE) if FileAccess.file_exists(FILE) else PackedByteArray()
