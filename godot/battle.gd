@@ -28,14 +28,10 @@ var events: Array=[]
 var pet_wait:={}
 var ward:=0.0
 
-## ---- the ruler's own hands. What the thumbs are doing is never saved.
-var steer:=Vector2.ZERO
-var hands:=0.0             # how long since the player last did something; then he fights on alone
-var pressed:=0.0           # a strike asked for a moment too early is remembered
+## State lives on the lead fighter so existing archive schemas can resume a round.
 var guarding:=false
 var guard_time:=0.0
 var quarry:=-1
-const HANDS:=4.0
 const PARRY:=0.22
 ## How the wild things fight: manner, wind-up, weight of the blow, rest after it.
 const STYLE={16:["pounce",0.46,1.05,1.25],17:["cut",0.42,1.0,1.0],18:["slam",0.86,1.7,2.0],20:["dart",0.30,0.72,0.74],
@@ -56,7 +52,7 @@ const Moments=preload("res://moments.gd")
 const Tales=preload("res://tales.gd")
 const Kennel=preload("res://kennel.gd")
 var sip:=0.0          # until the next potion
-var window:=PARRY     # how long a guard counts as perfect
+var window:=PARRY     # guard rating from class or equipment
 var boost:=1.0        # how fast royal fury fills
 var risen:=0          # bones called up during this step
 
@@ -98,9 +94,6 @@ func begin(c, mission:String, rival:int=-1):
 	pet_wait.clear()
 	ward=0
 	sip=0
-	steer=Vector2.ZERO
-	hands=0
-	pressed=0
 	guarding=false
 	quarry=-1
 	target=Vector2(585,528)
@@ -276,12 +269,50 @@ func planned(f:Dictionary) -> Array:
 		return move
 	return []
 
+func turn() -> Dictionary:
+	var lead: Dictionary=fighters[0]
+	if not lead.has("rounds"):
+		lead["rounds"]={"number":1,"phase":"Choose","auto":false,"speed":1,"action":"","target":-1}
+		# A legacy save may contain already committed attacks. Let these land once.
+		if missiles or fighters.any(func(f):return f.has("blow") or f.has("ending")):
+			lead.rounds.phase="Legacy"
+			for f in fighters: f["acted"]=true
+	return lead.rounds
+
+func choosing() -> bool:
+	return active and turn().phase=="Choose"
+
 func command(c, action:String) -> bool:
-	if not active:
-		return false
+	if not active: return false
+	var r:=turn()
+	if action=="Auto":
+		r.auto=not r.auto
+		return true
+	if action=="Speed":
+		r.speed=3 if r.speed==1 else 1
+		return true
+	if not choosing() or fighters[0].hp<=0: return false
+	if action=="Retreat":
+		finish(c,false)
+		return true
+	tune(c)
+	if not execute(c,action): return false
+	r.action=action
+	r.target=quarry
+	r.phase="Party"
+	r.pet_wait=pet_wait
+	r.ward=ward
+	r.sip=sip
+	for f in fighters:
+		f["acted"]=f.role=="ruler" and action!="Strike"
+		if f.role=="ruler" and action!="Strike": f.erase("combo")
+		f["vel"]=Vector2.ZERO
+		f["moving"]=false
+		if f.role in ["dog","pet"] and f.swing>0: f.acted=true
+	return true
+
+func execute(c, action:String) -> bool:
 	match action:
-		"Retreat":
-			finish(c,false)
 		"Starfall":
 			if kind=="Duel" or cooldown>0 or c.town.stock.mana<star_cost(c):
 				return false
@@ -296,23 +327,15 @@ func command(c, action:String) -> bool:
 			sound="spell"
 			events.append(["cast",fighters[0].at])
 		"Dodge":
-			if roll>0:
-				return false
-			var me: Dictionary=fighters[0]
-			if me.get("stun",0.0)>0 or me.hp<=0:
-				return false
-			roll=0.9 if kind!="Duel" else maxf(0.62,Champion.form(self,c)[5])
-			if me.get("swift",0.0)>0: roll=0.66
-			var way:=steer.normalized() if steer.length()>0.25 else Vector2(-me.get("face",1.0),0)
-			me["dash"]=0.24
-			me["way"]=Vector2(way.x,way.y*0.6)
-			me.erase("blow")
-			me.swing=0.0
-			events.append(["dust",me.at])
+			if roll>0: return false
+			roll=2.0
+			events.append(["dust",fighters[0].at])
 			sound="step"
+		"Guard":
+			guarding=true
+			rouse(fighters[0],15)
 		"Strike":
-			pressed=0.28
-			take_hand()
+			if order=="Hold": order="Advance"
 		"Pet Dante","Pet friend" when kind!="Duel":
 			return pet_move(c,Pets.party(c)[0 if action=="Pet Dante" else -1])
 		"Advance","Hold","Charge","Rally":
@@ -400,20 +423,6 @@ func pet_move(c, name:String) -> bool:
 	sound="bark" if name=="Dante" else "crash"
 	return true
 
-## The player has touched something: from now on the ruler does only what he is told.
-func take_hand():
-	if hands<=0:
-		quarry=-1
-	hands=HANDS
-	if order=="Move":
-		order="Advance"
-
-func block(on:bool):
-	if on and not guarding:
-		guard_time=0
-	guarding=on
-	take_hand()
-
 func wound(f:Dictionary, amount:int, way:=Vector2.ZERO, heavy:=false):
 	if f.hp<=0:
 		return
@@ -446,14 +455,14 @@ func drop(f:Dictionary):
 
 ## Whatever is aimed at the ruler has to get past his feet and his guard first.
 func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
-	if roll>0.5:
+	if turn().action=="Dodge" and not (by is Dictionary and knows(by,"dodge")):
 		events.append(["miss",f.at])
 		habit("dodge")
 		rouse(f,10)
 		return false
 	if guarding and f.get("stun",0.0)<=0:
 		habit("guard")
-		if guard_time<window:
+		if parries(by):
 			events.append(["parry",f.at+Vector2(26*f.get("face",1.0),0)])
 			rouse(f,25)
 			if f.art==43: f.hp=mini(f.max,f.hp+6)          # a paladin takes heart
@@ -476,33 +485,55 @@ func reach_ruler(f:Dictionary, by, amount:int, way:Vector2, heavy:bool) -> bool:
 func rouse(f:Dictionary, amount:float):
 	f["fury"]=clampf(f.get("fury",0.0)+amount*boost,0,100)
 
-func step(c, dt:float):
-	if not active:
-		return
-	time+=dt
-	if time<0.8:          # both sides walk on before anybody swings
-		return
-	ward=maxf(0,ward-dt)
-	sip=maxf(0,sip-dt)
-	tune(c)
+func parries(attacker) -> bool:
+	if not guarding: return false
+	if attacker is Dictionary and knows(attacker,"guard"): return false
+	return window>=0.28 or int(turn().number)%3==0
+
+func next_round(c):
+	var r:=turn()
+	r.number+=1
+	r.phase="Choose"
+	r.action=""
+	guarding=false
+	roll=maxf(0,roll-1)
+	cooldown=maxf(0,cooldown-1)
+	sip=maxf(0,sip-1)
+	ward=maxf(0,ward-1)
+	r.ward=ward
+	r.sip=sip
+	for name in pet_wait: pet_wait[name]=maxf(0,pet_wait[name]-1)
 	var lead: Dictionary=fighters[0]
 	for key in ["swift","hidden","strong","venom"]:
 		if lead.has(key):
-			lead[key]-=dt
+			lead[key]-=1
 			if lead[key]<=0: lead.erase(key)
-	if Loot.wears(c,"Green leaf") and kind!="Duel" and lead.hp>0 and fmod(time,3.0)<dt: lead.hp=mini(lead.max,lead.hp+3)
-	if kind=="Duel" and lead.hp>0 and fmod(time,1.0)<dt:
-		var h:=Champion.hero(self,c)
-		if h: h.mana=mini(50,h.mana+2)
-	for name in pet_wait:
-		pet_wait[name]=maxf(0,pet_wait[name]-dt)
-	roll=maxf(0,roll-dt)
-	cooldown=maxf(0,cooldown-dt)
-	pressed=maxf(0,pressed-dt)
-	guard_time+=dt
-	if steer!=Vector2.ZERO or guarding:
-		take_hand()
-	hands=maxf(0,hands-dt)
+	if Loot.wears(c,"Green leaf") and kind!="Duel" and r.number%3==0: lead.hp=mini(lead.max,lead.hp+3)
+	var h:=Champion.hero(self,c)
+	if h: h.mana=mini(50,h.mana+2)
+	for f in fighters:
+		f.moving=false
+		f["vel"]=Vector2.ZERO
+		f["knock"]=Vector2.ZERO
+		f["stun"]=maxf(0,f.get("stun",0.0)-1.0)
+		f.hurt=0.0
+
+func step(c, dt:float):
+	if not active: return
+	var r:=turn()
+	if r.has("pet_wait"):
+		pet_wait=r.pet_wait
+		ward=r.ward
+		sip=r.sip
+	if choosing():
+		if not r.auto: return
+		if not command(c,"Strike"): return
+	guarding=r.action=="Guard"
+	quarry=r.target
+	time+=dt
+	tune(c)
+	var side:=0 if r.phase=="Party" else 1
+	var pending:=false
 	for i in range(marks.size()-1,-1,-1):
 		marks[i].life-=dt
 		if marks[i].life<=0:
@@ -514,11 +545,14 @@ func step(c, dt:float):
 		f.hurt=maxf(0,f.hurt-dt)
 		f.swing=maxf(0,f.swing-dt)
 		f.fall=maxf(0,f.fall-dt)
-		f["stun"]=maxf(0,f.get("stun",0.0)-dt)
+		f["stun"]=f.get("stun",0.0)
 		f.moving=false
 		if f.hp>0:
 			alive[f.side]+=1
-			var want:=think(c,f,dt,summons)
+			var want:=Vector2.ZERO
+			if f.has("blow") or (f.side==side and not f.get("acted",true)):
+				want=think(c,f,dt,summons)
+			if f.swing>0 or f.has("blow") or (f.side==side and not f.get("acted",true)): pending=true
 			var speed: Vector2=f.get("vel",Vector2.ZERO)
 			f["vel"]=speed.move_toward(want,dt*(1700.0 if f.role=="ruler" else 760.0))
 			f.moving=f.vel.length()>16
@@ -538,7 +572,7 @@ func step(c, dt:float):
 		spawn(0,"Familiar",code,35,8,64,128,"summon")
 	fly(dt)
 	# The last one is given time to fall before anybody cheers.
-	var lost: bool=alive[0]==0 or fighters[0].hp<=0 or morale<=0 or time>150
+	var lost: bool=alive[0]==0 or fighters[0].hp<=0 or morale<=0
 	if lost or alive[1]==0:
 		if not fighters[0].has("ending"):
 			fighters[0]["ending"]=0.0
@@ -546,6 +580,11 @@ func step(c, dt:float):
 		fighters[0].ending+=dt
 		if fighters[0].ending>0.85:
 			finish(c,not lost)
+	elif not pending and missiles.is_empty():
+		if side==0:
+			r.phase="Enemy"
+		else:
+			next_round(c)
 
 func fly(dt:float):
 	for i in range(missiles.size()-1,-1,-1):
@@ -565,7 +604,7 @@ func fly(dt:float):
 						var shooter=null
 						for f in fighters:
 							if f.id==m.get("by",-1): shooter=f
-						var turned:=guarding and guard_time<window and roll<=0.5
+						var turned:=parries(shooter)
 						reach_ruler(foe,shooter,m.damage,way,false)
 						if turned and shooter!=null and shooter.hp>0:      # caught in time, it goes back where it came from
 							missiles.append({"from":end,"to":shooter.id,"damage":m.damage,"magic":m.magic,"start":end,"by":foe.id})
@@ -592,150 +631,44 @@ func nearest(f:Dictionary) -> Dictionary:
 			near=e
 	return near
 
-## Where this fighter would like to be going, and whether it is time to swing. Returns the wished-for speed.
+## A side moves together. Each surviving actor commits one action.
 func think(c, f:Dictionary, dt:float, summons:Array) -> Vector2:
-	f.delay-=dt
-	if f.get("dash",0.0)>0:
-		f["dash"]=maxf(0,f.dash-dt)
-		f["vel"]=f.get("way",Vector2.LEFT)*560.0
-		return f.vel
+	if f.has("blow"):
+		if f.swing<=0 or f.get("len",SWING)-f.swing>=f.get("wind",SWING*0.5):
+			land(c,f)
+		return Vector2.ZERO
 	var near:=nearest(f)
-	if near.is_empty() or fighters[0].has("ending"):
+	if near.is_empty() or fighters[0].has("ending") or f.stun>=0.5:
+		f["acted"]=true
 		return Vector2.ZERO
 	f["aim"]=near.id
-	apart(f,dt)
-	if f.stun>0:
-		return Vector2.ZERO
-	if f.side==1 and f.at.x>RIGHT+8 and f.speed>0 and f.swing<=0:
-		return Vector2(-f.speed*1.3,0)
 	var way: Vector2=near.at-f.at
-	var best:=way.length()
-	var by_hand: bool=f.role=="ruler" and hands>0
-	if absf(way.x)>6 and not by_hand and f.swing<=0:
-		f["face"]=signf(way.x)
-	var length: float=f.get("len",SWING)
-	var due: float=f.get("wind",SWING*0.5)
-	if f.has("blow"):
-		var gone: float=length-f.swing
-		if gone>=due or f.swing<=0:
-			land(c,f)
-			f["back"]=0.42 if f.get("style","") in ["dart","pounce","rush"] else 0.0
+	if absf(way.x)>6: f["face"]=signf(way.x)
+	if way.length()>f.reach and f.speed>0:
+		if order=="Hold" and f.side==0:
+			f["acted"]=true
 			return Vector2.ZERO
-		if f.get("style","") in ["pounce","rush"] and gone>due*0.62 and best>50:
-			f["vel"]=way.normalized()*minf(best/0.12,640.0)
-			return f.vel
-		if by_hand:
-			return steer*Vector2(46,30)
-		return Vector2.ZERO
-	if by_hand:
-		return play(c,f,length,due)
-	if f.swing>0:
-		return Vector2.ZERO
-	f["back"]=maxf(0,f.get("back",0.0)-dt)
-	if f.role=="ruler" and order=="Move" and f.at.distance_to(target)>8:
-		if absf(target.x-f.at.x)>6:
-			f["face"]=signf(target.x-f.at.x)
-		return (target-f.at).normalized()*minf(240.0,f.at.distance_to(target)*7.0)
-	# The clever step aside when the ground is about to be hit.
-	if f.role=="ruler" and roll<=0:
-		for foe in fighters:
-			if foe.side==1 and foe.has("zones") and foe.id%2==0 and foe.get("wind",0.0)-(foe.get("len",0.0)-foe.swing)<0.2 and inside(foe.zones,f.at):
-				command(c,"Dodge")
-				return Vector2.ZERO
-	var style: Array=STYLE.get(f.art,[]) if f.side==1 and f.reach<=100 else []
-	if f.role in ["boss","nemesis"]: style=planned(f)
-	var arm: float=f.reach+(80.0 if style and style[0] in ["pounce","rush"] else 0.0)
-	var stays: bool=f.speed<=0 or (order=="Hold" and f.side==0) or (order=="Move" and f.role=="ruler")
-	if best>arm:
-		if stays:
-			return Vector2.ZERO
-		var speed: float=f.speed*(1.55 if order=="Charge" and f.side==0 else 1.0)
-		if terrain=="Swamp" or (terrain=="Mountains" and f.name=="Cavalry"):
-			speed*=0.68
-		if best>250 and f.role in ["army","foe","rebel","support","hero"]: speed*=1.55     # nobody strolls into a battle
-		if f.role=="ruler" and order=="Advance" and c.realms.army>0 and quarry<0:
-			speed=62.0
-		var goal: Vector2=near.at if f.reach>100 else post_by(f,near)
-		var walk: Vector2=goal-f.at
-		if walk.length()<26: walk=way
-		return walk.normalized()*speed
-	if f.delay>0:
-		if stays: return Vector2.ZERO
-		if f.get("back",0.0)>0: return -way.normalized()*f.speed*1.15
-		# Nobody stands and waits: they sidestep, give a little ground and watch.
-		return Vector2(-signf(way.x)*(16.0 if best<f.reach*0.7 else -6.0),30.0*sin(time*1.5+f.id*1.9))
+		var speed: float=clampf(f.speed*3.0,280,500)
+		if terrain=="Swamp" or (terrain=="Mountains" and f.name=="Cavalry"): speed*=0.68
+		var goal: Vector2=near.at.clamp(Vector2(LEFT,TOP),Vector2(RIGHT,LOW))
+		if goal.distance_to(f.at)>4:
+			return (goal-f.at).normalized()*minf(speed,goal.distance_to(f.at)/dt)
+	f["acted"]=true
+	f["vel"]=Vector2.ZERO
 	if f.burn>0:
 		wound(f,5)
 		f.burn-=1
-		if f.hp==0:
-			return Vector2.ZERO
-	# Around a ruler who fights by hand, two at a time. The rest wait for an opening.
-	if f.side==1 and near.role=="ruler" and hands>0 and f.reach<=100:
-		var busy:=0
-		for e in fighters:
-			if e.side==1 and e.has("blow") and e.reach<=100: busy+=1
-		if busy>=2:
-			f.delay=0.22
-			return Vector2.ZERO
-	attack(c,f,near,style,summons)
+		if f.hp==0: return Vector2.ZERO
+	if f.role=="ruler":
+		swing_out(c,f)
+	else:
+		var style: Array=STYLE.get(f.art,[]) if f.side==1 and f.reach<=100 else []
+		if f.role in ["boss","nemesis"]: style=planned(f)
+		attack(c,f,near,style,summons)
 	return Vector2.ZERO
 
-## Around a target there is room on both sides, and each comes to his own spot.
-func post_by(f:Dictionary, near:Dictionary) -> Vector2:
-	var rank:=0
-	for e in fighters:
-		if e.side==f.side and e.id<f.id and e.hp>0 and e.reach<=100 and e.get("aim",-1)==near.id: rank+=1
-	var side:=1.0 if f.side==1 else -1.0
-	var spots:=[[1,0],[1,38],[-1,6],[1,-38],[-1,-34],[-1,42]]
-	var spot: Array=spots[rank%6]
-	return Vector2(near.at.x+side*spot[0]*f.reach*0.74,clampf(near.at.y+(spot[1] if f.art!=46 else -30),TOP,LOW))
-
-## Nobody stands inside anybody else.
-func apart(f:Dictionary, dt:float):
-	if f.speed<=0: return
-	for other in fighters:
-		if other.id==f.id or other.hp<=0: continue
-		var gap: Vector2=f.at-other.at
-		var room:=118.0 if other.role in ["boss","keep"] else (74.0 if other.side==f.side else (84.0 if 46 in [other.art,f.art] else 54.0))
-		if absf(gap.x)<room and absf(gap.y)<26:
-			var push:=signf(gap.x) if absf(gap.x)>1 else (1.0 if f.id>other.id else -1.0)
-			var deep:=1.0-absf(gap.x)/room
-			f.at.x+=push*dt*(40+90*deep)
-			f.at.y+=(signf(gap.y) if absf(gap.y)>1 else (1.0 if f.id>other.id else -1.0))*dt*(26+50*deep)
-
-## The thumbs decide: walk, strike, guard.
-func play(c, f:Dictionary, length:float, due:float) -> Vector2:
-	var free: bool=f.swing<=0 or length-f.swing>due+0.09
-	if pressed>0 and free and not guarding:
-		pressed=0
-		swing_out(c,f)
-		return f.vel
-	if absf(steer.x)>0.2 and f.swing<=0:
-		f["face"]=signf(steer.x)
-	var speed:=64.0 if guarding else (90.0 if f.swing>0 else 232.0)
-	if terrain=="Swamp": speed*=0.75
-	if f.get("swift",0.0)>0: speed*=1.4
-	return steer*Vector2(speed,speed*0.68)
-
 func swing_out(c, f:Dictionary):
-	var pick:={}
-	var best:=150.0
-	for e in fighters:
-		if e.side==1 and e.hp>0:
-			var gap: Vector2=e.at-f.at
-			var d:=gap.length()-(46.0 if e.role in ["boss","keep"] else 0.0)
-			if steer.x*gap.x<-0.2 and absf(steer.x)>0.3: d+=70       # the way he is pushed counts
-			if d<best:
-				best=d
-				pick=e
-	var way:=Vector2(f.get("face",1.0),0)
-	if pick:
-		way=(pick.at-f.at).normalized()
-		if absf(pick.at.x-f.at.x)>4: f["face"]=signf(pick.at.x-f.at.x)
-	elif absf(steer.x)>0.2:
-		f["face"]=signf(steer.x)
-		way=steer.normalized()
-	var n: int=(int(f.get("combo",-1))+1)%3 if time-f.get("last",-9.0)<0.75 else 0
+	var n: int=(int(f.get("combo",-1))+1)%3
 	var hit: Array=COMBO[n]
 	var style:=["down","up","spin"][n] as String
 	if f.get("fury",0.0)>=100:
@@ -759,8 +692,7 @@ func swing_out(c, f:Dictionary):
 	f["style"]=style
 	f.swing=hit[1]
 	f.delay=0.3
-	f["vel"]=way*Vector2(1,0.7)*clampf((best-(46.0 if pick and pick.art!=46 else 80.0))/0.12 if pick else 150.0,60.0,560.0) if not far else Vector2.ZERO
-	f["blow"]=["bolt" if far else "arc",maxi(1,roundi(might(c,f)*hit[0]))]
+	f["blow"]=["bolt" if far else "arc",maxi(1,roundi(might(c,f)*hit[0]*2.0))]
 	sound="swish"
 
 ## What the ruler's arm is worth right now.
@@ -997,7 +929,7 @@ func cleave(c, f:Dictionary, power:int):
 		var more:=46.0 if foe.role in ["boss","keep"] else 0.0
 		var ahead: float=gap.x*f.get("face",1.0)
 		var there: bool=(gap*Vector2(1,1.6)).length()<175+more if style=="whirl" else ahead>-24 and ahead<(104.0 if style!="spin" else 126.0)+more+arm and absf(gap.y)<50+more+(16.0 if arm==24.0 else 0.0)
-		if not there: continue
+		if not there and foe.id!=f.get("aim",-1): continue
 		caught+=1
 		if style=="spin":
 			habit("combo")
@@ -1012,7 +944,7 @@ func cleave(c, f:Dictionary, power:int):
 		else: Loot.strike(self,c,f,foe,style)
 		if style!="whirl": rouse(f,7)
 	if caught:
-		f["chain"]=int(f.get("chain",0))+caught if time-f.get("chained",-9.0)<2.2 else caught
+		f["chain"]=int(f.get("chain",0))+caught if f.get("combo",0)>0 else caught
 		f["chained"]=time
 	if caught>1:
 		events.append(["burst",f.at+Vector2(f.get("face",1.0)*70,0)])

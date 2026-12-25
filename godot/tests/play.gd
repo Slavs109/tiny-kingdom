@@ -240,7 +240,6 @@ func thumbs(c):
 	w.act()
 	await process_frame
 	expect(c.battle.active and c.battle.fighters[0].at.distance_to(stood)<2,"The fight starts where he stands")
-	# both thumbs: walk, guard, strike
 	var me: Dictionary=c.battle.fighters[0]
 	for f in c.battle.fighters:
 		if f.side==1:
@@ -248,28 +247,18 @@ func thumbs(c):
 			f.max=400
 	await create_timer(1.2).timeout
 	pad=w.book.transform
-	await finger(1,pad*w.pad_at("guard"),true)
-	expect(c.battle.guarding and c.battle.hands>0,"Holding the guard")
-	await finger(1,pad*w.pad_at("guard"),false)
-	await process_frame
-	expect(not c.battle.guarding,"And lowering it")
-	var began: float=me.at.x
-	await finger(0,pad*w.stick_at(),true)
-	var walk:=InputEventScreenDrag.new()
-	walk.index=0
-	walk.position=pad*(w.stick_at()+Vector2(-56,0))
-	root.push_input(walk,true)
-	await create_timer(0.5).timeout
-	expect(me.at.x<began-40,"Walks where the thumb points (%d)"%int(me.at.x-began))
-	await finger(0,pad*w.stick_at(),false)
-	me.at=c.battle.nearest(me).at-Vector2(80,0)
-	await finger(1,pad*w.pad_at("strike"),true)
-	await finger(1,pad*w.pad_at("strike"),false)
-	await create_timer(0.7).timeout
-	expect(int(me.get("chain",0))>0,"The strike lands")
-	await finger(1,pad*w.pad_at("dodge"),true)
-	await finger(1,pad*w.pad_at("dodge"),false)
-	expect(c.battle.roll>0,"Dodges")
+	for combat_action in ["guard","strike","dodge"]:
+		await finger(1,pad*w.pad_at(combat_action),true)
+		await finger(1,pad*w.pad_at(combat_action),false)
+		expect(not c.battle.choosing(),"Committed "+combat_action)
+		if combat_action=="guard": expect(c.battle.guarding,"Block lasts after release")
+		if combat_action=="dodge": expect(c.battle.roll>0,"Dodges")
+		for i in 450:
+			if c.battle.choosing(): break
+			await process_frame
+		expect(c.battle.choosing(),"Next turn")
+		if combat_action=="strike": expect(int(me.get("chain",0))>0,"The strike lands")
+	await press("Auto")
 	me.hp=me.max
 	for f in c.battle.fighters:
 		if f.side==1: f.hp=1
@@ -507,6 +496,7 @@ func start():
 	await create_timer(3.0).timeout
 	expect(c.battle.active,"Entered battle")
 	await press("Starfall")
+	await press("Auto")
 	await create_timer(16).timeout
 	expect(not c.battle.active and c.world.won==1,"Won battle")
 	await press("Kingdom")

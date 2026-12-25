@@ -90,16 +90,11 @@ func play(c, name:String, most:int):
 	while b.active and n<420 and shots<most:
 		await process_frame
 		n+=1
-		var me: Dictionary=b.fighters[0]
-		var foe: Dictionary=b.nearest(me)
-		if foe and b.time>0.8:
-			var far: bool=b.kind=="Duel" and b.Champion.form(b,c)[0]!="blade"
-			var gap: Vector2=foe.at-me.at
-			w.active_stick=gap.length()>(340 if far else 78)
-			w.stick=gap.normalized() if w.active_stick else Vector2.ZERO
-			if gap.length()<(640 if far else 110) and n%8==0: b.command(c,"Strike")
-			if b.kind=="Duel" and n%50==45: b.command(c,"Skill "+b.Champion.moves(b.Champion.hero(b,c))[0])
-			if b.kind!="Duel" and n==60: b.command(c,"Potion fire")
+		if b.choosing():
+			var action: String="Strike"
+			if b.kind=="Duel" and b.cooldown<=0: action="Skill "+b.Champion.moves(b.Champion.hero(b,c))[0]
+			elif b.turn().number==2: action="Starfall"
+			if not b.command(c,action): b.command(c,"Strike")
 		if n%26==1:
 			await snap("%s_%03d"%[name,n])
 			shots+=1

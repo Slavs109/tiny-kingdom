@@ -56,7 +56,6 @@ const STICK:=Vector2(126,497)
 const ACT:=Vector2(1166,512)
 ## In battle the right thumb has three pads. [where, how big]
 const PADS={"strike":[Vector2(1150,522),74.0],"guard":[Vector2(996,588),52.0],"dodge":[Vector2(1016,462),47.0]}
-var guard_finger:=-1
 var trail:=PackedVector2Array()     # the way round to where we are going
 var stuck:=0.0
 
@@ -348,10 +347,8 @@ func _process(delta):
 	if c and not frozen:
 		autosave+=delta
 		if c.battle.active:
-			c.battle.steer=stick if active_stick else Vector2.ZERO
-			if guard_finger<0: c.battle.guarding=false
 			if stage.hold<=0:          # a heavy blow stops everything for a blink
-				tick_bank+=minf(delta,0.25)*stage.pace()
+				tick_bank+=minf(delta,0.25)*stage.pace()*c.battle.turn().speed
 			while tick_bank>=1.0/30:
 				c.battle.step(c,1.0/30)
 				tick_bank-=1.0/30
@@ -991,12 +988,11 @@ func pads(event) -> bool:
 				act_finger=id
 				book.press_pad("dodge")
 				if c.battle.command(c,"Dodge"): buzz(18,0.4)
-				c.battle.take_hand()
 				return true
 			"guard":
-				guard_finger=id
+				act_finger=id
 				book.press_pad("guard")
-				c.battle.block(true)
+				c.battle.command(c,"Guard")
 				return true
 		return false
 	if id==stick_finger:
@@ -1009,11 +1005,6 @@ func pads(event) -> bool:
 		else:
 			active_stick=true
 			push_stick(event.position)
-		return true
-	if id==guard_finger:
-		if up:
-			guard_finger=-1
-			if c: c.battle.guarding=false
 		return true
 	if id==act_finger:
 		if up: act_finger=-1
@@ -1038,7 +1029,7 @@ func on_pad(at:Vector2) -> String:
 		return ""
 	var p: Vector2=book.transform.affine_inverse()*at
 	if c.battle.active:
-		if p.distance_to(stick_at())<100: return "stick"
+		if not c.battle.choosing(): return ""
 		for what in PADS:
 			if p.distance_to(pad_at(what))<PADS[what][1]+6: return what
 		return ""
@@ -1088,7 +1079,7 @@ func _unhandled_input(event):
 
 func choose(point:Vector2):
 	if c.battle.active:
-		c.battle.hands=0
+		if not c.battle.choosing(): return
 		for f in c.battle.fighters:       # a tap on an enemy: that one
 			if f.side==1 and f.hp>0 and Rect2(f.at-Vector2(60,170 if f.role!="boss" else 260),Vector2(120,190 if f.role!="boss" else 280)).has_point(point):
 				c.battle.quarry=f.id
@@ -1096,9 +1087,6 @@ func choose(point:Vector2):
 				stage.bits.append([f.at-Vector2(0,40),Vector2.ZERO,0.35,0.35,"ring",90.0,0.0])
 				return
 		c.battle.quarry=-1
-		c.battle.target=point.clamp(Vector2(80,c.battle.TOP),Vector2(1200,c.battle.LOW))
-		c.battle.order="Move"
-		stage.bits.append([c.battle.target,Vector2.ZERO,0.35,0.35,"ring",70.0,0.0])
 		return
 	var ringed: bool=book.unwheel()
 	var hit:=hit_at(point)

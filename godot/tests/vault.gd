@@ -30,27 +30,13 @@ func fight(c, who:int, monster:String, clever:=true) -> bool:
 	c.combat.enemy=monster
 	var b=c.battle
 	b.begin(c,"Duel",who)
-	var form: Array=b.Champion.form(b,c)
 	var n:=0
+	if not clever: b.command(c,"Auto")
 	while b.active and n<6000:
 		n+=1
-		var me: Dictionary=b.fighters[0]
-		var foe: Dictionary=b.nearest(me)
-		b.steer=Vector2.ZERO
-		b.guarding=false
-		if foe and clever:
-			b.take_hand()
-			var gap: Vector2=foe.at-me.at
-			var want:=84.0 if form[0]=="blade" else 330.0
-			if gap.length()>want+20: b.steer=gap.normalized()
-			elif form[0]!="blade" and gap.length()<200: b.steer=-gap.normalized()
-			if n%7==0 and gap.length()<(120.0 if form[0]=="blade" else 640.0): b.command(c,"Strike")
+		if clever and b.choosing():
 			var skills: Array=b.Champion.moves(b.Champion.hero(b,c))
-			if b.cooldown<=0 and n%40==0: b.command(c,"Skill "+skills[(n/40)%skills.size()])
-			for f in b.fighters:
-				if f.side!=1 or f.hp<=0: continue
-				if f.has("zones") and b.inside(f.zones,me.at): b.steer=Vector2(-1,0.4); b.command(c,"Dodge")
-				elif f.has("blow") and f.wind-(f.len-f.swing)<0.12 and f.reach<=100 and n%2: b.block(true)
+			if not b.command(c,"Skill "+skills[(b.turn().number-1)%skills.size()]): b.command(c,"Strike")
 		b.step(c,1.0/30)
 		b.events.clear()
 	check(not b.active,"%s against %s ends"%[c.heroes.roster[who]["class"],monster])
@@ -70,8 +56,14 @@ func _init():
 	c.battle.fighters[0].hp=30
 	check(c.battle.command(c,"Potion heal") and c.battle.fighters[0].hp==90 and L.held(c,"heal")==0,"A tonic mends 60")
 	check(not c.battle.command(c,"Potion fury"),"One sip at a time")
+	for tick in 300:
+		if c.battle.choosing(): break
+		c.battle.step(c,1.0/30)
 	c.battle.sip=0
 	check(c.battle.command(c,"Potion fury") and c.battle.fighters[0].fury==100,"Pepper brew")
+	for tick in 300:
+		if c.battle.choosing(): break
+		c.battle.step(c,1.0/30)
 	c.battle.sip=0
 	var before: int=c.battle.fighters.filter(func(f):return f.side==1)[0].hp
 	check(c.battle.command(c,"Potion fire") and c.battle.fighters.filter(func(f):return f.side==1)[0].hp<before,"Fire flask")
@@ -107,10 +99,7 @@ func _init():
 		c.battle.begin(c,"Patrol")
 		var n:=0
 		while c.battle.active and n<5000:
-			c.battle.take_hand()
-			var foe: Dictionary=c.battle.nearest(c.battle.fighters[0])
-			c.battle.steer=(foe.at-c.battle.fighters[0].at).normalized() if foe and foe.at.distance_to(c.battle.fighters[0].at)>70 else Vector2.ZERO
-			if n%6==0: c.battle.command(c,"Strike")
+			if c.battle.choosing(): c.battle.command(c,"Strike")
 			c.battle.step(c,1.0/30)
 			c.battle.events.clear()
 			n+=1

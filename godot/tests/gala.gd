@@ -32,6 +32,7 @@ func through(c, what:String):
 
 func fight(c):
 	var n:=0
+	c.battle.command(c,"Auto")
 	while c.battle.active and n<9000:
 		c.battle.step(c,1.0/30)
 		c.battle.events.clear()

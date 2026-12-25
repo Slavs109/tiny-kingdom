@@ -745,7 +745,7 @@ func thumb_pads(act:bool):
 		act_word=fixed(label(ui,"Action",25,PAPER,true),game.ACT.x-66,game.ACT.y+8,132,38)
 		typography(act_word,25,true,PAPER,6)
 
-## ---- a fight: the left thumb walks, the right one strikes, guards and slips away
+## Battle orders remain available until the player commits.
 var pads:={}
 var fury:Control
 var chain_text:Label
@@ -757,8 +757,8 @@ func battle_hud():
 	pads.clear()
 	arts.clear()
 	var solo:=Champion.hero(c.battle,c)
-	joystick=round_(game.stick_at(),78,Color(0.20,0.13,0.24,0.42),PAPER,4)
-	knob=round_(game.stick_at(),38,Color("f6d58c"),INK,4)
+	bar("Auto",order.bind("Auto"),24,630,158,66)
+	bar("Speed",order.bind("Speed"),190,630,88,66)
 	var looks:={"strike":[art.tool(art.BLADES[c.player.gear[0]]) if not solo else art.tool({"blade":"iron","arrow":"star","spark":"staff"}[Champion.form(c.battle,c)[0]]),"Strike" if not solo or Champion.form(c.battle,c)[0]=="blade" else "Shoot",RED],"guard":[art.mark("guard"),"Block",Color("3d6fa8")],"dodge":[art.mark("speed"),"Dodge",TEAL]}
 	for what in looks:
 		var r: float=game.PADS[what][1]
@@ -851,10 +851,10 @@ func arts_update():
 	for key in arts:
 		var btn: Button=arts[key][0]
 		if not is_instance_valid(btn): continue
-		if solo: btn.disabled=c.battle.cooldown>0 or solo.mana<10
+		if solo: btn.disabled=not c.battle.choosing() or c.battle.cooldown>0 or solo.mana<10
 		else:
 			var n:=Loot.held(c,key)
-			btn.disabled=c.battle.sip>0 or n<=0
+			btn.disabled=not c.battle.choosing() or c.battle.sip>0 or n<=0
 			arts[key][1].text=str(n)
 		btn.modulate.a=0.6 if btn.disabled else 1.0
 
@@ -869,8 +869,9 @@ func battle_update():
 	arts_update()
 	if is_instance_valid(knob): knob.position=game.stick_at()-knob.size/2+game.stick*44
 	if is_instance_valid(fury): fury.queue_redraw()
-	if pads.has("dodge"): pads.dodge.modulate.a=0.45 if b.roll>0 else 1.0
-	if pads.has("guard"): pads.guard.modulate=Color(1.35,1.35,1.5) if b.guarding else Color.WHITE
+	for pad in pads.values(): pad.modulate.a=1.0 if b.choosing() else 0.45
+	if pads.has("dodge") and b.choosing(): pads.dodge.modulate.a=0.45 if b.roll>0 else 1.0
+	if pads.has("guard") and b.choosing(): pads.guard.modulate=Color(1.35,1.35,1.5) if b.guarding else Color.WHITE
 	for f in b.fighters:
 		if f.role in ["boss","nemesis"]: fill(f.name,f.hp,f.max)
 	if is_instance_valid(chain_text):
@@ -1095,21 +1096,25 @@ func hud_update():
 	if page!="" or not c:
 		return
 	if c.battle.active:
-		clock.text="%s   •   %s"%[c.world.regions[c.world.place].title,{"Move":"On the move","Advance":"Advancing","Hold":"Holding the line","Charge":"Charging!"}.get(c.battle.order,c.battle.order)] if c.battle.fighters.size()>4 else c.world.regions[c.world.place].title
+		var turn: Dictionary=c.battle.turn()
+		clock.text="Round %d   •   %s"%[turn.number,{"Choose":"Your turn","Party":"Allies","Enemy":"Enemies"}.get(turn.phase,"Resolving")]
+		menu_buttons.Auto.text="Stop auto" if turn.auto else "Auto"
+		menu_buttons.Speed.text="%dx"%turn.speed
+		for key in ["Retreat","Hold","Charge","Rally"]:
+			if menu_buttons.has(key): menu_buttons[key].disabled=not c.battle.choosing()
 		battle_update()
 		var me: Dictionary=c.battle.fighters[0]
 		fill("Health",me.hp,me.max)
 		var solo:=Champion.hero(c.battle,c)
 		fill("Mana",c.town.stock.mana if not solo else solo.mana,100 if not solo else 50)
 		if solo:
-			clock.text=me.name
 			return
 		fill("Morale",c.battle.morale,100)
-		menu_buttons.Starfall.disabled=c.battle.cooldown>0 or c.town.stock.mana<c.battle.star_cost(c)
+		menu_buttons.Starfall.disabled=not c.battle.choosing() or c.battle.cooldown>0 or c.town.stock.mana<c.battle.star_cost(c)
 		for name in Pets.party(c):
 			var skill:=Pets.ability(c,name)
 			if skill and menu_buttons.has(skill[0]):
-				menu_buttons[skill[0]].disabled=not c.battle.pet_ready(c,name)
+				menu_buttons[skill[0]].disabled=not c.battle.choosing() or not c.battle.pet_ready(c,name)
 		return
 	place_ring()
 	if not game.stage.parlor.is_empty():
@@ -2009,7 +2014,7 @@ func start_fight(mission:String, here:bool):
 			f.at.y=clampf(f.at.y,c.battle.TOP,c.battle.LOW)
 	show_page("")
 	if c.world.won<3:
-		toast("Stick walks   •   Strike   •   hold Block   •   Dodge")
+		toast("Tap a foe, then choose your move. Auto plays for you.")
 		note_time=6.0
 	game.update_audio()
 	print("TK_FIGHT begin ",mission)

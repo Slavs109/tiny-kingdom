@@ -49,7 +49,6 @@ static func perform(b, c, skill:String) -> bool:
 	if foe.is_empty(): return false
 	h.mana-=10
 	b.cooldown=3.2
-	b.take_hand()
 	b.guarding=false
 	var way:=Vector2(signf(foe.at.x-me.at.x),0)
 	me["face"]=way.x if way.x!=0 else 1.0

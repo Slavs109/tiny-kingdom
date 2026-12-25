@@ -74,6 +74,7 @@ func _initialize():
 	c.battle.target=Vector2(103,502)
 	c.battle.order="Move"
 	c.battle.command(c,"Starfall")
+	c.battle.command(c,"Auto")
 	for tick in 4500:
 		c.battle.step(c,1.0/30)
 	print("Siege ",c.battle.result," morale ",c.battle.morale," army ",c.realms.army," land ",c.realms.land," time ",c.battle.time," ruler ",c.player.hp," battle ",c.battle.kind)
@@ -83,6 +84,7 @@ func _initialize():
 	c.world.regions[1].depth=2
 	c.player.hp=120
 	c.battle.begin(c,"Boss")
+	c.battle.command(c,"Auto")
 	for tick in 4500:
 		c.battle.step(c,1.0/30)
 	check(c.world.regions[1].cleared and "Sunbreaker" in c.player.items,"Dungeon reward")

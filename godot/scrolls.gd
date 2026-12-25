@@ -758,7 +758,7 @@ const LAND_SAY={"Grasslands":"Soft hills, loud larks. A good place to forget you
 	"Volcano":"The ground is warm. That is not a good sign.","Desert":"Sand in the bread, sand in the boots, sand in the songs.","Magic woods":"The mushrooms are watching. They approve, so far.","Islands":"Every path ends in water. Bring a dry book.","Swamp":"Something went \"blorp\". It was not Dante.","Blight":"Nothing grows here on purpose."}
 const SITE_SAY={"Village":"Smoke, bread and gossip.","Cave":"Dark, damp, and somebody is snoring.","Ruins":"Somebody's kitchen, a thousand years ago.","Dungeon":"Bars on the inside. Think about that.","Lost temple":"It was never lost. It was hiding.","Old keep":"The roof left. The ghosts stayed.","Dragon lair":"Warm, golden, and very much occupied.","Buried vault":"They buried it for a reason. The reason was gold.","Fey court":"Do not eat the cake.","Sunken city":"The streets are all canals now."}
 const FOES=[16,17,18,20,21,22,23,46]
-const FOE_SAY={16:"Wolves: they crouch, then they leap. Step aside.",17:"Skeletons: steady swordsmen. Block as the star flashes.",18:"Trolls: get off the red ground before the club lands.",20:"Goblins: quick jab, quick exit. Catch them on the way out.",21:"Orcs: one big swing. It breaks a stance.",22:"Gargoyles: spit fire from afar. Block it back at them.",23:"Bandits: rush in with a blade. Sidestep.",46:"Giants: slow, enormous, and the floor shakes."}
+const FOE_SAY={16:"Wolves: they crouch, then they leap. Step aside.",17:"Skeletons: steady swordsmen. Block to build fury.",18:"Trolls: dodge their heavy slams.",20:"Goblins: quick jab, quick exit. Catch them on the way out.",21:"Orcs: one big swing. It breaks a stance.",22:"Gargoyles: spit fire from afar. Block it back at them.",23:"Bandits: rush in with a blade. Sidestep.",46:"Giants: slow, enormous, and the floor shakes."}
 static func explore(b):
 	var c=b.c
 	var r: Dictionary=c.world.regions[c.world.place]
@@ -853,11 +853,11 @@ const LESSONS=[["Inside","soven","Tap a building and choose Enter. Walk with the
 	["People","f34","Hold someone to lift them, and drop them on a building to give them work. They remember what you decide, for days."],
 	["Buildings","mhammer","Tap one and choose Enter to look inside. Touch the stars in there to help. Tap again to upgrade."],
 	["The farm","f25","Ripe beds and full udders are quickest by hand. What you make sells in Stores, and a caravan pays double every fourth day."],
-	["Fighting","toak","The stick walks, Strike hits. Three in a row is a combo, and the third blow throws them back. When the ring around Strike is full, the next one hits everybody."],
-	["Blocking","mguard","Hold Block to take less. Raise it just as the star flashes for a perfect block: the attacker is dazed, and fire goes back where it came from."],
-	["Dodging","mspeed","Slips through anything, in the direction you push. Leave the red ground before it fills up."],
+	["Fighting","toak","Tap a foe and choose one move. Allies act first, then enemies. Three consecutive strikes end with a spin. A full ring unleashes fury."],
+	["Blocking","mguard","Block reduces damage and builds fury. Every third round it parries and reflects missiles. A Watchful eye grants this every round."],
+	["Dodging","mspeed","Dodge avoids attacks for one round. You must wait one more round before dodging again. Beware rivals who know your tricks."],
 	["Your story","dstatue","Find it in the Journal. It comes to you in its own time, and what you answer matters at the end."],
-	["Hands off","msleep","Leave the controls alone and your ruler fights by himself. Tap an enemy to choose who comes first. Tap the ground to move there."],
+	["Hands off","msleep","Auto chooses strikes until you stop it. Switch between normal and triple animation speed at any time."],
 	["Companions","f2","Pets start as babies and grow by fighting beside you. A stronger bond opens new abilities."],
 	["Supplies","hMill","A sawmill and a quarry never sleep. A mill feeds a bakery. A forge turns ore into metal."],
 	["The kingdom","i4","The Kingdom button holds the market, your company, the court, the journal, yourself and your pets. A red dot means somebody is waiting."],

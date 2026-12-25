@@ -39,6 +39,7 @@ func _initialize():
 	if not c.battle.active:
 		c.battle.begin(c,"Explore")
 	check(c.battle.command(c,"Starfall"),"Cast")
+	c.battle.command(c,"Auto")
 	c.battle.step(c,0.04)
 	check(a.save(c,0),"Save mid battle")
 	var copy=a.restore(0,false)

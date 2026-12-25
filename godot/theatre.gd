@@ -2721,7 +2721,7 @@ func draw_fight(jolt:Vector2):
 				tex=art.ruler(c)
 				var blade: String=art.BLADES[c.player.gear[0]]
 				if c.player.gear[1] in ["Patched shirt","Founder's mantle"] or not blade in ["stick","oak","iron"]: with=blade
-			if b.guarding or (b.order=="Hold" and b.hands<=0 and swing<=0): pose="Blocking"
+			if b.guarding or (b.order=="Hold" and swing<=0): pose="Blocking"
 			if f.has("ending") and f.hp>0 and f.ending>0.35: pose="Celebrating"
 		if f.role=="pet":
 			var s:=Pets.stage(c,f.name)

@@ -56,27 +56,14 @@ func start():
 			await process_frame
 			n+=1
 			if not b.active: break
-			var me: Dictionary=b.fighters[0]
-			var foe: Dictionary=b.nearest(me)
-			if foe and b.time>0.8:
-				var gap: Vector2=foe.at-me.at
-				w.active_stick=gap.length()>78
-				w.stick=gap.normalized() if w.active_stick else Vector2.ZERO
-				if gap.length()<104 and n%8==0: b.command(c,"Strike")
-				var threat:=false
-				for f in b.fighters:
-					if f.side==1 and f.has("zones") and b.inside(f.zones,me.at) and f.wind-(f.len-f.swing)<0.3 and b.roll<=0:
-						w.stick=Vector2(-1,0.3)
-						b.steer=w.stick
-						b.command(c,"Dodge")
-					elif f.side==1 and f.has("blow") and f.wind>0.3 and f.wind-(f.len-f.swing)<0.12 and n%2: threat=true
-				w.guard_finger=5 if threat else -1
-				if threat: b.block(true)
-				if n==200: b.command(c,"Starfall")
+			if b.choosing():
+				var action: String="Strike"
+				if b.kind=="Duel" and b.cooldown<=0: action="Skill "+b.Champion.moves(b.Champion.hero(b,c))[0]
+				elif b.turn().number==2: action="Starfall"
+				if not b.command(c,action): b.command(c,"Strike")
 			if n%int(OS.get_environment("EVERY") if OS.get_environment("EVERY") else "9")==1 and shots<70:
 				await snap("%s%03d"%[spec[0],n])
 				shots+=1
-		w.guard_finger=-1
 		w.active_stick=false
 		print("ARENA ",spec[0]," ",b.result," ",b.time)
 	w.sound.shutdown()
