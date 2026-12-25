@@ -1,0 +1,89 @@
+name: Godot owner-requested preview (no emulator)
+on:
+  push:
+    branches: [godot-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    if: github.ref == 'refs/heads/godot-rebuild' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[preview-no-emulator]'))
+    uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
+  preview:
+    needs: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Version and explicit test deferral
+        run: |
+          set -euo pipefail
+          code=$((10200+GITHUB_RUN_NUMBER))
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=godot-v2.0.$code-preview" >> "$GITHUB_ENV"
+          echo 'Owner requested emulator deferral on 2026-12-25. Test-only preview; production identity unavailable.'
+      - name: Prepare and run Godot checks
+        run: |
+          set -euo pipefail
+          bash tools/engine.sh
+          export G="$RUNNER_TEMP/tiny-engine/godot"
+          bash tools/check.sh
+          mkdir -p quality-diagnostics
+          cp build/game-tests.log quality-diagnostics/
+          gradle wrapper --gradle-version 8.9
+      - name: Lint, unit tests and test-signed export
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew lintRelease testReleaseUnitTest :app:emulatorGodot --stacktrace
+      - name: Verify APK, manifest, size and checksum
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk="dist/TinyKingdom-2.0.$VERSION_CODE-preview.apk"
+          cp "build/qa/TinyKingdom-TEST-ONLY-$VERSION_CODE.apk" "$apk"
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)"
+          "$signer" verify --verbose --print-certs "$apk" | tee "$apk.cert"
+          grep -F 'CN=Tiny Kingdom Emulator Test Only' "$apk.cert"
+          "$aapt" dump badging "$apk" | tee quality-diagnostics/preview-manifest.txt
+          "$aapt" dump permissions "$apk" | tee quality-diagnostics/preview-permissions.txt
+          grep -F "name='com.slavs109.tinykingdom' versionCode='$VERSION_CODE'" quality-diagnostics/preview-manifest.txt
+          test "$(stat -c%s "$apk")" -lt 500000000
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - name: Upload quality evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-quality
+          path: |
+            quality-diagnostics/
+            **/build/reports/
+            **/build/test-results/
+          if-no-files-found: ignore
+      - name: Upload signed preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-apk
+          path: dist/
+          if-no-files-found: error
+      - name: Publish explicitly labeled prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          Internal test-signed preview. Android emulator and on-device validation were explicitly deferred by the owner for this build. Local Godot tests, Android lint/unit tests, APK signing, manifest, size and SHA-256 verification are required. The ephemeral QA certificate is not the original production signing identity; installation over an existing version is not guaranteed. Do not uninstall an installed game to install this preview. No production release or upgrade compatibility claim.
+          EOF
+          gh release create "$RELEASE_TAG" dist/*.apk dist/SHA256SUMS.txt dist/*.cert --target "$GITHUB_SHA" --prerelease --title "Tiny Kingdom 2.0.$VERSION_CODE (test preview)" --notes-file "$RUNNER_TEMP/notes.md"
+          mkdir -p "$RUNNER_TEMP/check"
+          gh release download "$RELEASE_TAG" -p '*.apk' -D "$RUNNER_TEMP/check"
+          (cd "$RUNNER_TEMP/check" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")
+          gh release view "$RELEASE_TAG" --json assets,isPrerelease -q '.'
