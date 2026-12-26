@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.slavs109.tinykingdom/com.godot.game.GodotApp }
+Status: ok
+LaunchState: COLD
+Activity: com.slavs109.tinykingdom/com.godot.game.GodotApp
+TotalTime: 2389
+WaitTime: 2425
+Complete

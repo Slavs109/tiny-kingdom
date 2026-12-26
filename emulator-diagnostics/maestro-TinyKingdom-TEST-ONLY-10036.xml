@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<testsuites>
+  <testsuite name="Test Suite" device="test" tests="1" failures="0" time="38.379" timestamp="2026-12-26T19:56:44">
+    <testcase id="The title screen opens and stays up" name="The title screen opens and stays up" classname="The title screen opens and stays up" file=".maestro/godot/new-reign.yaml" time="38.361" timestamp="2026-12-26T19:56:44" status="SUCCESS"/>
+  </testsuite>
+</testsuites>

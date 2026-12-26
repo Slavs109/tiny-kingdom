@@ -1,0 +1,15 @@
+12-26 19:56:45.677 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:45.755 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:45.859 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:45.932 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:45.999 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:46.084 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:46.146 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:46.230 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:46.335 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:46.408 W/UiDevice( 5044): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 19:56:48.799 I/ImeTracker(  587): com.slavs109.tinykingdom:6e63d801: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-26 19:56:48.799 I/ImeTracker(  587): com.slavs109.tinykingdom:6e63d801: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 19:56:48.802 I/GoogleInputMethodService( 1444): GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.slavs109.tinykingdom, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-26 19:56:48.806 W/PackageConfigPersister(  587): App-specific configuration not found for packageName: com.slavs109.tinykingdom and userId: 0
+12-26 19:57:00.378 W/ndroid.systemui(  979): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~bSxrJqxsjpp2b7pmCVhAMw==/com.slavs109.tinykingdom-IcbJnUg0ctQeiwngTJN9TA==/base.apk' with 2 weak references
