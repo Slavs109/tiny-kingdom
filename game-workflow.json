@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "stages": {
+    "concept": {
+      "evidence": {
+        "design": "GAME_DESIGN.md",
+        "references": "REFERENCES.md"
+      }
+    }
+  }
+}
