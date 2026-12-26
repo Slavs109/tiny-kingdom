@@ -122,6 +122,8 @@ static func settings(b):
 		game.apply_graphics())
 	switch(b,g,"Art style","home","Paper craft" if game.Paper.on else "Painted","Cut-outs with thick outlines." if game.Paper.on else "The storybook paintings.",func():
 		game.dress_world(not game.Paper.on))
+	switch(b,g,"3D town art","home","On" if game.stage.spatial_art else "Off","Original 3D village preview; classic rigs remain for unsupported roles.",func():
+		game.stage.spatial_art=not game.stage.spatial_art)
 	switch(b,g,"Frame limit","speed",str(game.frame_limit) if game.frame_limit else "Auto","Low graphics caps play at 30 FPS." if game.graphics==2 else "Auto adapts to screen and load.",func():
 		game.frame_limit={0:30,30:60,60:120,120:0}[game.frame_limit]
 		game.auto_limit=0

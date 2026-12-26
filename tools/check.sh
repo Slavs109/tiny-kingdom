@@ -27,6 +27,7 @@ run -s tests/systems.gd
 run -s tests/beginning.gd
 run -s tests/battle.gd
 run -s tests/vfx_budget.gd
+run -s tests/kingdom_3d.gd
 run -s tests/saga.gd
 run -s tests/vault.gd
 run -s tests/gala.gd

@@ -148,6 +148,7 @@ func settings(write:bool):
 		cfg.set_value("play","graphics",graphics)
 		cfg.set_value("play","gauge",gauge)
 		cfg.set_value("play","style","paper" if Paper.on else "painted")
+		cfg.set_value("play","spatial_art",stage.spatial_art)
 		cfg.set_value("play","stick",joystick)
 		cfg.set_value("play","buzz",vibration)
 		cfg.set_value("play","fps",frame_limit)
@@ -165,6 +166,7 @@ func settings(write:bool):
 					sound.levels[key]=clampf(mix[key],0,1)
 		graphics=clampi(int(cfg.get_value("play","graphics",2 if cfg.get_value("play","low",false)==true else 0)),0,2)
 		gauge=cfg.get_value("play","gauge",false)==true
+		stage.spatial_art=cfg.get_value("play","spatial_art",true)==true
 		dress_world(not (cfg.get_value("play","style","paper") is String and cfg.get_value("play","style","paper")=="painted"))       # the owner's paper craft, unless somebody chose otherwise
 		joystick=cfg.get_value("play","stick",false)==true
 		vibration=cfg.get_value("play","buzz",true)==true

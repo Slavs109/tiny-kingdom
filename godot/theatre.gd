@@ -5,6 +5,9 @@ const INK=Color("39243c")
 const PAPER=Color("fff6dd")
 var art=preload("res://art.gd").new()
 var puppet=preload("res://puppet.gd").new()
+var spatial=preload("res://kingdom_3d.gd").new()
+var spatial_art:=true
+
 var town=preload("res://town_map.gd").new()
 const Pets=preload("res://pets.gd")
 const Estate=preload("res://estate.gd")
@@ -110,12 +113,13 @@ func lay(tex:Texture2D, rect:Rect2, tint:=Color.WHITE, from:=Rect2()):
 	RenderingServer.canvas_item_add_texture_rect_region(land.get_canvas_item(),rect,real.get_rid(),from,tint)
 
 func scene_of(key:String):
-	var look:=key+str(low)+str(snappedf(wind(),0.25))
+	var look:=key+str(low)+str(spatial_art)+str(snappedf(wind(),0.25))
 	if look==sheet_of: return
 	sheet_of=look
 	var mat: ShaderMaterial=land.material
 	mat.set_shader_parameter("town",key=="town")
 	mat.set_shader_parameter("rich",not low)
+	mat.set_shader_parameter("earthy",spatial_art and key=="town")
 	mat.set_shader_parameter("gale",clampf(snappedf(wind(),0.25),0.75,1.75))
 	if key!="town":
 		var tex=art.backdrop(key)
@@ -131,6 +135,7 @@ func scene_of(key:String):
 		mat.set_shader_parameter("hot",key=="Volcano")
 
 func _ready():
+	add_child(spatial)
 	land=Node2D.new()
 	land.show_behind_parent=true
 	land.material=ShaderMaterial.new()
@@ -981,6 +986,9 @@ func dante(at:Vector2, size:float, pose:String, key:="dog", swing:=0.0, hurt:=0.
 	actor(tex,at,size,key,pose,Color.WHITE,swing,hurt,young)
 
 func _draw():
+	spatial.active=spatial_art and c!=null and not c.battle.active and not linger and c.world.place==0 and parlor.is_empty() and tale.is_empty() and date.is_empty()
+	spatial.low=low
+	spatial.reduced=reduced_motion
 	RenderingServer.canvas_item_clear(land.get_canvas_item())
 	hits.clear()
 	lamps.clear()
@@ -1566,6 +1574,14 @@ func rail(m:Transform2D, a:Vector2, b:Vector2):
 		draw_line(e,e-Vector2(0,28)*k,INK,10*k,true)
 		draw_line(e,e-Vector2(0,27)*k,Color("a8713c")*ambient,5.6*k,true)
 
+## Draw an actual orthographic 3D render into the existing sorted canvas.
+## The foot anchor is invariant: no map, selection or navigation changes.
+func spatial_tile(tex:Texture2D, at:Vector2, size:float, tint:Color, turn:=1.0, tilt:=0.0):
+	var extent:=size*1.78
+	draw_set_transform(at,tilt,Vector2(turn,1))
+	draw_texture_rect(tex,Rect2(-extent*0.5,-extent*0.76,extent,extent),false,tint)
+	draw_set_transform(Vector2.ZERO)
+
 func tree(m:Transform2D, i:int, season:String):
 	var t: Array=town.trees[i]
 	var kind: String=t[1]
@@ -1576,7 +1592,12 @@ func tree(m:Transform2D, i:int, season:String):
 	var size: float={"oak":236.0,"autumn":236.0,"pine":252.0,"apple":190.0,"flowers":72.0,"grass":84.0}.get(kind,112.0)*t[2]*magnify
 	shade(at,size*0.36,0.34)
 	var bend: float=(sin(elapsed*1.15+t[0].x*0.011+t[0].y*0.006)*0.026+shiver(t[0]))*size
-	puppet.sway(self,look,at+Vector2(0,size*0.07),Vector2(size,size),bend,veil(t[0],size/magnify*0.36,size/magnify*0.9) if size>150*magnify else ambient,1.0 if i%2 else -1.0)
+	var paint: Color=veil(t[0],size/magnify*0.36,size/magnify*0.9) if size>150*magnify else ambient
+	var model: Texture2D=spatial.prop(kind)
+	if model:
+		spatial_tile(model,at,size,paint,1.0 if i%2 else -1.0,0.0 if reduced_motion else bend/maxf(size,1.0))
+	else:
+		puppet.sway(self,look,at+Vector2(0,size*0.07),Vector2(size,size),bend,paint,1.0 if i%2 else -1.0)
 	if YIELD.has(t[1]):
 		hits.append([Rect2(at-Vector2(size*0.30,size*0.86),Vector2(size*0.60,size*0.90)),"wild",i])
 	if season=="Autumn" and not low and i%9==0 and randf()<0.012:
@@ -1597,7 +1618,12 @@ func source(m:Transform2D, key:String, season:String):
 	shade(pt,size.x*0.38,0.36)
 	var kind: String={"wood":"autumn" if season=="Autumn" else "oak","stone":"rocks","food":"apple"}[key]
 	var bend:=(0.0 if key=="stone" else sin(elapsed*1.3+at.x)*0.028)*size.x+shiver(at)*size.x
-	puppet.sway(self,art.part(kind),pt+Vector2(0,size.y*0.06),size,bend,ambient if key=="stone" else veil(at,size.x/magnify*0.4,size.y/magnify*0.9))
+	var model: Texture2D=spatial.prop(kind)
+	var paint: Color=ambient if key=="stone" else veil(at,size.x/magnify*0.4,size.y/magnify*0.9)
+	if model:
+		spatial_tile(model,pt,size.x,paint,1.0,0.0 if reduced_motion else bend/maxf(size.x,1.0))
+	else:
+		puppet.sway(self,art.part(kind),pt+Vector2(0,size.y*0.06),size,bend,paint)
 	var bob:=pt-Vector2(0,size.y*0.92+sin(elapsed*2.4+at.x)*5)
 	if light<0.4: balloon(bob+Vector2(0,8)*magnify,{"wood":"wood","stone":"stone","food":"food"}[key],19*magnify)
 	hits.append([Rect2(pt-Vector2(size.x/2,size.y*1.25),Vector2(size.x,size.y*1.28)),"gather",key])
@@ -1625,7 +1651,11 @@ func house(m:Transform2D, kind:String):
 	if job.is_empty() or rank>0: finery(kind,rank,pt,size,paint,true)
 	if job.is_empty(): machinery(kind,pt,size,paint,true)
 	draw_set_transform(pt,0,Vector2(2.0-pop,pop))
-	draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,paint)
+	var model: Texture2D=spatial.prop(kind) if job.is_empty() and rank==1 else null
+	if model:
+		draw_texture_rect(model,Rect2(-size*0.89,-size*1.3528,size*1.78,size*1.78),false,paint)
+	else:
+		draw_texture_rect(picture,Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,paint)
 	draw_set_transform(Vector2.ZERO)
 	if job.is_empty():
 		machinery(kind,pt,size,paint,false)
@@ -2045,7 +2075,14 @@ func person(m:Transform2D, i:int):
 			for k in 3: bit(f.at+Vector2(25*f.face,-16),Vector2(randf_range(-60,60),randf_range(-120,-40)),0.4,{"axe":"wood","pick":"stone","hoe":"leaf"}.get(with,"spark"),6)
 	if f.gest!="": pose=f.gest
 	puppet.going=f.speed*magnify/size
-	actor(Looks.of(p),pt,size,key,pose,Color.WHITE,swing,0,0.35 if p.age<8 else 0.0,with)
+	# Keep distinctive professions, costumes, tools and gestures on the original rig
+	# until their corresponding 3D models have been authored.
+	var model: Texture2D=spatial.figure(int(Looks.genes(p)[1]),pose) if with=="" and p.job in ["Settler","Farmer"] and p.age>=16 and p.age<58 and not p.get("festive",false) else null
+	if model:
+		shade(pt,size*0.34,0.42)
+		spatial_tile(model,pt,size,ambient,float(f.face))
+	else:
+		actor(Looks.of(p),pt,size,key,pose,Color.WHITE,swing,0,0.35 if p.age<8 else 0.0,with)
 	if f.get("heart",0.0)>0:
 		var h: float=f.heart
 		sprite(art.icon(12),pt+Vector2(6*sin(elapsed*5),-size*(1.12+0.22*(1.0-h))),Vector2.ONE*size*0.30,0,Color(1,1,1,minf(1,h*2)))

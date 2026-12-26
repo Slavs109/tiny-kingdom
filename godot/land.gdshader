@@ -1,6 +1,7 @@
 shader_type canvas_item;
 // Brings a painted landscape to life: water runs, falls fall, lava creeps, leaves and grass bend in the wind.
 uniform bool town=true;
+uniform bool earthy=false;
 uniform bool rich=true;
 uniform float gale=1.0;
 uniform vec2 extent=vec2(2560.0,1760.0);
@@ -33,6 +34,11 @@ void fragment(){
 			float gust=noise(vec2(p.x*0.0045-TIME*0.34*gale,p.y*0.0070-TIME*0.10*gale));
 			float comb=0.5+0.5*sin(p.x*0.16+p.y*0.05-TIME*4.0*gale+6.0*gust);
 			c.rgb*=1.0+green*(0.13*smoothstep(0.50,0.82,gust)*(0.55+0.45*comb)-0.03);
+		}
+		if(earthy){
+			float l=dot(c.rgb,vec3(0.299,0.587,0.114));
+			float grain=noise(p*0.19)*0.65+noise(p*0.035)*0.35;
+			c.rgb=mix(c.rgb,vec3(l),0.22)*vec3(1.02,0.98,0.88)*(0.93+0.14*grain);
 		}
 		COLOR=c*tint;
 	} else {
