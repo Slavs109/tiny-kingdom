@@ -62,3 +62,18 @@ jobs:
           echo "Test evidence for ${GITHUB_SHA}, run ${GITHUB_RUN_ID}. APKs here are signed with a throwaway test key." > README.md
           git add -A && git commit -qm "Evidence for run ${GITHUB_RUN_ID}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" qa-evidence-godot
+  studio-review:
+    needs: [security, android, evidence]
+    if: ${{ always() && !cancelled() && (needs.security.result == 'success' || needs.security.result == 'failure' || needs.android.result == 'success' || needs.android.result == 'failure' || needs.evidence.result == 'success' || needs.evidence.result == 'failure') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: Slavs109/android-build-tools/.github/workflows/studio-build-review.yml@a26aecbfd8e5e0eae6831cf31f122f2c8076ba2f
+    with:
+      source-results: '{"security":"${{ needs.security.result }}","android":"${{ needs.android.result }}","evidence":"${{ needs.evidence.result }}"}'
+      kind: android
+      authorized-branch: 'godot-rebuild'
+      allow-hosted-ai: true
+    secrets:
+      STUDIO_CODEX_API_KEY: ${{ secrets.STUDIO_CODEX_API_KEY }}
+      STUDIO_CLAUDE_API_KEY: ${{ secrets.STUDIO_CLAUDE_API_KEY }}

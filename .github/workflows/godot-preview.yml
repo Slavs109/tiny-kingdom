@@ -87,3 +87,18 @@ jobs:
           gh release download "$RELEASE_TAG" -p '*.apk' -D "$RUNNER_TEMP/check"
           (cd "$RUNNER_TEMP/check" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")
           gh release view "$RELEASE_TAG" --json assets,isPrerelease -q '.'
+  studio-review:
+    needs: [security, preview]
+    if: ${{ always() && !cancelled() && (needs.security.result == 'success' || needs.security.result == 'failure' || needs.preview.result == 'success' || needs.preview.result == 'failure') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: Slavs109/android-build-tools/.github/workflows/studio-build-review.yml@a26aecbfd8e5e0eae6831cf31f122f2c8076ba2f
+    with:
+      source-results: '{"security":"${{ needs.security.result }}","preview":"${{ needs.preview.result }}"}'
+      kind: android
+      authorized-branch: 'godot-rebuild'
+      allow-hosted-ai: true
+    secrets:
+      STUDIO_CODEX_API_KEY: ${{ secrets.STUDIO_CODEX_API_KEY }}
+      STUDIO_CLAUDE_API_KEY: ${{ secrets.STUDIO_CLAUDE_API_KEY }}

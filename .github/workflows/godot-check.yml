@@ -59,3 +59,18 @@ jobs:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+  studio-review:
+    needs: [security, signing-config, android]
+    if: ${{ always() && !cancelled() && (needs.security.result == 'success' || needs.security.result == 'failure' || needs.signing-config.result == 'success' || needs.signing-config.result == 'failure' || needs.android.result == 'success' || needs.android.result == 'failure') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: Slavs109/android-build-tools/.github/workflows/studio-build-review.yml@a26aecbfd8e5e0eae6831cf31f122f2c8076ba2f
+    with:
+      source-results: '{"security":"${{ needs.security.result }}","signing-config":"${{ needs.signing-config.result }}","android":"${{ needs.android.result }}"}'
+      kind: android
+      authorized-branch: 'godot-rebuild'
+      allow-hosted-ai: true
+    secrets:
+      STUDIO_CODEX_API_KEY: ${{ secrets.STUDIO_CODEX_API_KEY }}
+      STUDIO_CLAUDE_API_KEY: ${{ secrets.STUDIO_CLAUDE_API_KEY }}
