@@ -1132,7 +1132,7 @@ func choose(point:Vector2):
 			if f.side==1 and f.hp>0 and Rect2(f.at-Vector2(60,170 if f.role!="boss" else 260),Vector2(120,190 if f.role!="boss" else 280)).has_point(point):
 				c.battle.quarry=f.id
 				if c.battle.order in ["Move","Hold"]: c.battle.order="Advance"
-				stage.bits.append([f.at-Vector2(0,40),Vector2.ZERO,0.35,0.35,"ring",90.0,0.0])
+				stage.add_bit([f.at-Vector2(0,40),Vector2.ZERO,0.35,0.35,"ring",90.0,0.0])
 				return
 		c.battle.quarry=-1
 		return
@@ -1163,10 +1163,10 @@ func choose(point:Vector2):
 		var at: Vector2=stage.ground(point)
 		if not ringed and c.world.mode!="Observer" and stage.town.wet(at) and at.y>110:
 			strike_at("fish",at)
-		elif not ringed: stage.bits.append([stage.ground(point),Vector2.ZERO,0.3,0.3,"ring",26.0,0.0])
+		elif not ringed: stage.add_bit([stage.ground(point),Vector2.ZERO,0.3,0.3,"ring",26.0,0.0])
 	elif not stage.parlor.is_empty() and c.world.mode!="Observer":
 		room_go([],stage.ground(point) if stage.over() else point)
-		stage.bits.append([stage.parlor.me.to,Vector2.ZERO,0.3,0.3,"ring",40.0,0.0])
+		stage.add_bit([stage.parlor.me.to,Vector2.ZERO,0.3,0.3,"ring",40.0,0.0])
 	elif stage.parlor.is_empty() and c.world.mode!="Observer":
 		go(stage.ground(point),"")
 

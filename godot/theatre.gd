@@ -10,6 +10,7 @@ const Pets=preload("res://pets.gd")
 const Estate=preload("res://estate.gd")
 const Tasks=preload("res://tasks.gd")
 const Rooms=preload("res://rooms.gd")
+const VFX=preload("res://vfx_budget.gd")
 const NOBODY:=Vector2(-99999,-99999)       # there is no ruler standing in the town
 var c
 var elapsed:=0.0
@@ -22,7 +23,10 @@ var facing:={}
 var going:=false
 var dog_run:=false
 var reduced_motion:=false
-var low:=false
+var low:=false:
+	set(value):
+		low=value
+		VFX.trim(bits,low)
 var action_time:=0.0
 var action:=""
 var tool:=""
@@ -395,8 +399,11 @@ func shout_small(text:String, at:Vector2):
 	rise(text,at+Vector2(-90,-140),Color("ffd23f"),42)
 
 func bit(at:Vector2, v:Vector2, life:float, kind:String, size:=8.0):
-	if bits.size()<(90 if low else 260):
-		bits.append([at,v,life,life,kind,size,randf()*6.0])
+	add_bit([at,v,life,life,kind,size,randf()*6.0])
+
+## One admission path for all particles, including authored paper effects.
+func add_bit(particle:Array):
+	VFX.push(bits,particle,low)
 
 ## What the ruler just said, in a bubble of their own.
 var own_line:=["",99.0]
@@ -602,7 +609,7 @@ func blow():
 		return
 	var kind: String={"axe":"wood","pick":"stone","basket":"leaf","hammer":"dust"}.get(tool,"dust")
 	if tool=="rod":
-		bits.append([target,Vector2.ZERO,0.5,0.5,"ring",54.0,0.0])
+		add_bit([target,Vector2.ZERO,0.5,0.5,"ring",54.0,0.0])
 		return
 	shakes[target]=elapsed
 	var at:=target+Vector2(0,-34)
@@ -717,7 +724,7 @@ func drift(dt:float):
 			bits.remove_at(i)
 			continue
 		b[0]+=b[1]*dt
-		if b[4].begins_with("fx:"): continue
+		if VFX.essential(b[4]): continue
 		match b[4]:
 			"heart","ember","smoke","note": b[1].x+=sin(elapsed*5+b[6])*40*dt
 			"dust": b[1]*=1-4*dt
@@ -741,10 +748,10 @@ func read_battle():
 				var way: Vector2=e[5] if e[5]!=Vector2.ZERO else Vector2(1 if e[3] else -1,0)
 				var spot:=at+Vector2(0,-46)
 				rise("-%d"%e[2],at+Vector2(randf_range(-40,30)+way.x*24,-92-randf()*40),Color("ff9a86") if e[3]==0 else (Color("ffd23f") if big else Color("fff0b0")),44 if big else 29)
-				bits.append([spot,Vector2.ZERO,0.20,0.20,"flash",134.0 if big else 78.0,randf()*3])
+				add_bit([spot,Vector2.ZERO,0.20,0.20,"flash",134.0 if big else 78.0,randf()*3])
 				for i in (13 if big else 7): bit(spot,way*randf_range(120,520 if big else 330)+Vector2(randf_range(-70,70),randf_range(-250,70)),randf_range(0.18,0.42),"spark",randf_range(4,9))
 				if big:
-					bits.append([spot,Vector2.ZERO,0.32,0.32,"ring",125.0,0.0])
+					add_bit([spot,Vector2.ZERO,0.32,0.32,"ring",125.0,0.0])
 					for i in 6: bit(at,way*randf_range(60,240)+Vector2(0,randf_range(-50,-5)),randf_range(0.35,0.7),"dust",randf_range(12,22))
 					kick=maxf(kick,0.045)
 				shake=maxf(shake,11.0 if big and (mine or e[3]==1) else (6.0 if mine else 3.0))
@@ -761,8 +768,8 @@ func read_battle():
 					game.sound.cue("block",0.7)
 			"parry":
 				spell("sparkles",at-Vector2(0,60),130.0,0.45)
-				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.42,0.42,"ring",190.0,0.0])
-				bits.append([at+Vector2(0,-52),Vector2.ZERO,0.18,0.18,"flash",112.0,1.0])
+				add_bit([at+Vector2(0,-52),Vector2.ZERO,0.42,0.42,"ring",190.0,0.0])
+				add_bit([at+Vector2(0,-52),Vector2.ZERO,0.18,0.18,"flash",112.0,1.0])
 				for i in 18: bit(at+Vector2(0,-52),Vector2.from_angle(randf()*TAU)*randf_range(160,480),randf_range(0.25,0.5),"spark",randf_range(5,9))
 				rise("Perfect block!",at+Vector2(-86,-124),Color("9fe8ff"),36)
 				hold=maxf(hold,0.12)
@@ -778,7 +785,7 @@ func read_battle():
 				shake=maxf(shake,13)
 				kick=maxf(kick,0.05)
 				hold=maxf(hold,0.06)
-				bits.append([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.35,0.0])
+				add_bit([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.35,0.0])
 				for i in 18:
 					var out:=Vector2.from_angle(i/18.0*TAU)*Vector2(1,0.42)
 					bit(at+out*e[2]*0.6,out*randf_range(120,260)-Vector2(0,30),randf_range(0.4,0.8),"dust",randf_range(16,30))
@@ -787,16 +794,16 @@ func read_battle():
 			"meteor":
 				spell("explosion",at-Vector2(0,34),230.0,0.45)
 				shake=maxf(shake,9)
-				bits.append([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.3,0.0])
-				bits.append([at-Vector2(0,20),Vector2.ZERO,0.26,0.26,"flash",170.0,2.0])
+				add_bit([at,Vector2.ZERO,0.45,0.45,"wave",e[2]*1.3,0.0])
+				add_bit([at-Vector2(0,20),Vector2.ZERO,0.26,0.26,"flash",170.0,2.0])
 				for i in 15: bit(at+Vector2(randf_range(-40,40),-8),Vector2(randf_range(-190,190),randf_range(-330,-70)),randf_range(0.4,0.9),"ember",randf_range(9,20))
 				for i in 4: bit(at,Vector2(randf_range(-60,60),randf_range(-90,-30)),randf_range(0.7,1.2),"smoke",randf_range(20,34))
 			"splash":
 				if e[2]:
 					for i in (14 if e[3] else 8): bit(at,Vector2(randf_range(-210,210),randf_range(-230,120)),randf_range(0.25,0.6),"star" if e[3] else "ember",randf_range(7,14))
-					bits.append([at,Vector2.ZERO,0.28,0.28,"ring",110.0 if e[3] else 72.0,0.0])
+					add_bit([at,Vector2.ZERO,0.28,0.28,"ring",110.0 if e[3] else 72.0,0.0])
 			"whirl":
-				bits.append([at-Vector2(0,40),Vector2.ZERO,0.5,0.5,"wave",210.0,0.0])
+				add_bit([at-Vector2(0,40),Vector2.ZERO,0.5,0.5,"wave",210.0,0.0])
 				shout_small("Royal fury!" if not b_duel() else "Fury!",at)
 				hold=maxf(hold,0.08)
 				if game:
@@ -825,19 +832,19 @@ func read_battle():
 			"frost":
 				spell("ice_burst",at-Vector2(0,44),160.0,0.8)
 				for i in 16: bit(at+Vector2(randf_range(-30,30),randf_range(-80,0)),Vector2(randf_range(-60,60),randf_range(-90,20)),randf_range(0.4,0.9),"star",randf_range(6,12))
-				bits.append([at-Vector2(0,40),Vector2.ZERO,0.4,0.4,"ring",120.0,0.0])
+				add_bit([at-Vector2(0,40),Vector2.ZERO,0.4,0.4,"ring",120.0,0.0])
 				if game: game.sound.cue("frost",0.8)
 				rise("Frozen",at+Vector2(-34,-110),Color("a8ecff"),28)
 			"bolt":
 				spell("lightning",at-Vector2(0,70),190.0,0.4)
 				bolts.append([at,elapsed])
 				if game: game.sound.cue("bolt",0.6)
-				bits.append([at-Vector2(0,30),Vector2.ZERO,0.22,0.22,"flash",150.0,1.0])
+				add_bit([at-Vector2(0,30),Vector2.ZERO,0.22,0.22,"flash",150.0,1.0])
 				shake=maxf(shake,8)
 			"burst":
-				bits.append([at+Vector2(0,-40),Vector2.ZERO,0.3,0.3,"ring",130.0,0.0])
+				add_bit([at+Vector2(0,-40),Vector2.ZERO,0.3,0.3,"ring",130.0,0.0])
 			"ward":
-				bits.append([at+Vector2(0,-50),Vector2.ZERO,0.8,0.8,"ring",170.0,0.0])
+				add_bit([at+Vector2(0,-50),Vector2.ZERO,0.8,0.8,"ring",170.0,0.0])
 			"stun":
 				rise("?!",at+Vector2(-12,-112),Color("ffe27a"),34)
 			"cheer":
@@ -850,7 +857,7 @@ func read_battle():
 
 ## A painted effect of the paper-craft pack: jumps up, holds, fades. Does nothing in the painted look.
 func spell(name:String, at:Vector2, size:float, life:=0.4):
-	if Paper.on: bits.append([at,Vector2.ZERO,life,life,"fx:"+name,size,0.0])
+	if Paper.on: add_bit([at,Vector2.ZERO,life,life,"fx:"+name,size,0.0])
 
 ## ---- drawing
 
@@ -1287,7 +1294,7 @@ func pointer(n:Dictionary):
 	var at: Vector2=to_screen(n.at) if over() else n.at
 	var k:=magnify if over() else 1.0
 	draw_set_transform(at,0,Vector2(1,0.42))
-	draw_arc(Vector2.ZERO,(44+4*sin(elapsed*5))*k,0,TAU,40,Color(1,0.95,0.7,0.85),5,true)
+	draw_arc(Vector2.ZERO,(44+4*sin(elapsed*5))*k,0,TAU,20 if low else 40,Color(1,0.95,0.7,0.85),5,true)
 	draw_set_transform(at-Vector2(0,(n.tall+9*absf(sin(elapsed*4)))*k),0,Vector2.ONE)
 	draw_colored_polygon(PackedVector2Array([Vector2(-19,-20),Vector2(19,-20),Vector2(0,8)]),INK)
 	draw_colored_polygon(PackedVector2Array([Vector2(-12,-16),Vector2(12,-16),Vector2(0,2)]),Color("ffd15c"))
@@ -1322,12 +1329,13 @@ func draw_marks():
 			"star": sprite(art.tool("star"),at,Vector2.ONE*s*k*1.6,elapsed*4+b[6],Color(1,1,1,k))
 			"flash":
 				if not reduced_motion: sprite(art.part("boom"),at+Vector2(0,s*0.5),Vector2.ONE*s*(1.35-0.6*k),b[6]*0.1,Color(1,1,1,minf(1,k*1.8)))
+				else: draw_arc(at,s*0.35,0,TAU,24,Color(1,0.95,0.7,k*0.75),maxf(2,s*0.035),true)
 			"wave":          # runs out over the ground
 				draw_set_transform(at,0,Vector2(1,0.42))
-				draw_arc(Vector2.ZERO,s*(1.05-k*0.9),0,TAU,48,Color(1,0.93,0.74,k*0.85),16*k+2,true)
+				draw_arc(Vector2.ZERO,s*(1.05-k*0.9),0,TAU,24 if low else 48,Color(1,0.93,0.74,k*0.85),16*k+2,true)
 				draw_set_transform(Vector2.ZERO)
 			"ring":
-				draw_arc(at,s*(1.15-k)*0.9,0,TAU,40,Color(1,0.95,0.7,k),9*k+1,true)
+				draw_arc(at,s*(1.15-k)*0.9,0,TAU,20 if low else 40,Color(1,0.95,0.7,k),9*k+1,true)
 			"drop":
 				draw_line(at,at-Vector2(b[1].x*0.03,s*1.6),Color(0.45,0.78,1,minf(1,k*2)),s*0.6,true)
 			"dust": draw_texture_rect(art.GLOW,Rect2(at-Vector2.ONE*s*(1.7-k),Vector2.ONE*s*2*(1.7-k)),false,Color(0.86,0.75,0.60,0.55*k))
@@ -1572,7 +1580,7 @@ func tree(m:Transform2D, i:int, season:String):
 	if YIELD.has(t[1]):
 		hits.append([Rect2(at-Vector2(size*0.30,size*0.86),Vector2(size*0.60,size*0.90)),"wild",i])
 	if season=="Autumn" and not low and i%9==0 and randf()<0.012:
-		bits.append([t[0]+Vector2(randf_range(-50,50),-110),Vector2(randf_range(-30,10),20),1.8,1.8,"leaf",9.0,randf()*6])
+		add_bit([t[0]+Vector2(randf_range(-50,50),-110),Vector2(randf_range(-30,10),20),1.8,1.8,"leaf",9.0,randf()*6])
 
 ## Wild growth stands until its plot is built on.
 func grows(t:Array) -> bool:
@@ -1632,7 +1640,7 @@ func house(m:Transform2D, kind:String):
 			bit(at+Vector2(randf_range(-60,60),randf_range(-60,-10)),Vector2(0,-14),0.8,"dust",13)
 	else:
 		if kind in ["House","Bakery","Forge","Tavern","Mill"] and not low and randf()<0.035:
-			bits.append([at+Vector2(38,-168),Vector2(9,-34),2.2,2.2,"smoke",9.0,randf()*6])
+			add_bit([at+Vector2(38,-168),Vector2(9,-34),2.2,2.2,"smoke",9.0,randf()*6])
 		var how:=Estate.state(c,kind)
 		if light>0.1 and (how=="open" or kind=="House"):
 			lamp(pt+Vector2(0,-size*0.24),size*0.52,Color(1.0,0.66,0.26,light*0.72))
@@ -1746,7 +1754,7 @@ func garlands(m:Transform2D):
 			else: draw_colored_polygon(PackedVector2Array([last+Vector2(2*k,0),at-Vector2(2*k,0),mid_+Vector2(3*k*sin(elapsed*3+j),19*k)]),tone)
 			last=at
 	if randf()<puppet.step_dt*(9 if not low else 3):
-		bits.append([mid+Vector2(randf_range(-300,300),randf_range(-260,-120)),Vector2(randf_range(-20,20),randf_range(24,46)),3.2,3.2,"paper" if not wed else "heart",randf_range(6,10) if not wed else randf_range(9,14),randf()])
+		add_bit([mid+Vector2(randf_range(-300,300),randf_range(-260,-120)),Vector2(randf_range(-20,20),randf_range(24,46)),3.2,3.2,"paper" if not wed else "heart",randf_range(6,10) if not wed else randf_range(9,14),randf()])
 
 const Wonders=preload("res://wonders.gd")
 ## A great work. Bigger than anything else in the valley, and never quite still.
@@ -1789,7 +1797,7 @@ func wonder(m:Transform2D, w:Array):
 			"Observatory":
 				if light>0.1:
 					for x in [-0.165,0.165]: lamp(pt+Vector2(x*size,-size*0.12),size*0.15,Color(0.5,0.8,1,light*0.8))
-					if fmod(elapsed,3.4)<0.03 and not low: bits.append([at+Vector2(w[3]*0.30,-w[3]*0.84),Vector2(randf_range(-20,20),-60),1.4,1.4,"star",13.0,randf()*6])
+					if fmod(elapsed,3.4)<0.03 and not low: add_bit([at+Vector2(w[3]*0.30,-w[3]*0.84),Vector2(randf_range(-20,20),-60),1.4,1.4,"star",13.0,randf()*6])
 			"Colossus":
 				var g:=fmod(elapsed,4.2)/0.7
 				if g<1: sprite(art.tool("star"),pt+Vector2(size*(0.12-0.2*g),-size*(0.78-0.5*g)),Vector2.ONE*size*0.13*sin(g*PI),g*3)
@@ -1963,7 +1971,7 @@ func cottage(m:Transform2D, i:int):
 	draw_texture_rect(art.stage_of("House",c.town.level("House")-i-1),Rect2(Vector2(-size/2,-size*0.93),Vector2.ONE*size),false,veil(at,size/magnify*0.42,size/magnify*0.86))
 	draw_set_transform(Vector2.ZERO)
 	if not low and randf()<0.02:
-		bits.append([at+Vector2(-34 if i%2 else 34,-150),Vector2(9,-34),2.0,2.0,"smoke",8.0,randf()*6])
+		add_bit([at+Vector2(-34 if i%2 else 34,-150),Vector2(9,-34),2.0,2.0,"smoke",8.0,randf()*6])
 	if light>0.2:
 		lamp(pt+Vector2(0,-size*0.24),size*0.5,Color(1.0,0.66,0.26,light*0.7))
 	hits.append([Rect2(pt-Vector2(size*0.44,size*0.86),Vector2(size*0.88,size*0.86)),"build","House"])
@@ -1983,7 +1991,7 @@ func flame(at:Vector2, size:float):
 		draw_colored_polygon(PackedVector2Array([at+Vector2(-w*0.55,0),at+Vector2(-w*0.72,-h*0.32),at+Vector2(-w*0.28,-h*0.62),tip,at+Vector2(w*0.36,-h*0.6),at+Vector2(w*0.72,-h*0.30),at+Vector2(w*0.55,0)]),[Color("e8482a"),Color("ff9a2e"),Color("ffe98a")][k])
 	lamp(at-Vector2(0,size*0.6),size*(4.6+0.35*sin(elapsed*9+at.x)),Color(1.0,0.55,0.20,0.40+0.3*light))
 	if not low and randf()<0.05:
-		bits.append([ground(at) if over() else at,Vector2(randf_range(-12,12),-70),0.9,0.9,"ember",4.0,randf()*6])
+		add_bit([ground(at) if over() else at,Vector2(randf_range(-12,12),-70),0.9,0.9,"ember",4.0,randf()*6])
 
 func well(m:Transform2D):
 	var pt:=m*Vector2(1280,950)

@@ -35,3 +35,6 @@ Consult docs/resource-catalog.md and resources/catalog.json before reinventing c
 
 ## Tiny Kingdom
 Preserve native Java architecture and save keys. Test economy, failed purchases, capacity, conquest, offline cap, persistence, touch controls and screen sizes. No paid services or third-party assets without review.
+
+## Technical art and game polish
+Follow the shared [Technical Art and Game Polish Standard](https://github.com/Slavs109/android-build-tools/blob/0662a234caeac50e998802764ad5a0d8af2cf3d5/docs/technical-art-and-game-polish.md). Preserve ART_DIRECTION.md: the approved paper-craft library is a 2D rigged-canvas workflow, not a mandate to replace it with physically realistic 3D. Prioritize animation readability, shared modular character rigs, lighting consistency, bounded particles, responsive tactile/visual feedback and measured adaptive rendering. Route all town/combat canvas particles through theatre.add_bit; reserve capacity for key hit, spell and touch cues. Test both art styles, low/high graphics and reduced motion. Do not claim a device performance improvement without actual device profiling; copy generic changes to the central studio repository.
