@@ -1,0 +1,37 @@
+12-26 00:09:18.724  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:18.893  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.012  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.114  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.247  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.345  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.450  4997  5021 W UiDevice: Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:49.612  4986  4986 I AndroidRuntime: VM exiting with result code 0.
+12-26 00:09:49.847  1446  1453 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk' with 1 weak references
+12-26 00:09:53.517  1446  1453 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk' with 1 weak references
+12-26 00:09:58.027  5153  5153 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:09:58.035  5153  5153 I AndroidRuntime: Using default boot image
+12-26 00:09:58.035  5153  5153 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:09:58.355  5153  5153 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:09:59.532  5153  5153 D AndroidRuntime: Shutting down VM
+12-26 00:10:01.089  5172  5172 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:10:01.103  5172  5172 I AndroidRuntime: Using default boot image
+12-26 00:10:01.103  5172  5172 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:10:01.487  5172  5172 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:10:02.602  5172  5172 D AndroidRuntime: Shutting down VM
+12-26 00:10:08.833  1315  1325 W .gms.persistent: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk' with 1 weak references
+12-26 00:10:11.363  1523  1532 W ogle.android.as: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk' with 1 weak references
+12-26 00:10:16.015  5210  5210 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:10:16.035  5210  5210 I AndroidRuntime: Using default boot image
+12-26 00:10:16.035  5210  5210 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:10:16.365  5210  5210 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:10:17.546  5210  5210 D AndroidRuntime: Shutting down VM
+12-26 00:10:19.119  5233  5233 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:10:19.137  5233  5233 I AndroidRuntime: Using default boot image
+12-26 00:10:19.138  5233  5233 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:10:19.644  5233  5233 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:10:20.747  5233  5233 D AndroidRuntime: Shutting down VM
+12-26 00:10:33.350  5259  5259 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:10:33.357  5259  5259 I AndroidRuntime: Using default boot image
+12-26 00:10:33.357  5259  5259 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:10:33.627  5259  5259 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:10:34.754  5259  5259 D AndroidRuntime: Shutting down VM

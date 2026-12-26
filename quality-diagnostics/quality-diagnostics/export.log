@@ -1,0 +1,8 @@
+Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+ADDING: lib/arm64-v8a/libgodot_android.so
+ADDING: lib/x86_64/libgodot_android.so
+Adding application metadata org.godotengine.rendering.method
+Adding application metadata org.godotengine.editor.version
+ADDING: res/layout/godot_app_layout.xml
+ADDING: res/layout/remote_godot_fragment_layout.xml
+ADDING: res/xml/godot_provider_paths.xml

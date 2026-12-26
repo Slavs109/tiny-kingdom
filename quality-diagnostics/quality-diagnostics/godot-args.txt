@@ -1,0 +1,9 @@
+--rendering-method
+mobile
+--rendering-driver
+vulkan
+--xr_mode_regular	
+--xr-mode
+--fullscreen
+--background_color
+#000000

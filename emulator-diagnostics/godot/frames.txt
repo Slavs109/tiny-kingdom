@@ -1,0 +1,2 @@
+12-26 00:13:07.415  5407  5441 I godot   : TK_FRAMES Village count=60 fps=0.63 median_ms=1500.39 p95_ms=2039.66
+12-26 00:22:57.521  7558  7590 I godot   : TK_FRAMES Village count=60 fps=0.93 median_ms=1070.18 p95_ms=1136.28

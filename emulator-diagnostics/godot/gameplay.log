@@ -1,0 +1,158 @@
+12-26 00:13:18.044   996   996 D PersistedStoragePackageUninstalledReceiver: Received android.intent.action.PACKAGE_DATA_CLEARED for com.slavs109.tinykingdom for u0
+12-26 00:13:18.055  1486  5131 I Icing   : doRemovePackageData com.slavs109.tinykingdom
+12-26 00:13:18.117   576  1117 V SplashScreenExceptionList: SplashScreen checking exception for package com.slavs109.tinykingdom (target sdk:35) -> false
+12-26 00:13:18.280   576  1117 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.slavs109.tinykingdom/com.godot.game.GodotApp} with LAUNCH_SINGLE_INSTANCE_PER_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-26 00:13:18.294  1545  2087 D MediaProvider: Deleted 0 Android/media items belonging to com.slavs109.tinykingdom on /data/user/0/com.google.android.providers.media.module/databases/external.db
+12-26 00:13:18.317  1545  2087 D MediaGrants: Removed 0 media_grants for 0 user for [com.slavs109.tinykingdom, com.slavs109.tinykingdom]. Reason: Package orphaned
+12-26 00:13:18.353   576   611 I ActivityManager: Start proc 6000:com.slavs109.tinykingdom/u0a209 for next-top-activity {com.slavs109.tinykingdom/com.godot.game.GodotApp}
+12-26 00:13:18.429  1184  1184 D CarrierSvcBindHelper: onHandleForceStop: [com.slavs109.tinykingdom]
+12-26 00:13:18.431  6000  6000 I 109.tinykingdom: Using CollectorTypeCMC GC.
+12-26 00:13:18.433  6000  6000 W 109.tinykingdom: Unexpected CPU variant for x86: x86_64.
+12-26 00:13:18.433  6000  6000 W 109.tinykingdom: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-26 00:13:18.481   576  2041 D CoreBackPreview: Window{5fe981b u0 Splash Screen com.slavs109.tinykingdom}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4a63bcd, mPriority=0, mIsAnimationCallback=false}
+12-26 00:13:18.616  6000  6000 D nativeloader: Configuring clns-7 for other apk /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/lib/x86_64:/data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.slavs109.tinykingdom
+12-26 00:13:18.663   576   601 I AppsFilter: interaction: PackageSetting{cc6a1e4 com.android.microdroid.empty_payload/10199} -> PackageSetting{98ab23d com.slavs109.tinykingdom/10209} BLOCKED
+12-26 00:13:18.708   576   942 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package com.slavs109.tinykingdom isStopped false
+12-26 00:13:18.710   576   602 W ActivityTaskManager: Unable to send transaction to client proc com.slavs109.tinykingdom: no app thread
+12-26 00:13:18.949  6000  6000 D GodotActivity: Starting intent Intent { flg=0x10000000 cmp=com.slavs109.tinykingdom/com.godot.game.GodotApp } with parameters null
+12-26 00:13:18.956  6000  6000 V GodotActivity: Creating new Godot fragment instance.
+12-26 00:13:18.987  6000  6000 V Godot   : InitEngine with params: [--rendering-method, mobile, --rendering-driver, vulkan, --xr_mode_regular, --xr-mode, off, --fullscreen, --background_color, #000000]
+12-26 00:13:18.987  6000  6000 V Godot   : Initializing Godot plugin registry
+12-26 00:13:18.988  6000  6000 I GodotPluginRegistry: Registering runtime plugin AndroidRuntime
+12-26 00:13:18.993  6000  6000 D Godot   : background color = -16777216
+12-26 00:13:19.011  6000  6000 D nativeloader: Load /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/lib/x86_64/libgodot_android.so using ns clns-7 from class loader (caller=/data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk): ok
+12-26 00:13:19.043  6000  6000 V Godot   : Godot native layer initialization completed: true
+12-26 00:13:19.111  6000  6000 V Godot   : Godot native layer setup completed
+12-26 00:13:19.117  6000  6000 V Godot   : OnInitRenderView: GodotFragment{3fee703} (51114cce-a92f-4d5e-91c0-5c98a37f537d id=0x7f070033)
+12-26 00:13:19.149  6000  6000 D Godot   : Render view should be transparent: false
+12-26 00:13:19.149  6000  6000 D Godot   : usesVulkan(): true
+12-26 00:13:19.149  6000  6000 D Godot   : 			renderingDevice: vulkan (CommandLine)
+12-26 00:13:19.149  6000  6000 D Godot   : 			renderer: mobile (CommandLine)
+12-26 00:13:19.204  6000  6000 V Godot   : OnStart: GodotFragment{3fee703} (51114cce-a92f-4d5e-91c0-5c98a37f537d id=0x7f070033)
+12-26 00:13:19.242  6000  6000 V Godot   : OnResume: GodotFragment{3fee703} (51114cce-a92f-4d5e-91c0-5c98a37f537d id=0x7f070033)
+12-26 00:13:19.344   576  2043 D CoreBackPreview: Window{6d6cd8 u0 com.slavs109.tinykingdom/com.godot.game.GodotApp}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@139dc69, mPriority=0, mIsAnimationCallback=false}
+12-26 00:13:19.398   576   602 W ActivityTaskManager: Unable to send transaction to client proc com.slavs109.tinykingdom: no app thread
+12-26 00:13:19.450  6000  6041 I godot   : Godot Engine v4.5.1.stable.official.f62fdbde1 - https://godotengine.org
+12-26 00:13:20.066  6000  6041 D vulkan  : searching for layers in '/data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/lib/x86_64'
+12-26 00:13:20.066  6000  6041 D vulkan  : searching for layers in '/data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk!/lib/x86_64'
+12-26 00:13:20.185  6000  6041 I godot   : Vulkan 1.3.0 - Forward Mobile - Using Device #0: Unknown - SwiftShader Device (Subzero)
+12-26 00:13:20.360  1161  1161 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 00:13:21.063   576   598 I ActivityTaskManager: Displayed com.slavs109.tinykingdom/com.godot.game.GodotApp for user 0: +2s55ms
+12-26 00:13:21.251   576   598 V WindowManager: Sent Transition (#29) createdAt=12-26 00:13:16.046 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=com.slavs109.tinykingdom/com.godot.game.GodotApp } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{com.slavs109.tinykingdom/com.godot.game.GodotApp} numActivities=0 lastActiveTime=469126 supportsMultiWindow=true resizeMode=2 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{4acbf4f Task{b6b24d7 #11 type=standard A=10209:com.slavs109.tinykingdom}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 29 }
+12-26 00:13:21.289   576   598 V WindowManager:         {WCT{RemoteToken{d066a0e Task{2b59cbe #12 type=standard A=10209:com.slavs109.tinykingdom}}} m=OPEN f=MOVE_TO_TOP p=WCT{RemoteToken{b8fccce DefaultTaskDisplayArea@152577086}} leash=Surface(name=Task=12)/@0xf5ad3c2 sb=Rect(0, 0 - 1280, 720) eb=Rect(0, 0 - 1280, 720) d=0 taskParent=-1},
+12-26 00:13:21.289   576   598 V WindowManager:         {WCT{RemoteToken{4acbf4f Task{b6b24d7 #11 type=standard A=10209:com.slavs109.tinykingdom}}} m=CLOSE f=NONE p=WCT{RemoteToken{b8fccce DefaultTaskDisplayArea@152577086}} leash=Surface(name=Task=11)/@0xb9f4344 sb=Rect(0, 0 - 1600, 720) eb=Rect(0, 0 - 1280, 720) d=0 taskParent=-1},
+12-26 00:13:21.380   576  1780 W WindowManager: Exception thrown during dispatchAppVisibility Window{f108509 u0 com.slavs109.tinykingdom/com.godot.game.GodotApp EXITING}
+12-26 00:13:21.449   576   717 I ImeTracker: com.slavs109.tinykingdom:b3554a05: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-26 00:13:21.462   576   717 I ImeTracker: com.slavs109.tinykingdom:b3554a05: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:13:21.495  1404  1404 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=com.slavs109.tinykingdom, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-26 00:13:21.537   576  2043 W PackageConfigPersister: App-specific configuration not found for packageName: com.slavs109.tinykingdom and userId: 0
+12-26 00:13:21.551   576  1054 D CoreBackPreview: Window{5fe981b u0 Splash Screen com.slavs109.tinykingdom EXITING}: Setting back callback null
+12-26 00:13:21.560   576  1890 W InputManager-JNI: Input channel object '5fe981b Splash Screen com.slavs109.tinykingdom (client)' was disposed without first being removed with the input manager!
+12-26 00:13:22.366  5320  5320 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=12, baseIntent=Intent { flg=0x10000000 cmp=com.slavs109.tinykingdom/com.godot.game.GodotApp }
+12-26 00:13:23.420  5320  5348 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{com.slavs109.tinykingdom/com.godot.game.GodotApp}
+12-26 00:13:24.152  5320  5326 W s.nexuslauncher: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk' with 1 weak references
+12-26 00:13:26.723  6000  6041 D 109.tinykingdom: PlayerBase::PlayerBase()
+12-26 00:13:26.724  6000  6041 D 109.tinykingdom: TrackPlayerBase::TrackPlayerBase()
+12-26 00:13:26.732  6000  6041 I godot   : 
+12-26 00:13:29.757  6000  6041 V Godot   : OnGodotSetupCompleted
+12-26 00:13:29.782  6000  6041 I godot   : TK_LOOK paper
+12-26 00:13:29.786  6000  6041 I godot   : TK_TITLE
+12-26 00:13:29.811  6000  6041 V Godot   : OnGodotMainLoopStarted
+12-26 00:13:32.239  6188  6188 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:13:32.249  6188  6188 I AndroidRuntime: Using default boot image
+12-26 00:13:32.250  6188  6188 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:13:32.556  6188  6188 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:13:33.680  6188  6188 D AndroidRuntime: Shutting down VM
+12-26 00:13:33.805  6067  6073 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~awYZI7s5NQEq57JQ9XPXyw==/com.slavs109.tinykingdom-bUXqA7f92ag5lgVKGzzCmA==/base.apk' with 1 weak references
+12-26 00:13:35.824  6000  6041 I godot   : TK_PAGE Create
+12-26 00:13:39.219  6000  6041 I godot   : TK_HUD
+12-26 00:13:39.228  6000  6041 I godot   : TK_ENTER Kingdom slot=0 farm=1 army=0
+12-26 00:13:39.231  6000  6041 I godot   : TK_TALE begin
+12-26 00:13:54.681  6000  6041 I godot   : TK_HUD
+12-26 00:13:54.681  6000  6041 I godot   : TK_TALE over
+12-26 00:14:25.144  6348  6348 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-26 00:14:25.157  6348  6348 I AndroidRuntime: Using default boot image
+12-26 00:14:25.160  6348  6348 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:14:25.456  6348  6348 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:14:26.512  6348  6348 D AndroidRuntime: Shutting down VM
+12-26 00:14:27.961  6000  6041 I godot   : TK_PAGE Fields
+12-26 00:14:33.914  6000  6041 I godot   : TK_UI_BUTTON Fields|Harvest ripe crops|322|298
+12-26 00:14:33.914  6000  6041 I godot   : TK_UI_BUTTON Fields|Water fields|636|298
+12-26 00:14:33.914  6000  6041 I godot   : TK_UI_BUTTON Fields|Sell produce|950|298
+12-26 00:14:33.914  6000  6041 I godot   : TK_UI_BUTTON Fields|Back|1069|100
+12-26 00:14:35.853  6000  6041 I godot   : TK_FARM_HARVEST 8
+12-26 00:14:35.875  6000  6041 I godot   : TK_SAVED slot=0 farm=1 army=0
+12-26 00:14:35.883  6000  6041 I godot   : TK_PAGE Fields
+12-26 00:14:40.447  6000  6041 I godot   : TK_PAGE Goods
+12-26 00:14:45.905  6000  6041 I godot   : TK_UI_BUTTON Goods|Sell all wheat|260|457
+12-26 00:14:45.905  6000  6041 I godot   : TK_UI_BUTTON Goods|Back|1069|100
+12-26 00:14:47.768  6000  6041 I godot   : TK_PAGE Goods
+12-26 00:14:47.768  6000  6041 I godot   : TK_FARM_SALE 22
+12-26 00:14:51.587  6000  6041 I godot   : TK_HUD
+12-26 00:14:54.195  6000  6041 I godot   : TK_PAGE Build
+12-26 00:15:00.252  6000  6041 I godot   : TK_UI_BUTTON Build|Back|1069|100
+12-26 00:15:00.253  6000  6041 I godot   : TK_UI_BUTTON Build|Build  •  10 gold|322|357
+12-26 00:15:02.121  6000  6041 I godot   : TK_PAGE Site
+12-26 00:15:07.858  6000  6041 I godot   : TK_UI_BUTTON Site|Back|1069|100
+12-26 00:15:07.858  6000  6041 I godot   : TK_UI_BUTTON Site|Begin construction|636|421
+12-26 00:15:09.748  6000  6041 I godot   : TK_HUD
+12-26 00:15:09.748  6000  6041 I godot   : TK_BUILD House
+12-26 00:16:16.160  6000  6041 I godot   : TK_FRAMES Village count=60 fps=0.90 median_ms=1085.61 p95_ms=1225.46
+12-26 00:17:10.893  6000  6041 I godot   : TK_FINISHED House level=1
+12-26 00:17:10.893  6000  6041 I godot   : TK_SETTLER 1
+12-26 00:17:10.918  6000  6041 I godot   : TK_NEW World
+12-26 00:17:10.920  6000  6041 I godot   : TK_NEW Kingdom
+12-26 00:17:10.921  6000  6041 I godot   : TK_NEW Map
+12-26 00:17:10.923  6000  6041 I godot   : TK_NEW Lens
+12-26 00:17:10.925  6000  6041 I godot   : TK_NEW Clock
+12-26 00:17:19.780  6000  6041 I godot   : TK_PAGE Kingdom
+12-26 00:17:22.874  6000  6041 I godot   : TK_PAGE Dante
+12-26 00:17:25.954  6000  6041 I godot   : TK_DANTE bond=30
+12-26 00:17:25.967  6000  6041 I godot   : TK_HUD
+12-26 00:17:59.965  6000  6041 I godot   : TK_PAGE Kingdom
+12-26 00:18:01.464  6000  6041 I godot   : TK_PAGE Court
+12-26 00:18:05.625  6000  6041 I godot   : TK_UI_BUTTON Court|Back|1069|100
+12-26 00:18:05.625  6000  6041 I godot   : TK_UI_BUTTON Court|Townfolk|946|488
+12-26 00:18:06.959  6000  6041 I godot   : TK_PAGE People
+12-26 00:18:10.865  6000  6041 I godot   : TK_UI_BUTTON People|Back|1069|100
+12-26 00:18:10.865  6000  6041 I godot   : TK_UI_BUTTON People|Mara|322|419
+12-26 00:18:13.414  6000  6041 I godot   : TK_PAGE Record
+12-26 00:18:17.733  6000  6041 I godot   : TK_UI_BUTTON Record|Back|1069|100
+12-26 00:18:17.733  6000  6041 I godot   : TK_UI_BUTTON Record|Go and talk|400|460
+12-26 00:18:19.196  6000  6041 I godot   : TK_PAGE Audience
+12-26 00:18:21.841  6000  6041 I godot   : TK_UI_BUTTON Audience|Goodbye.|1052|667
+12-26 00:18:21.841  6000  6041 I godot   : TK_UI_BUTTON Audience|topic|216|529
+12-26 00:18:21.842  6000  6041 I godot   : TK_UI_BUTTON Audience|response|216|529
+12-26 00:18:28.150  6000  6041 I godot   : TK_TALK work trust=50
+12-26 00:18:30.638  6000  6041 I godot   : TK_UI_BUTTON Audience|response|320|584
+12-26 00:18:35.039  6000  6041 I godot   : TK_TALK work:kind trust=54
+12-26 00:18:36.779  6000  6041 I godot   : TK_HUD
+12-26 00:18:39.958  6000  6041 I godot   : TK_PAGE Atlas
+12-26 00:18:41.390  6000  6041 I godot   : TK_PAGE Explore
+12-26 00:18:42.821  6000  6041 I godot   : TK_HUD
+12-26 00:18:49.081  6000  6041 I godot   : TK_HUD
+12-26 00:18:49.090  6000  6041 I godot   : TK_FIGHT begin Patrol
+12-26 00:18:58.243  6000  6041 I godot   : TK_AUTO true
+12-26 00:19:27.783  6000  6041 I godot   : TK_FRAMES Battle count=60 fps=1.58 median_ms=623.29 p95_ms=711.13
+12-26 00:19:35.062  6000  6041 I godot   : TK_FIGHT over won=true
+12-26 00:19:35.073  6000  6041 I godot   : TK_HUD
+12-26 00:19:35.082  6000  6041 I godot   : TK_SAVED slot=0 farm=1 army=0
+12-26 00:19:54.791  6000  6041 I godot   : TK_PAGE Pause
+12-26 00:19:56.314  6000  6041 I godot   : TK_PAGE Settings
+12-26 00:20:00.887  6000  6041 I godot   : TK_UI_BUTTON Settings|Back|1069|100
+12-26 00:20:03.855  6000  6041 I godot   : TK_LOOK painted
+12-26 00:20:03.878  6000  6041 I godot   : TK_PAGE Settings
+12-26 00:20:08.443  6000  6041 I godot   : TK_PAGE Pause
+12-26 00:20:09.878  6000  6041 I godot   : TK_HUD
+12-26 00:20:17.458  6000  6041 I godot   : TK_SETTLER 2
+12-26 00:20:18.499  6000  6041 I godot   : TK_PAGE Atlas
+12-26 00:20:20.186  6000  6041 I godot   : TK_PAGE Explore
+12-26 00:20:21.781  6000  6041 I godot   : TK_HUD
+12-26 00:20:29.287  6000  6041 I godot   : TK_HUD
+12-26 00:20:29.288  6000  6041 I godot   : TK_FIGHT begin Patrol
+12-26 00:20:39.110  6000  6041 I godot   : TK_AUTO true
+12-26 00:21:18.638  6000  6041 I godot   : TK_FIGHT over won=true
+12-26 00:21:18.647  6000  6041 I godot   : TK_HUD
+12-26 00:21:18.674  6000  6041 I godot   : TK_SAVED slot=0 farm=1 army=0
+12-26 00:21:38.091  6000  6057 I 109.tinykingdom: Explicit concurrent mark compact GC freed 1364KB AllocSpace bytes, 0(0B) LOS objects, 49% free, 2292KB/4584KB, paused 226us,4.470ms total 53.746ms
+12-26 00:21:38.229  6000  6000 V Godot   : OnPause: GodotFragment{3fee703} (51114cce-a92f-4d5e-91c0-5c98a37f537d id=0x7f070033)

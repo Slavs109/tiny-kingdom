@@ -1,0 +1,7 @@
+12-26 00:09:18.724 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:18.893 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.012 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.114 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.247 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.345 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
+12-26 00:09:19.450 W/UiDevice( 4997): Skipping wait as package com.slavs109.tinykingdom does not match current window android.
