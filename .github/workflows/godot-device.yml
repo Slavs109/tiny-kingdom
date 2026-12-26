@@ -21,9 +21,11 @@ jobs:
       pre-build: |
         bash tools/engine.sh
         export G="$RUNNER_TEMP/tiny-engine/godot"
-        bash tools/check.sh
         mkdir -p quality-diagnostics
-        cp build/game-tests.log quality-diagnostics/
+        status=0
+        bash tools/check.sh || status=$?
+        if [ -f build/game-tests.log ]; then cp build/game-tests.log quality-diagnostics/; fi
+        if [ "$status" -ne 0 ]; then exit "$status"; fi
         gradle wrapper --gradle-version 8.9
       version-code-offset: 10000
       quality-tasks: lintRelease
@@ -52,7 +54,7 @@ jobs:
       - name: Push to the qa-evidence-godot branch
         run: |
           set -euo pipefail
-          mkdir publish && (cd evidence && find . -type f \( -name '*.png' -o -name '*.apk' -o -name '*.txt' -o -name '*.log' -o -name '*.cert' -o -name '*.xml' \) -size -90M -exec cp --parents {} ../publish/ \;)
+          mkdir -p publish evidence && (cd evidence && find . -type f \( -name '*.png' -o -name '*.apk' -o -name '*.txt' -o -name '*.log' -o -name '*.cert' -o -name '*.xml' \) -size -90M -exec cp --parents {} ../publish/ \;)
           # Whole-device logs hold other apps' cache keys, which the secret scan rightly questions. Keep the game's own lines.
           find publish -type f \( -name '*logcat*.txt' -o -name '*.log' \) -exec sed -i -nE '/godot|Godot|TK_|tinykingdom|ANR in|AndroidRuntime|FATAL|SwappyD|^(ok|slow|Status|TotalTime)/p' {} +
           cd publish && git init -q -b qa-evidence-godot

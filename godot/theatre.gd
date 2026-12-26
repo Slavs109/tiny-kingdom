@@ -5,7 +5,8 @@ const INK=Color("39243c")
 const PAPER=Color("fff6dd")
 var art=preload("res://art.gd").new()
 var puppet=preload("res://puppet.gd").new()
-var spatial=preload("res://kingdom_3d.gd").new()
+var spatial
+const SpatialArt=preload("res://kingdom_3d.gd")
 var spatial_art:=true
 
 var town=preload("res://town_map.gd").new()
@@ -135,6 +136,7 @@ func scene_of(key:String):
 		mat.set_shader_parameter("hot",key=="Volcano")
 
 func _ready():
+	spatial=SpatialArt.new()
 	add_child(spatial)
 	land=Node2D.new()
 	land.show_behind_parent=true

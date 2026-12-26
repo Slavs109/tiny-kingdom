@@ -34,14 +34,11 @@ func material(tone: Color, rough := 0.85) -> StandardMaterial3D:
 	if not mat.has("normal"):
 		var n := FastNoiseLite.new()
 		n.frequency = 0.22
-		var tex := NoiseTexture2D.new()
-		tex.width = 64
-		tex.height = 64
-		tex.noise = n
-		tex.seamless = true
-		tex.as_normal_map = true
-		tex.bump_strength = 0.4
-		mat["normal"] = tex
+		# Generate this small image synchronously so short-lived tests and scenes
+		# cannot leave a background texture-generation task running on exit.
+		var normal := n.get_seamless_image(64,64)
+		normal.bump_map_to_normal_map(0.4)
+		mat["normal"] = ImageTexture.create_from_image(normal)
 	m.normal_enabled = true
 	m.normal_texture = mat["normal"]
 	mat[key] = m

@@ -29,6 +29,7 @@ func _init():
 		check(bits.all(func(p): return VFX.essential(p[4])),"Decorations evicted before cues")
 		check(bits.back()[0]==Vector2(cap*3-1,0),"Most recent feedback survives")
 	var stage=preload("res://theatre.gd").new()
+	check(stage.spatial==null,"An unattached stage does not allocate the 3D renderer")
 	for i in 500: stage.bit(Vector2.ZERO,Vector2.ZERO,1.0,"dust")
 	for i in 40: stage.add_bit(particle("ring",i))
 	stage.low=true
