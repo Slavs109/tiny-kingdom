@@ -4,6 +4,10 @@ extends Node
 const GRID := 4
 const CELL := 192
 const SPAN := 3.4
+const HIGH_INTERVAL := 1.0 / 15.0
+const LOW_INTERVAL := 1.0 / 8.0
+const GAIT_SECONDS := 1.12
+const STANCE_FRACTION := 0.60
 const SKIN := [Color("e4b58a"), Color("c68c62"), Color("986344"), Color("704734")]
 const CLOTH := [Color("687b52"), Color("507486"), Color("9b6548"), Color("85748d")]
 var viewport: SubViewport
@@ -12,9 +16,23 @@ var camera: Camera3D
 var tiles: Array[AtlasTexture] = []
 var rigs: Array[Skeleton3D] = []
 var clock := 0.0
-var active := true
-var low := false
-var reduced := false
+var active := true:
+	set(value):
+		if active != value:
+			active = value
+			# Re-entering the town needs one fresh atlas even when motion is reduced.
+			dirty = true
+var low := false:
+	set(value):
+		if low != value:
+			low = value
+			dirty = true
+var reduced := false:
+	set(value):
+		if reduced != value:
+			reduced = value
+			dirty = true
+var motion_time := 0.0
 var dirty := true
 var mat := {}
 var live := false
@@ -205,21 +223,52 @@ func build():
 		tiles.append(tile)
 	dirty = true
 
+## Loopable stylized gait: a longer loaded stance, then a shorter lifted
+## recovery. Keeping the phase in seconds makes it independent of frame rate.
+## Angles are local radians (thigh, knee flexion, opposite arm swing).
+static func gait_pose(seconds: float, side: int, variation: int) -> Vector3:
+	var phase := fposmod(seconds / GAIT_SECONDS + (0.5 if side > 0 else 0.0) + variation * 0.125, 1.0)
+	var thigh: float
+	var knee: float
+	if phase < STANCE_FRACTION:
+		var progress := phase / STANCE_FRACTION
+		thigh = lerpf(-0.44, 0.38, smoothstep(0.0, 1.0, progress))
+		knee = 0.10 + 0.08 * sin(PI * progress)
+	else:
+		var progress := (phase - STANCE_FRACTION) / (1.0 - STANCE_FRACTION)
+		thigh = lerpf(0.38, -0.44, smoothstep(0.0, 1.0, progress))
+		knee = 0.10 + 0.58 * sin(PI * progress)
+	return Vector3(thigh, knee, -thigh * 0.65)
+
 func _process(dt: float):
-	if not viewport or not active: return
-	clock += dt
-	if not dirty and clock < (0.12 if low else 0.066): return
-	var t := Time.get_ticks_msec()*0.009
+	advance_atlas(dt)
+
+## Request at most one render per quality interval. Offscreen and reduced-motion
+## atlases retain a static cached texture instead of updating every interval.
+## The return value enables deterministic regression tests without a GPU.
+func advance_atlas(dt: float) -> bool:
+	if not viewport or not active:
+		return false
+	var delta := maxf(dt, 0.0)
+	if not reduced:
+		motion_time = fposmod(motion_time + delta, GAIT_SECONDS)
+	clock += delta
+	var interval := LOW_INTERVAL if low else HIGH_INTERVAL
+	if not dirty and (reduced or clock + 0.000001 < interval):
+		return false
 	for i in rigs.size():
 		var rig := rigs[i]
-		var stride := 0.0 if reduced or i<4 else sin(t)*0.53
 		for side in [-1,1]:
-			rig.set_bone_pose_rotation(rig.find_bone("arm_"+str(side)),Quaternion(Vector3.RIGHT,-stride*side*0.8))
-			rig.set_bone_pose_rotation(rig.find_bone("leg_"+str(side)),Quaternion(Vector3.RIGHT,stride*side))
-			rig.set_bone_pose_rotation(rig.find_bone("shin_"+str(side)),Quaternion(Vector3.RIGHT,maxf(0.0,-stride*side)*0.8))
+			var pose := Vector3.ZERO if reduced or i < 4 else gait_pose(motion_time, side, i - 4)
+			rig.set_bone_pose_rotation(rig.find_bone("arm_"+str(side)),Quaternion(Vector3.RIGHT,pose.z))
+			rig.set_bone_pose_rotation(rig.find_bone("leg_"+str(side)),Quaternion(Vector3.RIGHT,pose.x))
+			rig.set_bone_pose_rotation(rig.find_bone("shin_"+str(side)),Quaternion(Vector3.RIGHT,pose.y))
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	clock = 0.0
+	# Keep fractional interval remainder at non-divisible frame rates. Large
+	# deltas never dispatch multiple renders or change the simulation clock.
+	clock = 0.0 if dirty else maxf(0.0, clock - interval * floorf((clock + 0.000001) / interval))
 	dirty = false
+	return true
 
 func figure(skin: int, pose: String) -> Texture2D:
 	if not live or not active or tiles.size()!=16: return null
