@@ -14,4 +14,4 @@ for n in 1 2; do
   adb shell am force-stop $pkg
 done
 adb logcat -d > evidence/logcat.txt
-! grep -E "SCRIPT ERROR|FATAL EXCEPTION|ANR in $pkg" evidence/logcat.txt
+! grep -E "SCRIPT ERROR|FATAL EXCEPTION|ANR in $pkg|shader failed to compile|Program linking failed" evidence/logcat.txt

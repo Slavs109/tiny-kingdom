@@ -63,33 +63,48 @@ func _scenery() -> void:
 	camera.far = 200.0
 	add_child(camera)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -35, 0)
+	sun.rotation_degrees = Vector3(-46, -38, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 70.0
+	sun.directional_shadow_max_distance = 90.0
+	sun.shadow_opacity = 0.75
+	sun.shadow_blur = 1.5
 	add_child(sun)
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("5c7f43")
+	env.background_color = Color("41672f")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var holder := WorldEnvironment.new()
 	holder.environment = env
 	add_child(holder)
-	var ground := Art.box(self, Vector3(Sim.HALF.x * 2 + 1, 0.2, Sim.HALF.y * 2 + 1), Color("86ac55"), Vector3(0, -0.1, 0))
+	var ground := Art.ground(Sim.HALF)
 	ground.name = "ground"
-	Art.box(self, Vector3(90, 0.1, 70), Color("5c7f43"), Vector3(0, -0.2, 0))
+	add_child(ground)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
-	for i in 220:
-		var p := Vector3(rng.randf_range(-Sim.HALF.x, Sim.HALF.x), 0.01, rng.randf_range(-Sim.HALF.y, Sim.HALF.y))
-		Art.cone(self, rng.randf_range(0.08, 0.16), 0.0, 0.14, Color("769d47"), p, 5)
-	for i in 90:
-		var a := i * TAU / 90.0
-		var edge := Vector2(cos(a), sin(a)) * 3.0
-		edge = edge.clamp(-Vector2.ONE, Vector2.ONE) * (Sim.HALF + Vector2(rng.randf_range(1.5, 3.5), rng.randf_range(1.5, 3.5)))
-		var t := Art.node_model("tree", i)
-		t.position = Vector3(edge.x, 0, edge.y)
-		add_child(t)
+	for group in [["grass", 520], ["flower", 90], ["pebble", 110]]:
+		var places := PackedVector3Array()
+		var patch := Vector2.ZERO
+		for i in group[1]:
+			# Flowers grow in little drifts; the rest is spread evenly.
+			if i % 6 == 0:
+				patch = Vector2(rng.randf_range(-Sim.HALF.x, Sim.HALF.x), rng.randf_range(-Sim.HALF.y, Sim.HALF.y))
+			var p := patch + Vector2(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9))
+			if group[0] != "flower":
+				p = Vector2(rng.randf_range(-Sim.HALF.x, Sim.HALF.x), rng.randf_range(-Sim.HALF.y, Sim.HALF.y))
+			places.append(Vector3(p.x, 0, p.y))
+		add_child(Art.scatter(group[0], places, group[1]))
+	# The forest around the valley, two rows deep.
+	for ring in 2:
+		for i in 76 + ring * 16:
+			var a: float = i * TAU / (76 + ring * 16)
+			var edge := Vector2(cos(a), sin(a)) * 3.0
+			var out := 1.8 + ring * 2.2
+			edge = edge.clamp(-Vector2.ONE, Vector2.ONE) * (Sim.HALF + Vector2(out + rng.randf_range(-0.6, 0.8), out + rng.randf_range(-0.6, 0.8)))
+			var t := Art.node_model("tree", i * 2 + ring)
+			t.position = Vector3(edge.x, 0, edge.y)
+			t.scale *= 1.0 + ring * 0.18
+			add_child(t)
 
 func _use(new_sim: Sim) -> void:
 	sim = new_sim
@@ -169,10 +184,16 @@ func _show_building(b: Dictionary) -> void:
 	views[b["id"]] = view
 	if b["kind"] == "fire":
 		fire_light.position = ground3(b["pos"]) + Vector3(0, 1.4, 0)
+	_set_smoke(view, b["done"])
 	if b["done"]:
 		_neighbors(b)
 	else:
 		view.scale.y = 0.15
+
+func _set_smoke(view: Node3D, on: bool) -> void:
+	for smoke in view.find_children("*", "CPUParticles3D", true, false):
+		smoke.emitting = on
+		smoke.visible = on
 
 ## Huts that stand close together grow a flower patch between them.
 func _neighbors(b: Dictionary) -> void:
@@ -203,6 +224,7 @@ func _on_happened(kind: String, data: Dictionary) -> void:
 		"built":
 			views[data["id"]].scale = Vector3.ONE
 			_pop(views[data["id"]])
+			_set_smoke(views[data["id"]], true)
 			_neighbors(data)
 			sfx.play("built")
 			hud.say("%s finished" % Sim.BUILDINGS[data["kind"]]["name"])
@@ -260,6 +282,9 @@ func _process(delta: float) -> void:
 			var flames: Node3D = views[b["id"]].get_node("flames")
 			var t := Time.get_ticks_msec() * 0.012
 			flames.scale = Vector3(1.0 + 0.08 * sin(t * 1.3), 1.0 + 0.16 * sin(t), 1.0 + 0.08 * cos(t * 1.7))
+			var glow: MeshInstance3D = views[b["id"]].get_node("glow")
+			glow.scale = Vector3.ONE * (1.0 + 0.05 * sin(t * 0.7))
+			glow.material_override.albedo_color.a = lerpf(0.1, 0.34, _night)
 	_daylight(delta)
 	hud.refresh(sim, delta)
 	_save_in -= delta
@@ -302,13 +327,13 @@ func _animate(p: Dictionary, delta: float) -> void:
 func _daylight(delta: float) -> void:
 	var want := 1.0 if sim.is_night() else 0.0
 	_night = move_toward(_night, want, delta * 0.35)
-	sun.light_color = Color("fff1d6").lerp(Color("6f86c9"), _night)
-	sun.light_energy = lerpf(0.75, 0.28, _night)
-	env.ambient_light_color = Color("cfd8e6").lerp(Color("4a5890"), _night)
-	env.ambient_light_energy = lerpf(0.42, 0.45, _night)
-	env.background_color = Color("5c7f43").lerp(Color("232f45"), _night)
+	sun.light_color = Color("ffe8c0").lerp(Color("7f98e0"), _night)
+	sun.light_energy = lerpf(0.95, 0.36, _night)
+	env.ambient_light_color = Color("b8cbea").lerp(Color("5566a8"), _night)
+	env.ambient_light_energy = lerpf(0.42, 0.42, _night)
+	env.background_color = Color("41672f").lerp(Color("1a2436"), _night)
 	fire_light.visible = sim.has("fire")
-	fire_light.light_energy = lerpf(0.4, 2.4, _night) + 0.1 * sin(Time.get_ticks_msec() * 0.011)
+	fire_light.light_energy = lerpf(0.3, 2.6, _night) + 0.1 * sin(Time.get_ticks_msec() * 0.011)
 	for pane in get_tree().get_nodes_in_group("lit"):
 		pane.material_override = Art.mat(Color("ffcf6b"), 1.8) if _night > 0.5 else Art.mat(Color("6f8fa8"))
 
@@ -317,7 +342,7 @@ func _aim() -> void:
 	focus.x = clampf(focus.x, -Sim.HALF.x * 0.7, Sim.HALF.x * 0.7)
 	focus.z = clampf(focus.z, -Sim.HALF.y * 0.8, Sim.HALF.y * 0.8)
 	camera.size = zoom
-	var back := Vector3(0, sin(deg_to_rad(52)), cos(deg_to_rad(52)))
+	var back := Vector3(0, sin(deg_to_rad(46)), cos(deg_to_rad(46)))
 	camera.position = focus + back * 60.0
 	camera.look_at_from_position(camera.position, focus)
 
@@ -464,6 +489,9 @@ func start_placing(kind: String) -> void:
 	ghost = Art.building(kind, sim.count(kind, false))
 	for pane in ghost.find_children("*", "MeshInstance3D", true, false):
 		pane.remove_from_group("lit")
+	for smoke in ghost.find_children("*", "CPUParticles3D", true, false):
+		smoke.emitting = false
+		smoke.visible = false
 	world.add_child(ghost)
 	var ring := Art.cone(ghost, Sim.BUILDINGS[kind]["radius"], Sim.BUILDINGS[kind]["radius"], 0.03, Color(1, 1, 1, 0.5), Vector3(0, 0.03, 0), 24)
 	ring.name = "footprint"

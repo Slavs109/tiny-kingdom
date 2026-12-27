@@ -15,7 +15,7 @@ const BUILDINGS := {
 	"hut": {"name": "Hut", "wood": 16, "stone": 0, "work": 8.0, "radius": 1.3, "max": 6,
 		"about": "Two beds. More people can stay."},
 	"farm": {"name": "Farm", "wood": 10, "stone": 4, "work": 8.0, "radius": 1.7, "max": 4,
-		"about": "Food that never runs out. Drag someone onto it."},
+		"about": "Endless food. Drag someone onto it."},
 	"lodge": {"name": "Wood lodge", "wood": 15, "stone": 5, "work": 8.0, "radius": 1.3, "max": 1,
 		"about": "Axes are kept sharp: more wood each trip."},
 	"mason": {"name": "Stone shed", "wood": 20, "stone": 0, "work": 8.0, "radius": 1.3, "max": 1,

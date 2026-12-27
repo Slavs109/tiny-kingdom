@@ -45,10 +45,12 @@ func setup(look: int, person_name: String) -> void:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.fixed_size = false
-	tag.pixel_size = 0.009
-	tag.font_size = 40
-	tag.outline_size = 10
-	tag.position.y = 2.35
+	tag.pixel_size = 0.0075
+	tag.font_size = 38
+	tag.outline_size = 12
+	tag.modulate = Color("fff4d8")
+	tag.outline_modulate = Color(0.16, 0.1, 0.06, 0.9)
+	tag.position.y = 2.3
 	add_child(tag)
 	play("idle")
 

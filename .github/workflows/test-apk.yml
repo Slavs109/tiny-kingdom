@@ -1,7 +1,7 @@
 name: Test APK
 on:
   push:
-    branches: [rebuild]
+    branches: [rebuild, art-polish]
   workflow_dispatch:
 permissions:
   contents: read

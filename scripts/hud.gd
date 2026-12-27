@@ -9,7 +9,8 @@ signal new_game_confirmed
 signal sound_toggled
 
 var root: Control
-var stock: Label
+var stock: HBoxContainer
+var _amounts := {}
 var clock: Label
 var goal: Label
 var toast: Label
@@ -32,24 +33,47 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var theme := Theme.new()
 	theme.default_font_size = 26
-	for state in [["normal", "7a4a2a"], ["hover", "8c5a36"], ["pressed", "5c361d"], ["disabled", "6e6258"]]:
-		theme.set_stylebox(state[0], "Button", _box(Color(state[1]), 14))
+	for state in [["normal", "8a5530", "d9a95c", 6], ["hover", "9a6238", "f0c473", 6], ["pressed", "6a3f22", "d9a95c", 2], ["disabled", "5b5048", "8a7c6c", 3]]:
+		var style := _box(Color(state[1]), 18)
+		style.set_border_width_all(3)
+		style.border_width_bottom = state[3]
+		style.border_color = Color(state[2])
+		theme.set_stylebox(state[0], "Button", style)
 	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	theme.set_stylebox("panel", "PanelContainer", _box(Color(0.18, 0.12, 0.08, 0.88), 16))
+	var board := _box(Color(0.17, 0.11, 0.07, 0.92), 20)
+	board.set_border_width_all(3)
+	board.border_color = Color("b98a4a")
+	board.content_margin_left = 20
+	board.content_margin_right = 20
+	theme.set_stylebox("panel", "PanelContainer", board)
 	theme.set_color("font_color", "Label", Color("fbf1d8"))
 	theme.set_color("font_color", "Button", Color("fbf1d8"))
 	theme.set_color("font_disabled_color", "Button", Color("d8cfc2"))
 	root.theme = theme
 	add_child(root)
 
-	stock = _card_label(Control.PRESET_TOP_LEFT, Vector2(20, 16))
+	var shelf := PanelContainer.new()
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(shelf)
+	shelf.position = Vector2(20, 16)
+	stock = HBoxContainer.new()
+	stock.add_theme_constant_override("separation", 10)
+	shelf.add_child(stock)
+	for item in ["wood", "stone", "food", "people"]:
+		var icon := Icon.new()
+		icon.kind = item
+		stock.add_child(icon)
+		var amount := Label.new()
+		amount.custom_minimum_size.x = 76 if item == "people" else 62
+		stock.add_child(amount)
+		_amounts[item] = amount
 	clock = _card_label(Control.PRESET_TOP_RIGHT, Vector2(-250, 16))
 	goal = _card_label(Control.PRESET_CENTER_TOP, Vector2(-330, 82))
 	goal.get_parent().custom_minimum_size.x = 660
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size.x = 620
-	toast = _card_label(Control.PRESET_CENTER_BOTTOM, Vector2(-250, -180))
+	toast = _card_label(Control.PRESET_CENTER_BOTTOM, Vector2(-250, -84))
 	toast.custom_minimum_size.x = 480
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.get_parent().visible = false
@@ -69,14 +93,19 @@ func _ready() -> void:
 		_sure = false
 		_new_button.text = "New game")
 
-	build_panel = _panel(Vector2(900, 440))
+	build_panel = _panel(Vector2(1000, 440))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	build_panel.add_child(grid)
 	for kind in Sim.BUILDINGS:
-		var card := _button("", Vector2(430, 92))
+		var card := _button("", Vector2(474, 92))
+		card.icon = _portrait(kind)
+		card.expand_icon = true
+		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		card.add_theme_constant_override("icon_max_width", 82)
+		card.add_theme_constant_override("h_separation", 12)
 		card.add_theme_font_size_override("font_size", 21)
 		card.pressed.connect(func(): build_chosen.emit(kind))
 		grid.add_child(card)
@@ -127,6 +156,45 @@ func _ready() -> void:
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ok.pressed.connect(func(): banner.visible = false)
 	box.add_child(ok)
+
+## A small picture of the building, rendered once from the real model.
+func _portrait(kind: String) -> Texture2D:
+	var view := SubViewport.new()
+	view.size = Vector2i(128, 128)
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.msaa_3d = Viewport.MSAA_2X
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(view)
+	var model := Art.building(kind)
+	view.add_child(model)
+	# No smoke, firelight or patch of earth in a portrait.
+	for extra in model.find_children("*", "CPUParticles3D", true, false):
+		extra.visible = false
+	for extra in model.find_children("*", "MeshInstance3D", true, false):
+		extra.remove_from_group("lit")
+		if extra.mesh is PlaneMesh and not extra.mesh is QuadMesh:
+			extra.visible = false
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-46, -38, 0)
+	sun.light_energy = 1.1
+	view.add_child(sun)
+	var env := Environment.new()
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("b8cbea")
+	env.ambient_light_energy = 0.5
+	var holder := WorldEnvironment.new()
+	holder.environment = env
+	view.add_child(holder)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var sizes := {"fire": 1.9, "hut": 2.9, "farm": 3.6, "lodge": 3.2, "mason": 3.1, "store": 3.8, "well": 2.5, "hall": 6.2}
+	var heights := {"fire": 0.45, "hut": 1.1, "farm": 0.2, "lodge": 0.9, "mason": 1.0, "store": 1.1, "well": 1.0, "hall": 2.1}
+	camera.size = sizes[kind]
+	var middle := Vector3(0, heights[kind], 0)
+	view.add_child(camera)
+	camera.look_at_from_position(middle + Vector3(0, 0.5, 1.0).normalized() * 12.0, middle)
+	return view.get_texture()
 
 ## Fixes a control of a known size to a corner or edge of the screen.
 func _pin(control: Control, anchor: Vector2, offset: Vector2, size: Vector2) -> void:
@@ -194,7 +262,10 @@ func show_banner(text: String) -> void:
 	banner.visible = true
 
 func refresh(sim: Sim, delta: float) -> void:
-	stock.text = "Wood %d    Stone %d    Food %d    People %d/%d" % [sim.wood, sim.stone, sim.food, sim.people.size(), sim.beds()]
+	_amounts["wood"].text = str(sim.wood)
+	_amounts["stone"].text = str(sim.stone)
+	_amounts["food"].text = str(sim.food)
+	_amounts["people"].text = "%d/%d" % [sim.people.size(), sim.beds()]
 	clock.text = "Day %d  %s" % [sim.day, "Night" if sim.is_night() else "Daylight"]
 	goal.text = sim.goal()
 	if build_panel.visible:
@@ -210,3 +281,32 @@ func refresh(sim: Sim, delta: float) -> void:
 	_toast_time -= delta
 	if _toast_time <= 0.0:
 		toast.get_parent().visible = false
+
+## Little drawn symbols for the stores.
+class Icon:
+	extends Control
+	var kind := ""
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(34, 34)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size / 2
+		match kind:
+			"wood":
+				for p in [Vector2(-8, 6), Vector2(8, 6), Vector2(0, -7)]:
+					draw_circle(c + p, 8.5, Color("7c4f30"), true, -1.0, true)
+					draw_circle(c + p, 5.5, Color("e8c88e"), true, -1.0, true)
+					draw_circle(c + p, 2.0, Color("c99a62"), true, -1.0, true)
+			"stone":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-15, 10), c + Vector2(-11, -5), c + Vector2(0, -13), c + Vector2(12, -6), c + Vector2(15, 10)]), Color("a7a29a"))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -5), c + Vector2(0, -13), c + Vector2(3, -1), c + Vector2(-5, 2)]), Color("cbc7bf"))
+			"food":
+				draw_circle(c + Vector2(-5, 3), 9.5, Color("d9363f"), true, -1.0, true)
+				draw_circle(c + Vector2(5, 3), 9.5, Color("d9363f"), true, -1.0, true)
+				draw_line(c + Vector2(0, -5), c + Vector2(2, -13), Color("7c4f30"), 3.0, true)
+				draw_circle(c + Vector2(8, -10), 4.5, Color("6fae44"), true, -1.0, true)
+			"people":
+				draw_circle(c + Vector2(0, -7), 7.5, Color("f0c49a"), true, -1.0, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-13, 15), c + Vector2(-9, 3), c + Vector2(0, 0), c + Vector2(9, 3), c + Vector2(13, 15)]), Color("6d9fd6"))
