@@ -1,0 +1,84 @@
+name: Test APK
+on:
+  push:
+    branches: [rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    uses: Slavs109/android-build-tools/.github/workflows/security-scan.yml@554ad7bd9abe105b88c56cc54e63cfaf8f8523bd
+  apk:
+    needs: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Get the pinned engine and templates
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot/releases/download/4.5.1-stable
+          curl -sSfLO $base/Godot_v4.5.1-stable_linux.x86_64.zip
+          curl -sSfLO $base/Godot_v4.5.1-stable_export_templates.tpz
+          curl -sSfLO $base/SHA512-SUMS.txt
+          grep -E ' (Godot_v4.5.1-stable_linux.x86_64.zip|Godot_v4.5.1-stable_export_templates.tpz)$' SHA512-SUMS.txt | sha512sum -c -
+          unzip -q Godot_v4.5.1-stable_linux.x86_64.zip
+          mv Godot_v4.5.1-stable_linux.x86_64 godot
+          templates="$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          mkdir -p "$templates"
+          unzip -joq Godot_v4.5.1-stable_export_templates.tpz 'templates/android_*.apk' -d "$templates"
+      - name: Play the whole game in tests
+        run: |
+          set -euo pipefail
+          G="$RUNNER_TEMP/godot"
+          $G --headless --path . --import
+          for t in sim_test play; do
+            timeout 600 $G --headless --path . -s tests/$t.gd 2>&1 | tee $t.log
+            ! grep -q 'SCRIPT ERROR' $t.log
+          done
+      - name: Export a test-signed APK
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/test.keystore"
+          keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias test \
+            -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Tiny Kingdom Rebuild Test Only'
+          mkdir -p "$HOME/.config/godot" build
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.5.tres"
+          sed -i "s/^version\/code=.*/version\/code=$GITHUB_RUN_NUMBER/; s/^version\/name=.*/version\/name=\"0.1.$GITHUB_RUN_NUMBER\"/" export_presets.cfg
+          apk="build/TinyKingdomRebuild-0.1.$GITHUB_RUN_NUMBER-test.apk"
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$key" GODOT_ANDROID_KEYSTORE_DEBUG_USER=test \
+            GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android \
+            "$RUNNER_TEMP/godot" --headless --path . --export-debug Android "$apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose "$apk"
+          (cd build && sha256sum *.apk | tee SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-kingdom-rebuild-apk
+          path: |
+            build/*.apk
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install and start it on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash .github/device-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-evidence
+          path: evidence/

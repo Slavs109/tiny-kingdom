@@ -1,6 +1,6 @@
 # Tiny Kingdom (rebuild): concept
 
-Status: DRAFT, waiting for the owner's approval. Items marked (proposed) were not decided by the owner.
+Status: concept approved 2026-12-26 ("Ok make them game yourself. You decide everything"). Items marked (proposed) were then decided by the builder under that delegation.
 
 ## Decided by the owner (2026-12-26)
 - Rebuild from scratch. The current game stays as it is.
@@ -24,8 +24,8 @@ The settlement must visibly change after every building. Night and cold give a d
 ## Audience and session (proposed)
 Someone on a phone who likes calm builders with some stakes. 5 to 10 minute sessions, landscape, one hand where possible.
 
-## Prototype scope (proposed)
-One valley, plain shapes. Wood, stone and food. Fire, hut, gathering post, farm, storehouse. Up to six settlers. Day and night. Save and reload.
+## First build
+One valley. Wood, stone and food. Campfire, hut, farm, wood lodge, stone shed, storehouse, well, Great Hall. Up to 13 settlers. Day and night. Save and reload. It uses the citizen art already, ahead of the workflow's plain-shapes stage, at the owner's request for a finished game.
 
 ## Out of scope until building is fun
 Combat, romance, aging and generations, trade, festivals, story, pets, dragons, interiors.

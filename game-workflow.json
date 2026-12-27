@@ -5,7 +5,9 @@
       "evidence": {
         "design": "GAME_DESIGN.md",
         "references": "REFERENCES.md"
-      }
+      },
+      "owner_approval": "Ok make them game yourself. You decide everything",
+      "passed_commit": "d97196384eb72324d6836264086b6a0acf678886"
     }
   }
 }
