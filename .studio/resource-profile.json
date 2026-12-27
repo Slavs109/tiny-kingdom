@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "repository": "Slavs109/tiny-kingdom",
+  "target_branch": "godot-rebuild",
+  "inspected_commit": "557d345f98207ba9946664230ac69d32c7b3046b",
+  "mode": "godot",
+  "markers": [
+    "godot/project.godot",
+    "godot/tests/hybrid.gd"
+  ],
+  "tasks": [
+    "animation",
+    "visual",
+    "performance",
+    "playtest",
+    "ui"
+  ],
+  "default_task": "animation",
+  "resource_allowlist": [
+    "gamedev-skills/awesome-gamedev-agent-skills",
+    "godotengine/godot",
+    "RodZill4/material-maker",
+    "ahujasid/mcp-for-blender"
+  ],
+  "scenario": "Hybrid atlas town: fixed-seed citizen walk/rest, crowd, harvesting and combat on approved camera.",
+  "acceptance": "Stable contact and rates at 30/60/120 FPS, reduced motion, preserved saves and the existing hybrid/legacy fallback; compare crowd frame time.",
+  "native_test": "Run project-pinned Godot hybrid, crowd and VFX tests from godot/; actual Android QA workflow.",
+  "art_boundary": "Retain current paper-craft/hybrid art; no forced 3D migration."
+}
